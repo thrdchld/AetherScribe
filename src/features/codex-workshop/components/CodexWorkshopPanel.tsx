@@ -20,6 +20,7 @@ export function CodexWorkshopPanel({ projectId }: CodexWorkshopPanelProps) {
   const { workshopTarget, closeWorkshop } = useNavigation();
   const ws = useCodexWorkshop(projectId);
   const [input, setInput] = useState('');
+  const [mobilePane, setMobilePane] = useState<'chat' | 'draft'>('chat');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -34,7 +35,7 @@ export function CodexWorkshopPanel({ projectId }: CodexWorkshopPanelProps) {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [ws.messages, ws.isLoading]);
+  }, [ws.messages, ws.isLoading, mobilePane]);
 
   // Sasaran hilang (mis. refresh saat di Lokakarya) → kembali ke panel asal.
   if (!workshopTarget) {
@@ -53,7 +54,7 @@ export function CodexWorkshopPanel({ projectId }: CodexWorkshopPanelProps) {
   }
 
   const send = () => {
-    if (!input.trim() || ws.isLoading) return;
+    if (!input.trim() || ws.isLoading || !ws.isSessionReady) return;
     ws.sendMessage(input.trim());
     setInput('');
   };
@@ -100,10 +101,31 @@ export function CodexWorkshopPanel({ projectId }: CodexWorkshopPanelProps) {
         )}
       </div>
 
+      <div role="group" aria-label="Tampilan Lokakarya" className="flex shrink-0 border-b border-slate-200 dark:border-slate-800 md:hidden">
+        {(['chat', 'draft'] as const).map((pane) => (
+          <button key={pane} type="button" aria-pressed={mobilePane === pane}
+            onClick={() => setMobilePane(pane)}
+            className={cn('min-h-11 flex-1 text-xs font-semibold', mobilePane === pane
+              ? 'border-b-2 border-indigo-500 text-indigo-700 dark:text-indigo-300'
+              : 'text-slate-600 dark:text-slate-300')}
+          >
+            {pane === 'chat' ? 'Diskusi' : 'Draf Entitas'}
+          </button>
+        ))}
+      </div>
+
       {/* Body: chat | draft */}
       <div className="flex-1 flex min-h-0">
         {/* Chat */}
-        <div className="flex-1 flex flex-col min-w-0">
+        <div className={cn('min-w-0 flex-1 flex-col md:flex', mobilePane === 'chat' ? 'flex' : 'hidden')}>
+          {workshopTarget.sourceQuote && (
+            <details open className="shrink-0 border-b border-slate-200 px-4 py-2 text-sm dark:border-slate-800">
+              <summary className="cursor-pointer font-medium">Kutipan dari Diskusi AI</summary>
+              <blockquote className="mt-2 max-h-28 overflow-y-auto whitespace-pre-wrap break-words border-l-2 border-indigo-300 pl-3 text-slate-700 dark:text-slate-200">
+                {workshopTarget.sourceQuote}
+              </blockquote>
+            </details>
+          )}
           <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50 dark:bg-slate-800/40 custom-scrollbar">
             {ws.messages.map((m) => (
               <div key={m.id} className={cn('flex gap-3', m.role === 'user' && 'flex-row-reverse')}>
@@ -183,7 +205,7 @@ export function CodexWorkshopPanel({ projectId }: CodexWorkshopPanelProps) {
               ) : (
                 <button
                   onClick={send}
-                  disabled={!input.trim()}
+                  disabled={!input.trim() || !ws.isSessionReady}
                   aria-label="Kirim pesan"
                   className="absolute right-2 bottom-2 p-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:bg-slate-400 transition-all shadow-sm active:scale-95"
                 >
@@ -198,25 +220,27 @@ export function CodexWorkshopPanel({ projectId }: CodexWorkshopPanelProps) {
         </div>
 
         {/* Draft */}
-        <WorkshopDraftPane
-          draft={ws.draft}
-          setDraft={ws.setDraft}
-          categories={ws.categories}
-          isDuplicateName={ws.isDuplicateName}
-          isHarvesting={ws.isHarvesting}
-          onHarvest={ws.harvestFromDiscussion}
-          isSaving={ws.isSaving}
-          canSave={ws.canSave}
-          onSave={handleSaveClick}
-          isAuditing={ws.isAuditing}
-          canAudit={ws.canAudit}
-          onAudit={ws.auditEntry}
-          isAuditingDeep={ws.isAuditingDeep}
-          canAuditDeep={ws.canAuditDeep}
-          onAuditDeep={ws.auditDeep}
-          mode={ws.mode}
-          changedFields={changedFields}
-        />
+        <div className={cn('h-full w-full shrink-0 md:block md:w-auto', mobilePane === 'draft' ? 'block' : 'hidden')}>
+          <WorkshopDraftPane
+            draft={ws.draft}
+            setDraft={ws.setDraft}
+            categories={ws.categories}
+            isDuplicateName={ws.isDuplicateName}
+            isHarvesting={ws.isHarvesting}
+            onHarvest={ws.harvestFromDiscussion}
+            isSaving={ws.isSaving}
+            canSave={ws.canSave}
+            onSave={handleSaveClick}
+            isAuditing={ws.isAuditing}
+            canAudit={ws.canAudit}
+            onAudit={ws.auditEntry}
+            isAuditingDeep={ws.isAuditingDeep}
+            canAuditDeep={ws.canAuditDeep}
+            onAuditDeep={ws.auditDeep}
+            mode={ws.mode}
+            changedFields={changedFields}
+          />
+        </div>
       </div>
 
       {/* Konfirmasi diff (mode edit) */}

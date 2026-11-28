@@ -1,4 +1,4 @@
-import { useProjectChapters } from '@/src/hooks/useChapterQueries';
+import { useChapter, useChapterList } from '@/src/hooks/useChapterQueries';
 import React, { useEffect, useMemo, useState, type SetStateAction } from 'react';
 import { Plus, BrainCircuit } from 'lucide-react';
 import { db } from '@/src/db';
@@ -26,7 +26,7 @@ type SessionDraft = {
 
 const emptyDraft: SessionDraft = { input: '', attachedCodexIds: [] };
 
-export function AIAssistantPanel() {
+export function AIAssistantPanel({ isVisible }: { isVisible: boolean }) {
   const { projectId } = useProject();
   const { activeChapterId } = useNavigation();
   const { availableProviders, selectedProvider, setSelectedProvider } = useAvailableProviders();
@@ -69,7 +69,7 @@ export function AIAssistantPanel() {
     projectId ? db.relationships.where('projectId').equals(projectId).toArray() : []
   , [projectId]);
 
-  const chapters = useProjectChapters(projectId, 'manuscript');
+  const chapters = useChapterList(projectId);
 
   const {
     isOpen: isMentionOpen,
@@ -83,13 +83,16 @@ export function AIAssistantPanel() {
 
   useEffect(() => setIsMentionOpen(false), [activeSessionId, setIsMentionOpen]);
 
-  const activeSession = useLiveQuery(() => 
+  const loadedSession = useLiveQuery(() =>
     activeSessionId ? db.chatSessions.get(activeSessionId) : undefined
   , [activeSessionId]);
+  const activeSession = loadedSession?.id === activeSessionId && loadedSession.projectId === projectId
+    ? loadedSession : undefined;
 
   const isSmartAuto = activeSession?.smartAutoEnabled;
-  const sessionChapterId = activeSession?.id === activeSessionId ? activeSession?.activeChapterId : undefined;
-  const sessionChapter = chapters?.find(c => c.id === sessionChapterId);
+  const sessionChapterId = activeSession?.activeChapterId;
+  const chapter = useChapter(sessionChapterId);
+  const sessionChapter = chapter?.projectId === projectId ? chapter : undefined;
 
   const {
     chapterContext,
@@ -111,6 +114,9 @@ export function AIAssistantPanel() {
     createSession,
     executeCreateSession,
     handleSend,
+    handleDeleteSession,
+    pendingSessionIds,
+    unreadSessionIds,
     messages,
     isLoading,
     retryStatus,
@@ -120,6 +126,7 @@ export function AIAssistantPanel() {
     handleRegenerate
   } = useAssistantSession({
     projectId,
+    isVisible,
     activeChapterId,
     sessionChapterId,
     activeSessionId,
@@ -143,8 +150,11 @@ export function AIAssistantPanel() {
       <AssistantSidebar
         projectId={projectId}
         activeSessionId={activeSessionId}
+        pendingSessionIds={pendingSessionIds}
+        unreadSessionIds={unreadSessionIds}
         onSelectSession={setActiveSessionId}
         onCreateSession={createSession}
+        onDeleteSession={handleDeleteSession}
       />
 
       <div className={cn(
@@ -168,19 +178,18 @@ export function AIAssistantPanel() {
             </button>
           </div>
         ) : (
-          <>
+          <React.Fragment key={activeSessionId}>
             <AssistantHeader
               activeSessionId={activeSessionId}
               activeSession={activeSession}
               onBack={() => setActiveSessionId(null)}
-              onSessionDeleted={() => setActiveSessionId(null)}
+              onDeleteSession={handleDeleteSession}
               availableProviders={availableProviders}
               selectedProvider={selectedProvider}
               onSelectProvider={setSelectedProvider}
             />
 
             <AssistantMessageList
-              key={activeSessionId}
               messages={messages}
               isLoading={isLoading}
               retryStatus={retryStatus}
@@ -189,11 +198,10 @@ export function AIAssistantPanel() {
               onContinue={handleContinue}
               onRegenerate={handleRegenerate}
               onRetry={handleRegenerate}
-              codexEntries={codexEntries}
             />
 
             <AssistantInputArea
-              key={`composer-${activeSessionId}`}
+              isVisible={isVisible}
               activeSessionId={activeSessionId}
               input={input}
               setInput={setInput}
@@ -222,7 +230,7 @@ export function AIAssistantPanel() {
               handleMentionKeyDown={handleMentionKeyDown}
               selectMention={selectMention}
             />
-          </>
+          </React.Fragment>
         )}
       </div>
       

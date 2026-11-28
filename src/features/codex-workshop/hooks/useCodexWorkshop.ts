@@ -13,6 +13,7 @@ import { useNavigation } from '@/src/contexts/NavigationContext';
 import { useToast } from '@/src/hooks/useToast';
 import { enrichEntities, auditCodexEntry, type CodexAuditFinding } from '@/src/services/ai';
 import { gatherEntityContext } from '@/src/lib/orphanEntities';
+import { hashChunk } from '@/src/lib/manuscriptChunker';
 import { invalidateContextCache } from '@/src/services/contextEngine';
 import { WORKSHOP_DRAFT_INSTRUCTION, parseCodexDraft, stripCodexDraft } from '@/src/lib/codexDraft';
 
@@ -63,7 +64,7 @@ function fmtField(v: unknown): string {
  * Otak Lokakarya Codex (buat-baru & edit). Menyatukan:
  * - draf entitas (field terstruktur yang bisa diedit manual; mode edit + diff),
  * - sesi chat PERSIST (useChatSession + tabel chatSessions, kind 'workshop') yang
- *   di-resume per-target (kunci `entry:<id>` atau `new:<seed>`) — diskusi bertahan
+ *   dilanjutkan per target, termasuk kutipan dari Diskusi AI. Diskusi bertahan
  *   saat pindah panel, dan sesi dibuang setelah entri tersimpan,
  * - "Tarik dari diskusi": panen percakapan → field via enrichEntities,
  * - audit konsistensi lapis 1 (auditCodexEntry),
@@ -77,6 +78,7 @@ export function useCodexWorkshop(projectId: number) {
 
   const mode: 'create' | 'edit' = workshopTarget?.mode ?? 'create';
   const entryId = workshopTarget?.entryId;
+  const sourceQuote = workshopTarget?.sourceQuote;
 
   const entries = useOptimizedLiveQuery(
     () => db.codex.where('projectId').equals(projectId).toArray(),
@@ -103,9 +105,10 @@ export function useCodexWorkshop(projectId: number) {
 
   const workshopKey = useMemo(() => {
     if (mode === 'edit' && entryId) return workshopEntryKey(entryId);
+    if (sourceQuote) return `quote:${sourceQuote.length}:${hashChunk(sourceQuote)}`;
     const seed = (workshopTarget?.seedName || '').trim().toLowerCase();
     return `new:${seed || '__blank__'}`;
-  }, [mode, entryId, workshopTarget?.seedName]);
+  }, [mode, entryId, sourceQuote, workshopTarget?.seedName]);
   const workshopKeyRef = useRef(workshopKey);
   workshopKeyRef.current = workshopKey;
 
@@ -169,13 +172,14 @@ export function useCodexWorkshop(projectId: number) {
     relationships: relationships || [],
     provider: selectedProvider,
     extraSystem: WORKSHOP_DRAFT_INSTRUCTION,
+    sourceQuote,
     initialMessages: [welcomeMessage],
     sessionId, // Teruskan ID sesi agar generation aman saat sesi berubah
     onError: (msg) => reportAIError(msg),
-    onMessageAdded: (msgs, targetSessionId) => {
+    onMessageAdded: async (msgs, targetSessionId) => {
       // Gunakan ID presisi dari parameter
       if (targetSessionId) {
-        updateChatSession(targetSessionId, { messages: msgs, lastMessageAt: Date.now() }).catch(() => {});
+        await updateChatSession(targetSessionId, { messages: msgs, lastMessageAt: Date.now() }).catch(() => {});
       }
     },
   });
@@ -232,7 +236,10 @@ export function useCodexWorkshop(projectId: number) {
       })
       .catch((err) => {
         console.error('Gagal memuat sesi Lokakarya:', err);
-        workshopLocks.delete(lockKey); // izinkan retry di render berikutnya
+      })
+      .finally(() => {
+        // Hanya bagikan pekerjaan yang masih berjalan. Pembukaan berikutnya membaca riwayat terbaru.
+        if (workshopLocks.get(lockKey) === promise) workshopLocks.delete(lockKey);
       });
 
     return () => { alive = false; };
@@ -464,6 +471,7 @@ export function useCodexWorkshop(projectId: number) {
     hasChanges,
     // chat
     messages: chat.messages,
+    isSessionReady: sessionId !== null,
     isLoading: chat.isLoading,
     retryStatus: chat.retryStatus,
     sendMessage,

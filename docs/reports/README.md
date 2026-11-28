@@ -8,6 +8,9 @@ Gunakan [referensi aplikasi](../README.md) untuk perilaku saat ini dan
 
 | Periode | Laporan |
 | --- | --- |
+| Diskusi AI 27 November 2026 | [Verifikasi balasan saat pindah percakapan](audits/2026-11-27-diskusi-ai-pindah-percakapan.md) |
+| Diskusi AI 27 November 2026 | [Verifikasi balasan saat pindah panel](audits/2026-11-27-diskusi-ai-pindah-panel.md) |
+| Diskusi AI 27 November 2026 | [Verifikasi kutipan ke Lokakarya Codex](audits/2026-11-27-kutipan-diskusi-ai-lokakarya.md) |
 | Pengaturan dan cadangan 26 November 2026 | [Verifikasi Konfigurasi AI, Data & Cadangan, dan pemulihan](audits/2026-11-26-pengaturan-ai-dan-pemulihan.md) |
 | Pengaturan AI 26 November 2026 | [Verifikasi pemilih model tugas ringan](audits/2026-11-26-model-tugas-ringan.md) |
 | Fakta Codex 26 November 2026 | [Verifikasi pencarian dan tampilan sampai bab pilihan](audits/2026-11-26-codex-fakta.md) |

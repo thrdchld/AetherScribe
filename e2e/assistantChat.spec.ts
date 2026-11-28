@@ -4,7 +4,185 @@ declare global {
   interface Window {
     outputRequests: number[];
     replyChunk: (text: string, reason?: string) => void;
+    studioStreams: Record<string, (text: string, finish?: boolean) => void>;
   }
+}
+
+for (const width of [1280, 390]) {
+  test(`Diskusi AI continues replies across conversations and shows their status at ${width}px`, async ({ context, page, baseURL }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+    await page.addInitScript(() => {
+      localStorage.setItem('aether_view_mode', 'brainstorm');
+      localStorage.setItem('ai_local_only', 'true');
+      localStorage.setItem('ollama_enabled', 'true');
+      localStorage.setItem('ai_provider', 'ollama');
+      window.studioStreams = {};
+      const nativeFetch = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        if (input !== '/api/ai/proxy') return nativeFetch(input, init);
+        const prompt = JSON.parse(String(init?.body)).body.messages.at(-1).content;
+        const key = prompt.endsWith('Pertanyaan mercusuar') ? 'mercury' : 'harbor';
+        return Promise.resolve(new Response(new ReadableStream({
+          start(controller) {
+            window.studioStreams[key] = (content, finish) => {
+              const frame = { choices: [{ delta: { content }, finish_reason: finish ? 'stop' : undefined }] };
+              controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(frame)}\n\n`));
+              if (finish) controller.close();
+            };
+          },
+        })));
+      };
+    });
+    await page.route('**/__seed_background_chats', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+    await page.goto('/__seed_background_chats');
+    await page.evaluate(async () => {
+      const path = '/src/db.ts';
+      const { db }: typeof import('../src/db') = await import(path);
+      await db.projects.add({ id: 1, name: 'Novel', description: '', createdAt: 1, lastOpened: 1 });
+      await db.chapters.add({ id: 1, projectId: 1, title: 'Bab', content: '<p>Naskah</p>', order: 0, lastModified: 1 });
+      await db.chatSessions.bulkAdd(['Mercusuar', 'Pelabuhan'].map((title, index) => ({
+        id: index + 1, projectId: 1, title, kind: 'studio', lastMessageAt: index,
+        messages: [{ role: 'model', content: `Riwayat ${title}.`, timestamp: index }],
+      })));
+    });
+    await page.goto('/');
+    if (width < 768) await page.getByRole('complementary').getByRole('button', { name: 'Diskusi AI' }).click();
+    const first = page.getByRole('button', { name: /^Mercusuar / });
+    const second = page.getByRole('button', { name: /^Pelabuhan / });
+    const composer = page.getByPlaceholder('Sampaikan ide liar Anda di sini...');
+    const list = async () => {
+      if (width < 768) await page.getByRole('button', { name: 'Kembali ke daftar percakapan' }).click();
+    };
+    await first.click();
+    await expect(page.getByText('Riwayat Mercusuar.', { exact: true })).toBeVisible();
+    await composer.fill('Pertanyaan mercusuar');
+    await page.getByRole('button', { name: 'Kirim Ide' }).click();
+    await list();
+    await expect(first.getByText('Sedang menjawab')).toBeVisible();
+    await second.click();
+    await expect(page.getByText('Riwayat Pelabuhan.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Pertanyaan mercusuar', { exact: true })).toHaveCount(0);
+    await page.waitForFunction(() => typeof window.studioStreams.mercury === 'function');
+    await page.evaluate(() => window.studioStreams.mercury('Lampu menyala.'));
+    await composer.fill('Pertanyaan pelabuhan');
+    await page.getByRole('button', { name: 'Kirim Ide' }).click();
+    await page.waitForFunction(() => typeof window.studioStreams.harbor === 'function');
+    await page.evaluate(() => window.studioStreams.harbor('Kapal berlabuh.', true));
+    await expect(page.getByText('Kapal berlabuh.', { exact: true })).toBeVisible();
+    await list();
+    await expect(first.getByText('Sedang menjawab')).toBeVisible();
+    await first.click();
+    await expect(page.getByText('Lampu menyala.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Kapal berlabuh.', { exact: true })).toHaveCount(0);
+    await list();
+    await second.click();
+    await page.evaluate(() => window.studioStreams.mercury(' Pelaut melihatnya.', true));
+    await list();
+    await expect(first.getByText('Balasan baru')).toBeVisible();
+    await expect(first.getByText('Sedang menjawab')).toHaveCount(0);
+    await first.click();
+    await expect(page.getByText('Lampu menyala. Pelaut melihatnya.', { exact: true })).toBeVisible();
+    await list();
+    await expect(first.getByText('Balasan baru')).toHaveCount(0);
+  });
+}
+
+for (const width of [1280, 390]) {
+  test.describe(`Kutipan Diskusi AI pada ${width}px`, () => {
+    test.use({ viewport: { width, height: 850 }, hasTouch: width < 768 });
+
+    test('membawa seleksi ke Lokakarya dan kembali ke sesi yang sama', async ({ context, page, baseURL }) => {
+      const quote = 'Jati mengembalikan Surat Biru kepada Nara.';
+      const editorial = 'Menurut Anda, Nada dialognya bisa diperhalus.';
+      const prompts: string[] = [];
+      await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+      await page.route('**/api/ai/proxy', route => {
+        prompts.push(route.request().postDataJSON().body.messages.at(-1).content);
+        const frame = { choices: [{ delta: { content: 'Kita bisa mulai dari fungsi surat.' }, finish_reason: 'stop' }] };
+        return route.fulfill({ contentType: 'text/event-stream', body: `data: ${JSON.stringify(frame)}\n\n` });
+      });
+      await page.addInitScript(() => {
+        localStorage.setItem('aether_view_mode', 'brainstorm');
+        localStorage.setItem('ai_local_only', 'true');
+        localStorage.setItem('ollama_enabled', 'true');
+        localStorage.setItem('ai_provider', 'ollama');
+      });
+      await page.route('**/__seed_quote', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+      await page.goto('/__seed_quote');
+      await page.evaluate(async editorial => {
+        const path = '/src/db.ts';
+        const { db }: typeof import('../src/db') = await import(path);
+        await db.projects.add({ id: 1, name: 'Novel', description: '', createdAt: 1, lastOpened: 1 });
+        await db.chapters.add({ id: 1, projectId: 1, title: 'Bab awal', content: '<p>Naskah</p>', order: 0, lastModified: 1 });
+        await db.chatSessions.add({ projectId: 1, title: 'Sesi kutipan', kind: 'studio', lastMessageAt: 2, messages: [
+          { role: 'user', content: 'Tolong tinjau adegan ini.', timestamp: 1 },
+          { role: 'model', content: `Jati mengembalikan **Surat Biru** kepada Nara.\n\n${editorial}`, timestamp: 2 },
+        ] });
+      }, editorial);
+
+      await page.goto('/');
+      if (width < 768) await page.getByRole('complementary').getByRole('button', { name: 'Diskusi AI' }).click();
+      await page.getByText('Sesi kutipan', { exact: true }).click();
+      const reply = page.locator('.markdown-body p').filter({ hasText: quote });
+      const bring = page.getByRole('button', { name: 'Bawa ke Lokakarya' });
+      await expect(reply).toBeInViewport();
+      await expect(page.getByText('Belum di Codex:')).toHaveCount(0);
+      await expect(bring).toHaveCount(0);
+      const draft = page.getByPlaceholder('Sampaikan ide liar Anda di sini...');
+      await draft.fill('Draf pertanyaan berikutnya');
+      const openWorkshopFromQuote = async () => {
+        await reply.evaluate(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          window.getSelection()?.removeAllRanges();
+          window.getSelection()?.addRange(range);
+        });
+        await expect(bring).toBeVisible();
+        if (width < 768) await bring.tap();
+        else await bring.click();
+      };
+      const codexEntries = () => page.evaluate(async () => {
+        const path = '/src/db.ts';
+        const { db }: typeof import('../src/db') = await import(path);
+        return db.codex.toArray();
+      });
+      await openWorkshopFromQuote();
+      await expect(page.getByRole('heading', { name: 'Lokakarya Codex' })).toBeVisible();
+      await expect(page.locator('blockquote')).toHaveText(quote);
+      expect(prompts).toEqual([]);
+
+      if (width < 768) await page.getByRole('button', { name: 'Draf Entitas' }).tap();
+      const name = page.getByPlaceholder('misal: Aldric');
+      await expect(name).toBeInViewport();
+      await expect(name).toHaveValue('');
+      await name.fill('Surat Biru');
+      if (width < 768) await page.getByRole('button', { name: 'Diskusi', exact: true }).tap();
+      await page.getByPlaceholder('Diskusikan entitas ini dengan AI...').fill('Kembangkan benda ini.');
+      await page.getByRole('button', { name: 'Kirim pesan' }).click();
+      await expect(page.getByText('Kita bisa mulai dari fungsi surat.')).toBeVisible();
+      expect(prompts).toHaveLength(1);
+      expect(prompts[0]).toContain(quote);
+      expect(prompts[0]).toContain('Nama: Surat Biru');
+      expect(prompts[0]).not.toContain(editorial);
+
+      await page.getByRole('button', { name: 'Kembali', exact: true }).click();
+      await expect(reply).toBeInViewport();
+      await expect(draft).toHaveValue('Draf pertanyaan berikutnya');
+      await expect(bring).toHaveCount(0);
+      expect(await codexEntries()).toEqual([]);
+
+      await openWorkshopFromQuote();
+      await expect(page.getByText('Kita bisa mulai dari fungsi surat.')).toBeVisible();
+      if (width < 768) await page.getByRole('button', { name: 'Draf Entitas' }).tap();
+      await name.fill('Surat Biru');
+      const description = 'Surat yang dikembalikan oleh Jati kepada Nara.';
+      await page.getByPlaceholder('Hasil diskusi muncul di sini', { exact: false }).fill(description);
+      await page.getByRole('button', { name: 'Simpan ke Codex' }).click();
+      await expect(draft).toBeVisible();
+      expect(await codexEntries()).toEqual([expect.objectContaining({ name: 'Surat Biru', description })]);
+    });
+  });
 }
 
 for (const width of [1280, 390]) {
@@ -72,7 +250,22 @@ for (const width of [1280, 390]) {
     expect(await box.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(3);
     await box.evaluate(el => { el.scrollTop = 100; });
     await expect.poll(() => box.evaluate(el => el.scrollTop)).toBe(100);
-    await page.evaluate(() => window.replyChunk(' Terpotong', 'length'));
+    if (width === 1280) {
+      const navigation = page.getByRole('complementary');
+      await navigation.getByRole('button', { name: 'Menulis', exact: true }).click();
+      await expect(composer).not.toBeVisible();
+      await page.evaluate(() => window.replyChunk(' Terpotong', 'length'));
+      await expect.poll(() => page.evaluate(async () => {
+        const path = '/src/db.ts';
+        const { db }: typeof import('../src/db') = await import(path);
+        const session = await db.chatSessions.where('projectId').equals(1).first();
+        return session?.messages.at(-1)?.content;
+      })).toBe('Awal balasan. Terpotong');
+      await navigation.getByRole('button', { name: 'Asisten AI', exact: true }).click();
+      await expect(composer).toBeVisible();
+    } else {
+      await page.evaluate(() => window.replyChunk(' Terpotong', 'length'));
+    }
     await expect(page.getByText('Jawaban mencapai batas panjang.')).toBeAttached();
     expect(await box.evaluate(el => el.scrollTop)).toBe(100);
     await page.reload();
@@ -240,6 +433,10 @@ for (const width of [1280, 390]) {
     const search = page.getByPlaceholder('Cari percakapan...');
     const composer = page.getByPlaceholder('Sampaikan ide liar Anda di sini...');
     const chips = page.getByRole('group', { name: 'Lampiran Codex' });
+    const expectHeader = async (title: string) => {
+      await expect(page.getByRole('heading', { level: 3, name: title, exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Menu', exact: true })).toHaveCount(1);
+    };
     const showHistory = async () => {
       if (width === 390) await page.getByRole('button', { name: 'Kembali ke daftar percakapan' }).click();
     };
@@ -247,6 +444,7 @@ for (const width of [1280, 390]) {
     await expect(rows).toHaveCount(50);
     await expect(older).toHaveCount(0);
     await latest.click();
+    await expectHeader('Sesi 1');
     await composer.fill('Draf sesi terbaru');
     await page.getByTitle('Lampirkan Lore', { exact: true }).click();
     await page.getByRole('button').filter({ has: page.getByText('Sagara', { exact: true }) }).click();
@@ -255,6 +453,7 @@ for (const width of [1280, 390]) {
     await search.fill('  ARSIP LAMA  ');
     await expect(rows).toHaveText(['Arsip lama Sesi 51']);
     await older.click();
+    await expectHeader('Arsip lama Sesi 51');
     await expect(composer).toHaveValue('');
     await expect(chips).toHaveCount(0);
     await composer.fill('Draf sesi lama');
@@ -262,6 +461,7 @@ for (const width of [1280, 390]) {
     await search.clear();
     await expect(rows).toHaveCount(50);
     await latest.click();
+    await expectHeader('Sesi 1');
     await expect(composer).toHaveValue('Draf sesi terbaru');
     await expect(chips).toHaveText('Sagara');
     await page.getByRole('button', { name: 'Kirim Ide' }).click();
@@ -272,10 +472,12 @@ for (const width of [1280, 390]) {
     await showHistory();
     await search.fill('arsip lama');
     await older.click();
+    await expectHeader('Arsip lama Sesi 51');
     await expect(composer).toHaveValue('Draf sesi lama');
     await showHistory();
     await search.clear();
     await rows.filter({ hasText: /^Draf sesi terbaru$/ }).click();
+    await expectHeader('Draf sesi terbaru');
     await expect(composer).toHaveValue('');
     await expect(chips).toHaveCount(0);
   });

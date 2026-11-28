@@ -2,7 +2,7 @@ import { ChatOutputControl } from './ChatOutputControl';
 import { getModelForProvider } from '@/src/services/ai/proxy';
 import React, { useState, useRef, useEffect } from 'react';
 import { ArrowLeft, Edit2, Check, X, MoreVertical, Trash2, Cpu, ChevronDown, Settings } from 'lucide-react';
-import { updateChatSession, deleteChatSession } from '@/src/services/chatSessionOperations';
+import { updateChatSession } from '@/src/services/chatSessionOperations';
 import { ChatSession } from '@/src/types';
 import { cn } from '@/src/lib/utils';
 import { getSessionModeLabel } from '@/src/lib/constants';
@@ -12,7 +12,7 @@ interface AssistantHeaderProps {
   activeSessionId: number;
   activeSession: ChatSession | undefined;
   onBack: () => void;
-  onSessionDeleted: () => void;
+  onDeleteSession: (id: number) => Promise<void>;
   availableProviders: string[];
   selectedProvider: string;
   onSelectProvider: (provider: string) => void;
@@ -24,7 +24,7 @@ export function AssistantHeader({
   activeSessionId,
   activeSession,
   onBack,
-  onSessionDeleted,
+  onDeleteSession,
   availableProviders,
   selectedProvider,
   onSelectProvider
@@ -68,9 +68,7 @@ export function AssistantHeader({
 
   const deleteSession = async () => {
     try {
-      await deleteChatSession(activeSessionId);
-      onSessionDeleted();
-      setShowMoreMenu(false);
+      await onDeleteSession(activeSessionId);
     } catch (error) {
       console.error('Failed to delete session:', error);
     }

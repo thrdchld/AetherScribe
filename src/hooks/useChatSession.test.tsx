@@ -2,11 +2,63 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useChatSession } from './useChatSession';
-const { chat } = vi.hoisted(() => ({ chat: vi.fn() }));
-vi.mock('@/src/services/ai', () => ({ processChat: chat, cancelAI: vi.fn() }));
+import type { ChatParams } from '@/src/services/ai/types';
+const { chat, cancel } = vi.hoisted(() => ({ chat: vi.fn(), cancel: vi.fn() }));
+vi.mock('@/src/services/ai', () => ({ processChat: chat, cancelAI: cancel }));
 vi.mock('@/src/services/contextEngine', () => ({}));
 vi.mock('@/src/lib/loreUtils', () => ({ resolveLoreTags: (s: string) => s, stripLoreTags: (s: string) => s }));
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
+
+it('cancels only the request belonging to the chat instance being closed or stopped', async () => {
+  const studio = renderHook(() => useChatSession({ projectId: 1, sessionId: 1, codexEntries: [], bibleRules: [] }));
+  const nova = renderHook(() => useChatSession({ projectId: 1, sessionId: 2, codexEntries: [], bibleRules: [] }));
+  const finish: Array<(text: string) => void> = [];
+  chat.mockImplementation(() => new Promise<string>(resolve => finish.push(resolve)));
+  act(() => {
+    void studio.result.current.sendMessage('Diskusi');
+    void nova.result.current.sendMessage('Nova');
+  });
+  const [studioKey, novaKey] = chat.mock.calls.map(([params]) => params.abortKey);
+  expect(studioKey).not.toBe(novaKey);
+  nova.unmount();
+  expect(cancel.mock.calls).toEqual([[novaKey]]);
+  act(() => studio.result.current.stop());
+  expect(cancel.mock.calls).toEqual([[novaKey], [studioKey]]);
+  await act(async () => { finish.forEach(resolve => resolve('Balasan')); });
+});
+
+it('discards a deleted Studio conversation without stopping or overwriting another conversation', async () => {
+  const deferred = new Map<string, { params: ChatParams; resolve: (text: string) => void; reject: (error: Error) => void }>();
+  chat.mockImplementation((params: ChatParams) => new Promise<string>((resolve, reject) => {
+    deferred.set(params.message, { params, resolve, reject });
+  }));
+  const saved = vi.fn();
+  const { result, rerender } = renderHook(({ id }) => useChatSession({
+    projectId: 1, sessionId: id, codexEntries: [], bibleRules: [], onMessageAdded: saved,
+    keepRunningOnSessionChange: true, showInlineErrors: true,
+  }), { initialProps: { id: 1 } });
+  let first: ReturnType<typeof result.current.sendMessage>;
+  act(() => { first = result.current.sendMessage('First question'); });
+  rerender({ id: 2 });
+  let second: ReturnType<typeof result.current.sendMessage>;
+  act(() => { second = result.current.sendMessage('Second question'); });
+  expect(result.current.pendingSessionIds).toEqual([1, 2]);
+  expect(cancel).not.toHaveBeenCalled();
+
+  const deleted = deferred.get('First question');
+  expect(deleted).toBeDefined();
+  cancel.mockImplementationOnce(() => deleted?.reject(new Error('Cancelled')));
+  await act(async () => {
+    result.current.discardSession(1);
+    await first!;
+  });
+  expect(cancel.mock.calls).toEqual([[deleted?.params.abortKey]]);
+  expect(result.current.pendingSessionIds).toEqual([2]);
+  await act(async () => { deferred.get('Second question')?.resolve('Second answer'); await second!; });
+  expect(saved.mock.calls.map(([messages, id]) => [messages.at(-1).content, id])).toEqual([
+    ['First question', 1], ['Second question', 2], ['Second answer', 2],
+  ]);
+});
 it('F14 chat preview resets across retry and persists only final response to originating session', async () => {
   vi.useFakeTimers(); let params: any, finish: (s: string) => void;
   chat.mockImplementation(p => { params = p; return new Promise<string>(resolve => { finish = resolve; }); });

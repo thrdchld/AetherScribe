@@ -7,10 +7,12 @@ import { MentionDropdown } from '@/src/components/common/MentionDropdown';
 import { previewContextTokens } from '@/src/services/contextEngine';
 import { isCacheSupported, getContextWindow } from '@/src/services/ai';
 import { formatCodexLore, stripLoreTags } from '@/src/lib/loreUtils';
+import type { ChapterListMetadata } from '@/src/lib/chapterMetadata';
 
 const providerLabel = (p: string) => (p === 'google' ? 'Gemini' : p.charAt(0).toUpperCase() + p.slice(1));
 
 interface AssistantInputAreaProps {
+  isVisible: boolean;
   activeSessionId: number;
   input: string;
   setInput: React.Dispatch<React.SetStateAction<string>>;
@@ -21,7 +23,7 @@ interface AssistantInputAreaProps {
   messages: ChatMessage[];
   // Context & Metadata
   sessionChapterId: number | undefined;
-  chapters: Chapter[] | undefined;
+  chapters: ChapterListMetadata[] | undefined;
   sceneMetadata: any;
   chapterContext: string;
   setSceneMetadata: (data: any) => void;
@@ -44,6 +46,7 @@ interface AssistantInputAreaProps {
 }
 
 export function AssistantInputArea({
+  isVisible,
   activeSessionId,
   input,
   setInput,
@@ -104,6 +107,11 @@ export function AssistantInputArea({
   }, []);
 
   useEffect(() => {
+    if (!isVisible) {
+      setIsCalculatingTokens(false);
+      return;
+    }
+    let active = true;
     // Debounce token counting
     const timer = setTimeout(() => {
       let combinedText = [input, ...attachedCodexEntries.map(formatCodexLore)].filter(Boolean).join('\n');
@@ -116,12 +124,14 @@ export function AssistantInputArea({
 
       if (!combinedText.trim()) {
         setTokenStats({ total: 0, text: 0, codex: 0, rules: 0 });
+        setIsCalculatingTokens(false);
         return;
       }
 
       setIsCalculatingTokens(true);
       const projectId = codexEntries?.[0]?.projectId || sessionChapter?.projectId || chapters?.[0]?.projectId || 0;
       previewContextTokens(combinedText, projectId, model, isCachingMode, sessionChapterId).then(stats => {
+        if (!active) return;
         setTokenStats({
           total: stats.totalTokens,
           text: stats.textTokens,
@@ -130,13 +140,17 @@ export function AssistantInputArea({
         });
         setIsCalculatingTokens(false);
       }).catch(err => {
+        if (!active) return;
         console.error('Failed to preview context tokens', err);
         setIsCalculatingTokens(false);
       });
     }, 500);
 
-    return () => clearTimeout(timer);
-  }, [input, chapterContext, attachedCodexEntries, codexEntries, bibleRules, model, isCachingMode, messages, sessionChapterId, sessionChapter?.projectId, chapters]);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [isVisible, input, chapterContext, attachedCodexEntries, codexEntries, bibleRules, model, isCachingMode, messages, sessionChapterId, sessionChapter?.projectId, chapters]);
 
   // Jendela konteks provider sebagai denominator headroom (mis. Gemini ~1jt, Claude 200rb).
   const MAX_TOKENS = getContextWindow(provider);

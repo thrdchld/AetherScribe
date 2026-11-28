@@ -83,8 +83,10 @@ export interface ConsistencyParams {
 }
 
 export interface ChatParams {
+  abortKey?: string;
   maxTokens?: number;
   message: string;
+  sourceQuote?: string;
   history: { role: 'user' | 'model', parts: { text: string }[] }[];
   bibleRules: StoryBibleRule[];
   codexEntries: CodexEntry[];

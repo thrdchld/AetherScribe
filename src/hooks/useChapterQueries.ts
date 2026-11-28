@@ -47,6 +47,6 @@ const chapterSnapshots = (read: ChapterReader, id: number) => read.readChapterSn
 export const useChapter = (id: number | null | undefined) => useChapterQuery(id, chapter);
 export const useProjectChapters = (id: number | null | undefined, sort?: 'manuscript') =>
   useChapterQuery(id, sort === 'manuscript' ? manuscriptChapters : projectChapters);
-export const useChapterList = (id: number) => useChapterQuery(id, chapterList);
+export const useChapterList = (id: number | null | undefined) => useChapterQuery(id, chapterList);
 export const useLatestChapterModified = (id: number | null | undefined) => useChapterQuery(id, latestChapterModified) ?? 0;
 export const useChapterSnapshots = (id: number) => useChapterQuery(id, chapterSnapshots);

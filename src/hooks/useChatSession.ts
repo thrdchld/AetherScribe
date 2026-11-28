@@ -1,10 +1,24 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useId, useRef } from 'react';
 import { ChatMessage, ChatRequestSnapshot, CodexEntry, StoryBibleRule } from '@/src/types';
 import { processChat, cancelAI } from '@/src/services/ai';
 import type { StreamFinishStatus } from '@/src/services/ai/types';
 import { resolveLoreTags, stripLoreTags } from '@/src/lib/loreUtils';
 
 import { SessionMode } from '@/src/types';
+
+type SessionId = number | null | undefined;
+
+interface TurnProgress {
+  messages: ChatMessage[];
+  assistantId: string;
+  retryStatus: string | null;
+}
+
+interface RunningTurn {
+  abortKey: string;
+  stopped: boolean;
+  discarded: boolean;
+}
 
 interface UseChatSessionProps {
   projectId: number;
@@ -17,11 +31,14 @@ interface UseChatSessionProps {
   provider?: string;
   /** Instruksi system tambahan untuk tiap pesan (mis. protokol codex-draft Lokakarya). */
   extraSystem?: string;
+  sourceQuote?: string;
   initialMessages?: ChatMessage[];
   /** Session ID (opsional). Digunakan untuk mencegah kebocoran state/persisten saat ganti sesi. */
   sessionId?: number | null;
+  /** Studio menggunakan riwayat sesi aktif dari live query dan membiarkan giliran lain selesai. */
+  keepRunningOnSessionChange?: boolean;
   onMessageAdded?: (messages: ChatMessage[], targetSessionId?: number | null) => void | Promise<void>;
-  onResponseReceived?: (response: string) => void;
+  onResponseReceived?: (response: string, sessionId?: number | null) => void;
   maxTokens?: number;
   showInlineErrors?: boolean;
   onError?: (error: string) => void;
@@ -37,21 +54,23 @@ export function useChatSession({
   sessionMode,
   provider = 'google',
   extraSystem,
+  sourceQuote,
   initialMessages = [],
   sessionId,
+  keepRunningOnSessionChange = false,
   onMessageAdded,
   onResponseReceived,
   onError,
   maxTokens,
   showInlineErrors = false
 }: UseChatSessionProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
-  const [isLoading, setIsLoading] = useState(false);
-  const [retryStatus, setRetryStatus] = useState<string | null>(null);
+  const abortKeyPrefix = 'chat-' + useId();
+  const [localMessages, setMessages] = useState<ChatMessage[]>(initialMessages);
+  const [progress, setProgress] = useState(() => new Map<SessionId, TurnProgress>());
+  const runningTurns = useRef(new Map<SessionId, RunningTurn>());
+  const activeTurn = progress.get(sessionId);
+  const messages = keepRunningOnSessionChange ? activeTurn?.messages ?? initialMessages : localMessages;
   const messagesRef = useRef(messages);
-  const isLoadingRef = useRef(false);
-  const activeReplyId = useRef<string | null>(null);
-  const manualStopRef = useRef(false);
   
   // Track sesi aktif untuk mencegah update silang antar-sesi
   const sessionIdRef = useRef(sessionId);
@@ -61,27 +80,25 @@ export function useChatSession({
     messagesRef.current = messages;
   }, [messages]);
 
-  useEffect(() => {
-    isLoadingRef.current = isLoading;
-  }, [isLoading]);
-
-  useEffect(() => {
-    // Jika user berganti sesi saat AI masih bekerja, batalkan prosesnya.
-    if (sessionIdRef.current !== sessionId) {
-      if (isLoadingRef.current) {
-        manualStopRef.current = true;
-        cancelAI('chat');
-      }
-      sessionIdRef.current = sessionId;
-    }
-  }, [sessionId]);
-
-  useEffect(() => {
-    return () => {
-      manualStopRef.current = true;
-      cancelAI('chat');
-    };
+  const cancelTurn = useCallback((id: SessionId, discard = false) => {
+    const turn = runningTurns.current.get(id);
+    if (!turn) return;
+    turn.stopped = true;
+    turn.discarded ||= discard;
+    cancelAI(turn.abortKey);
   }, []);
+
+  useEffect(() => {
+    if (!keepRunningOnSessionChange && sessionIdRef.current !== sessionId) {
+      cancelTurn(sessionIdRef.current);
+    }
+    sessionIdRef.current = sessionId;
+  }, [cancelTurn, keepRunningOnSessionChange, sessionId]);
+
+  useEffect(() => {
+    const turns = runningTurns.current;
+    return () => { for (const id of turns.keys()) cancelTurn(id); };
+  }, [cancelTurn]);
 
   const runTurn = useCallback(async (
     text: string,
@@ -91,9 +108,9 @@ export function useChatSession({
     requestSnapshot?: ChatRequestSnapshot,
   ) => {
     const snapshot = retryMessages?.at(-1)?.requestSnapshot ?? requestSnapshot;
-    if ((!text.trim() && !snapshot?.message) || isLoadingRef.current) return;
-    const targetSessionId = sessionIdRef.current;
-    const previous = messagesRef.current;
+    const targetSessionId = keepRunningOnSessionChange ? sessionId : sessionIdRef.current;
+    if ((!text.trim() && !snapshot?.message) || runningTurns.current.has(targetSessionId)) return;
+    const previous = keepRunningOnSessionChange ? initialMessages : messagesRef.current;
     const original = continuationIndex === undefined ? undefined : previous[continuationIndex];
     if (continuationIndex !== undefined && (original?.role !== 'model' || original.finishStatus !== 'length')) return;
     const userMsg: ChatMessage = {
@@ -102,32 +119,41 @@ export function useChatSession({
     };
     const turn = original ? previous.slice(0, continuationIndex! + 1) : retryMessages ?? [...previous, userMsg];
     const assistantId = Date.now().toString() + '_assistant';
-    activeReplyId.current = assistantId;
     const keepPreviousAnswer = !!retryMessages && previous.slice(turn.length).some(m => m.role === 'model' && !m.isError && m.content);
     let buffer = '';
     let lastPartial = '';
     let finishStatus: StreamFinishStatus = 'complete';
     let flushTimer: ReturnType<typeof setTimeout> | undefined;
-    const display = (updated: ChatMessage[]) => {
+    const running: RunningTurn = { abortKey: `${abortKeyPrefix}:${targetSessionId ?? 'pending'}`, stopped: false, discarded: false };
+    const state: TurnProgress = { messages: previous, assistantId, retryStatus: null };
+    const publish = (change: Partial<TurnProgress>) => {
+      Object.assign(state, change);
+      const next = { ...state };
+      setProgress(current => new Map(current).set(targetSessionId, next));
+    };
+    const display = (updated: ChatMessage[], retryStatus = state.retryStatus) => {
+      if (keepRunningOnSessionChange) {
+        publish({ messages: updated, retryStatus });
+        return;
+      }
       if (sessionIdRef.current !== targetSessionId) return;
       messagesRef.current = updated;
       setMessages(updated);
+      if (retryStatus !== state.retryStatus) publish({ retryStatus });
     };
     const withReply = (content: string, metadata: Partial<ChatMessage> = {}): ChatMessage[] => [
       ...turn, { id: assistantId, role: 'model', content, timestamp: Date.now(), ...metadata },
     ];
 
-    manualStopRef.current = false;
-    isLoadingRef.current = true;
-    setIsLoading(true);
-    setRetryStatus(null);
+    runningTurns.current.set(targetSessionId, running);
+    publish({});
     try {
       if (!retryMessages && !original) {
         display(turn);
         const pendingSave = onMessageAdded?.(turn, targetSessionId);
         if (pendingSave) await pendingSave;
       }
-      if (manualStopRef.current) return;
+      if (running.stopped) return;
       const history = (original ? turn : turn.slice(0, -1)).filter(m => !m.isError).slice(-10).map(m => ({
         role: m.role, parts: [{ text: [stripLoreTags(m.content), ...(m.requestSnapshot?.loreNames ?? [])].filter(Boolean).join('\n') }],
       }));
@@ -135,26 +161,28 @@ export function useChatSession({
       try {
         reply = await processChat({
           message: snapshot?.message ?? resolveLoreTags(text, codexEntries, bibleRules),
+          abortKey: running.abortKey,
           history, bibleRules, codexEntries, relationships, chapterId, provider, sessionMode, extraSystem,
+          sourceQuote,
           contextText: snapshot?.chapterContext ?? (customContext || contextText),
           stream: true, maxTokens,
           onFinish: status => { finishStatus = status; },
           onRetry: (attempt, _error, currentProvider) => {
             if (buffer) lastPartial = buffer;
             buffer = '';
-            if (sessionIdRef.current !== targetSessionId) return;
-            display(retryMessages || original ? previous : turn);
-            setRetryStatus(`Koneksi melambat (${currentProvider}). Percobaan ulang ke-${attempt}...`);
+            if (running.stopped) return;
+            display(retryMessages || original ? previous : turn,
+              `Koneksi melambat (${currentProvider}). Percobaan ulang ke-${attempt}...`);
           },
           onChunk: chunk => {
-            if (!chunk) return;
+            if (!chunk || running.stopped) return;
             buffer += chunk;
-            if (flushTimer !== undefined || sessionIdRef.current !== targetSessionId) return;
+            if (flushTimer !== undefined) return;
             flushTimer = setTimeout(() => {
               flushTimer = undefined;
-              if (!buffer || sessionIdRef.current !== targetSessionId) return;
-              setRetryStatus(null);
-              if (!retryMessages && !original) display(withReply(buffer));
+              if (!buffer || running.stopped) return;
+              if (!retryMessages && !original) display(withReply(buffer), null);
+              else if (state.retryStatus) publish({ retryStatus: null });
             }, 50);
           },
         });
@@ -162,19 +190,21 @@ export function useChatSession({
         clearTimeout(flushTimer);
         const partial = buffer || lastPartial;
         const message = error instanceof Error ? error.message : 'Gagal mengirim pesan ke AI.';
-        if (!original && !keepPreviousAnswer && (manualStopRef.current || showInlineErrors)) {
+        if (running.discarded) return;
+        if (!original && !keepPreviousAnswer && (running.stopped || showInlineErrors)) {
           const updated = partial
-            ? withReply(partial, { finishStatus: manualStopRef.current ? 'stopped' : 'interrupted' })
-            : manualStopRef.current ? (retryMessages ? previous : turn) : withReply(message, { isError: true });
+            ? withReply(partial, { finishStatus: running.stopped ? 'stopped' : 'interrupted' })
+            : running.stopped ? (retryMessages ? previous : turn) : withReply(message, { isError: true });
           display(updated);
           await onMessageAdded?.(updated, targetSessionId);
         }
-        if (manualStopRef.current) return partial;
+        if (running.stopped) return partial;
         onError?.(message);
         throw error;
       }
 
       clearTimeout(flushTimer);
+      if (running.discarded) return;
       // Pengganti yang terpotong tidak boleh menghapus jawaban yang masih dapat dibaca.
       if (keepPreviousAnswer && finishStatus !== 'complete') {
         throw new Error('Jawaban pengganti belum selesai. Jawaban sebelumnya tetap tersimpan.');
@@ -190,17 +220,20 @@ export function useChatSession({
       }
       await onMessageAdded?.(finalMessages, targetSessionId);
       display(finalMessages);
-      onResponseReceived?.(reply);
+      if (!running.discarded) onResponseReceived?.(reply, targetSessionId);
       return reply;
     } finally {
       clearTimeout(flushTimer);
-      setIsLoading(false);
-      setRetryStatus(null);
-      isLoadingRef.current = false;
-      manualStopRef.current = false;
+      runningTurns.current.delete(targetSessionId);
+      setProgress(current => {
+        const next = new Map(current);
+        next.delete(targetSessionId);
+        return next;
+      });
     }
-  }, [bibleRules, chapterId, codexEntries, contextText, extraSystem, onError, onMessageAdded,
-    onResponseReceived, maxTokens, provider, relationships, sessionMode, showInlineErrors]);
+  }, [abortKeyPrefix, bibleRules, chapterId, codexEntries, contextText, extraSystem, initialMessages,
+    keepRunningOnSessionChange, onError, onMessageAdded, onResponseReceived, maxTokens, provider,
+    relationships, sessionId, sessionMode, showInlineErrors, sourceQuote]);
 
   const sendMessage = useCallback((text: string, customContext?: string, requestSnapshot?: ChatRequestSnapshot) =>
     runTurn(text, customContext, undefined, undefined, requestSnapshot), [runTurn]);
@@ -216,34 +249,33 @@ export function useChatSession({
   }, [onMessageAdded]);
 
   /** Menghentikan generasi yang sedang berjalan; teks yang sudah ter-stream dipertahankan. */
-  const stop = useCallback(() => {
-    if (!isLoadingRef.current) return;
-    manualStopRef.current = true;
-    cancelAI('chat');
-  }, []);
+  const stop = useCallback(() => cancelTurn(keepRunningOnSessionChange ? sessionId : sessionIdRef.current),
+    [cancelTurn, keepRunningOnSessionChange, sessionId]);
+  const discardSession = useCallback((id: number) => cancelTurn(id, true), [cancelTurn]);
 
   /** Kirim ulang giliran terakhir dan terapkan pengganti setelah selesai. */
   const regenerate = useCallback(async (customContext?: string) => {
-    if (isLoadingRef.current) return;
-    const msgs = messagesRef.current;
+    const msgs = keepRunningOnSessionChange ? initialMessages : messagesRef.current;
     let lastUserIdx = -1;
     for (let i = msgs.length - 1; i >= 0; i--) {
       if (msgs[i].role === 'user') { lastUserIdx = i; break; }
     }
     if (lastUserIdx === -1) return;
     await runTurn(msgs[lastUserIdx].content, customContext, msgs.slice(0, lastUserIdx + 1));
-  }, [runTurn]);
+  }, [initialMessages, keepRunningOnSessionChange, runTurn]);
 
   return {
     messages,
     setMessages,
-    isLoading,
-    retryStatus,
-    waitingForReply: isLoading && messages.at(-1)?.id !== activeReplyId.current,
+    isLoading: !!activeTurn,
+    retryStatus: activeTurn?.retryStatus ?? null,
+    waitingForReply: !!activeTurn && messages.at(-1)?.id !== activeTurn.assistantId,
+    pendingSessionIds: [...progress.keys()].filter((id): id is number => id != null),
     sendMessage,
     continueReply,
     clearMessages,
     stop,
+    discardSession,
     regenerate
   };
 }

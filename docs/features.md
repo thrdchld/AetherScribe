@@ -431,12 +431,25 @@ berbasis urutan bab memakai `chapterId` dan `characterIds`.
 - **File terkait:** `src/features/assistant/components/AIAssistantPanel.tsx`, `src/services/ai/index.ts`, `src/features/assistant/hooks/useChatSession.ts`
 - **Tabel DB:** `chatSessions`, `aiUsageLogs`
 - **Endpoint:** `POST /api/ai/proxy`
-- **Catatan:** Mendukung pembatalan inferensi in-flight secara bersih saat pengguna berganti sesi dengan cepat tanpa kebocoran data.
+- Balasan Diskusi AI berjalan saat penulis berpindah ke panel lain dalam proyek
+  yang sama. Setelah selesai, balasan tersimpan di percakapan asal. Kembali ke
+  Diskusi AI memulihkan percakapan yang sedang dibuka.
+- Saat penulis berpindah percakapan, permintaan yang sedang berjalan tetap
+  terikat ke sesi asal. Daftar menampilkan **Sedang menjawab** selama proses
+  berjalan dan **Balasan baru** saat jawaban selesai di luar sesi yang sedang
+  dibaca. Membuka percakapan menghapus tanda **Balasan baru**.
 - Pilih panjang jawaban per sesi melalui menu di header. Ringkas (2.048), Standar (4.096), Panjang (8.192), atau nilai khusus berlaku untuk pengiriman, regenerasi, dan kelanjutan berikutnya.
 - Secara bawaan Diskusi AI meminta hingga 4.096 token per balasan. Tombol **Lanjutkan jawaban** menyambung pesan yang mencapai batas, termasuk setelah sesi dibuka kembali.
 - Diskusi menyimpan alasan akhir balasan dan teks parsial bersama pesan. Balasan lama tanpa status tetap dapat dibaca. Posisi baca dipertahankan saat penulis menggulir ke atas. Buat Ulang mempertahankan jawaban sebelumnya sampai pengganti selesai, dan Coba Lagi tersedia pada kesalahan terakhir.
-- Saat panel Diskusi AI tetap terbuka, setiap sesi menyimpan draf pertanyaan dan lampiran Codex masing-masing. Mengirim pesan mengosongkan draf sesi aktif.
+- Draf pertanyaan dan lampiran Codex disimpan sementara per sesi, termasuk
+  saat berpindah panel dalam proyek yang sama. Mengirim pesan mengosongkan
+  draf sesi aktif.
 - Daftar awal Diskusi AI menampilkan 50 sesi terbaru. Pencarian judul mencakup seluruh riwayat Diskusi AI proyek aktif. Kosongkan pencarian untuk kembali ke daftar awal.
+- Seleksi teks dalam satu balasan lalu klik **Bawa ke Lokakarya**. Kutipan
+  terlihat di Lokakarya dan menjadi konteks saat penulis mengirim pesan.
+  Penulis dapat memberi nama pada draf dan meninjaunya sebelum menyimpan ke
+  Codex. Di layar kecil, gunakan tombol **Draf Entitas** untuk membuka formulir.
+  **Kembali** membuka sesi Diskusi AI yang sama.
 - **Lampirkan Lore** menampilkan nama lengkap entri Codex yang dipilih. Klik
   lampiran di draf untuk melepasnya. **Buat Ulang** dan **Coba Lagi** memakai
   salinan lampiran manual dari pesan asal, termasuk ringkasan atau cuplikan

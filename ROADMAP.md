@@ -60,6 +60,45 @@ ulang** dalam sesi menulis nyata. Misalnya, penulis meminta alasan dialog
 terasa terlalu menjelaskan perasaan tokoh. Tampilkan komentar bersama kutipan
 dengan aksi **Salin** dan **Tutup** agar penulis bisa merevisi sendiri.
 
+### Diskusi AI — jawaban sesuai mode percakapan
+
+Perjelas instruksi jawaban pada setiap mode. Ikuti bahasa pertanyaan penulis
+kecuali penulis meminta bahasa lain. Sesuaikan struktur dengan jenis pertanyaan.
+
+- **Review Prosa.** Kutip bagian naskah yang dikritik, jelaskan efeknya bagi
+  pembaca, lalu beri satu contoh revisi jika membantu. Jika cuplikan belum
+  tersedia, minta penulis melampirkannya.
+- **Plot & Konsistensi.** Sebutkan sumber tiap temuan, misalnya bagian naskah,
+  entri Codex, atau aturan Story Bible. Tandai dugaan dan jelaskan informasi
+  yang masih diperlukan untuk memeriksanya.
+- **Tanya Bebas.** Pertahankan format yang fleksibel dan tandai ide baru
+  sebagai usulan agar penulis dapat menilai apakah ide itu cocok dengan kanon.
+
+Bandingkan jawaban lama dan jawaban dengan instruksi baru memakai model serta
+konteks yang sama. Uji kritik prosa, pemeriksaan plot dengan bukti yang belum
+lengkap, dan brainstorming yang merujuk pada lore yang sudah ada.
+
+### Diskusi AI — ketepatan konteks dan pemulihan percakapan
+
+Urutan prioritas untuk tiga usulan berikut. Mulai dari konteks karena
+cuplikan yang keliru bisa menghasilkan jawaban yang tetap terdengar meyakinkan.
+
+1. **Siapkan konteks Smart Auto saat mengirim.** Gunakan pertanyaan dan bab
+   yang dipilih saat **Kirim** ditekan. Tampilkan bab dan cuplikan yang benar-benar
+   dikirim. Tinjauan kode menunjukkan risiko cuplikan lama terpakai ketika
+   penulis mengubah pertanyaan lalu langsung mengirim. Reproduksi dengan uji
+   kirim cepat sebelum menentukan perbaikan.
+2. **Pulihkan percakapan saat balasan terputus.** Tampilkan **Coba Lagi** pada
+   pertanyaan terakhir yang tersimpan tanpa jawaban. Jika respons terputus
+   dan ada teks parsial, sediakan **Lanjutkan jawaban** pada pesan tersebut.
+   Uji muat ulang sebelum balasan pertama dan koneksi putus setelah sebagian
+   teks diterima. Periksa bahwa pertanyaan tidak terduplikasi dan teks parsial
+   tetap terbaca jika penyambungan gagal.
+3. **Simpan draf dan pilihan lampiran secara lokal.** Simpan teks draf dan ID
+   lampiran Codex di IndexedDB per percakapan. Pulihkan keduanya setelah
+   muat ulang dan kosongkan draf setelah pertanyaan berhasil disimpan ke
+   riwayat. Uji pemulihan dua draf yang berbeda dan kegagalan menyimpan pesan.
+
 <a id="database-improvement"></a>
 
 ## Pekerjaan bersyarat
@@ -100,6 +139,9 @@ dengan aksi **Salin** dan **Tutup** agar penulis bisa merevisi sendiri.
 
 ### Diskusi AI dan Nova
 
+- [Balasan Diskusi AI saat pindah percakapan](docs/reports/audits/2026-11-27-diskusi-ai-pindah-percakapan.md)
+- [Balasan Diskusi AI saat pindah panel](docs/reports/audits/2026-11-27-diskusi-ai-pindah-panel.md)
+- [Kutipan balasan Diskusi AI ke Lokakarya Codex](docs/reports/audits/2026-11-27-kutipan-diskusi-ai-lokakarya.md)
 - [P2.5–P2.7 · Draf per sesi, pencarian seluruh riwayat, dan Coba Lagi di Nova](docs/reports/audits/2026-11-26-diskusi-ai-riwayat-nova.md)
 - [Pemilihan entri Codex dan pemulihan lampiran saat Buat Ulang](docs/reports/audits/2026-11-26-diskusi-ai-lampiran.md)
 

@@ -1,23 +1,29 @@
 import React, { useState } from 'react';
-import { BrainCircuit, Plus, Search, MessageSquare, Check, Trash2, History, Edit2 } from 'lucide-react';
+import { BrainCircuit, Plus, Search, MessageSquare, Check, Trash2, History, Edit2, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/src/db';
-import { updateChatSession, deleteChatSession } from '@/src/services/chatSessionOperations';
+import { updateChatSession } from '@/src/services/chatSessionOperations';
 import { cn } from '@/src/lib/utils';
 
 interface AssistantSidebarProps {
   projectId: number | null;
   activeSessionId: number | null;
+  pendingSessionIds: number[];
+  unreadSessionIds: ReadonlySet<number>;
   onSelectSession: (id: number | null) => void;
   onCreateSession: () => void;
+  onDeleteSession: (id: number) => Promise<void>;
 }
 
 export function AssistantSidebar({
   projectId,
   activeSessionId,
+  pendingSessionIds,
+  unreadSessionIds,
   onSelectSession,
-  onCreateSession
+  onCreateSession,
+  onDeleteSession
 }: AssistantSidebarProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [editingSidebarId, setEditingSidebarId] = useState<number | null>(null);
@@ -53,10 +59,7 @@ export function AssistantSidebar({
       e.preventDefault();
     }
     try {
-      await deleteChatSession(id);
-      if (activeSessionId === id) {
-        onSelectSession(null);
-      }
+      await onDeleteSession(id);
       setConfirmDeleteId(null);
     } catch (error) {
       console.error('Failed to delete session:', error);
@@ -159,6 +162,13 @@ export function AssistantSidebar({
               <p className="text-[10px] opacity-60 mt-0.5">
                 {format(session.lastMessageAt, 'dd MMM, HH:mm')}
               </p>
+              {session.id !== undefined && pendingSessionIds.includes(session.id) ? (
+                <p className="mt-1 flex items-center gap-1 text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                  <Loader2 aria-hidden="true" size={12} className="motion-safe:animate-spin" /> Sedang menjawab
+                </p>
+              ) : session.id !== undefined && unreadSessionIds.has(session.id) && (
+                <p className="mt-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300">Balasan baru</p>
+              )}
             </div>
             {confirmDeleteId === session.id ? (
               <div className="absolute inset-0 bg-red-600 rounded-xl z-30 flex items-center justify-between px-4 animate-in fade-in slide-in-from-right-2 duration-200">

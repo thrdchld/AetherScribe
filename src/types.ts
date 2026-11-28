@@ -143,6 +143,8 @@ export interface WorkshopTarget {
   entryId?: number;
   /** Prefill nama saat membuka dari deteksi chat atau tombol cepat. */
   seedName?: string;
+  /** Kutipan balasan yang dipilih penulis di Diskusi AI. */
+  sourceQuote?: string;
 }
 
 /**
@@ -201,7 +203,7 @@ export interface ChatSession {
   kind?: 'studio' | 'scribble' | 'workshop';
   /**
    * Kunci sesi Lokakarya Codex (kind 'workshop') untuk resume per-target:
-   * `entry:<id>` (edit entri) atau `new:<seed>` (buat baru). Non-indeks.
+   * `entry:<id>` (edit), `new:<seed>` (buat baru), atau `quote:<panjang>:<hash>` (kutipan).
    */
   workshopKey?: string;
 }

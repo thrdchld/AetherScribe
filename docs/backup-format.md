@@ -219,8 +219,8 @@ Penulisan dan remap impor menormalkan bentuk lama seperti `entry:01`. Validasi
 berkas memeriksa sintaks dan target sebelum konfirmasi impor. Jika workspace lama
 memiliki rujukan ke entri yang sudah dihapus, ekspor menyimpan salinan sesi sebagai
 chat Studio dengan pesan lengkap. Pemulihan workspace dari cadangan penuh lama
-menerapkan aturan yang sama setelah memeriksa checksum asli. Kunci `new:<seed>`
-dan teks pesan tetap literal.
+menerapkan aturan yang sama setelah memeriksa checksum asli. Kunci `new:<seed>`,
+kunci kutipan `quote:<panjang>:<hash>`, dan teks pesan tetap literal.
 
 ## Detail tambahan Codex
 

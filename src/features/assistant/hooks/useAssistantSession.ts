@@ -1,14 +1,14 @@
-import { useState, useRef, useEffect } from 'react';
-import { addChatSession, updateChatSession } from '@/src/services/chatSessionOperations';
+import { useState, useRef, useEffect, useLayoutEffect, type Dispatch, type SetStateAction } from 'react';
+import { addChatSession, deleteChatSession, updateChatSession } from '@/src/services/chatSessionOperations';
 import { sessionOutput } from '@/src/lib/chatOutputLimit';
-import { db } from '@/src/db';
 import { useToast } from '@/src/hooks/useToast';
 import { useChatSession } from '@/src/hooks/useChatSession';
 import { formatCodexLore, resolveLoreTags } from '@/src/lib/loreUtils';
-import { SessionMode, CodexEntry, StoryBibleRule, ChatRequestSnapshot, ChatSession } from '@/src/types';
+import { SessionMode, CodexEntry, StoryBibleRule, ChatMessage, ChatRequestSnapshot, ChatSession } from '@/src/types';
 
 export function useAssistantSession({
   projectId,
+  isVisible,
   activeChapterId,
   sessionChapterId,
   activeSessionId,
@@ -27,10 +27,11 @@ export function useAssistantSession({
   provider,
 }: {
   projectId: number | null;
+  isVisible: boolean;
   activeChapterId: number | null;
   sessionChapterId: number | null;
   activeSessionId: number | null;
-  setActiveSessionId: (id: number | null) => void;
+  setActiveSessionId: Dispatch<SetStateAction<number | null>>;
   activeSession: ChatSession | undefined;
   codexEntries: CodexEntry[];
   bibleRules: StoryBibleRule[];
@@ -47,7 +48,30 @@ export function useAssistantSession({
   const { toast } = useToast();
   
   const [showModeSelector, setShowModeSelector] = useState(false);
-  const [loadedSessionId, setLoadedSessionId] = useState<number | null>(null);
+  const [unreadSessionIds, setUnreadSessionIds] = useState(() => new Set<number>());
+  const [savedHistory, setSavedHistory] = useState<{ id: number; updatedAt: number; messages: ChatMessage[] }>();
+  const writeTime = useRef(0);
+  const selectedSessionRef = useRef(activeSessionId);
+  const visibleSessionId = isVisible ? activeSessionId : null;
+  const visibleSessionRef = useRef(visibleSessionId);
+  useLayoutEffect(() => {
+    selectedSessionRef.current = activeSessionId;
+    visibleSessionRef.current = visibleSessionId;
+  }, [activeSessionId, visibleSessionId]);
+  const currentSavedHistory = savedHistory?.id === activeSessionId &&
+    savedHistory.updatedAt > (activeSession?.lastMessageAt ?? 0) ? savedHistory : undefined;
+  useEffect(() => {
+    if (savedHistory && !currentSavedHistory) setSavedHistory(undefined);
+  }, [currentSavedHistory, savedHistory]);
+  useEffect(() => {
+    if (visibleSessionId === null) return;
+    setUnreadSessionIds(previous => {
+      if (!previous.has(visibleSessionId)) return previous;
+      const next = new Set(previous);
+      next.delete(visibleSessionId);
+      return next;
+    });
+  }, [visibleSessionId]);
   useEffect(() => {
     const notify = (event: Event) => {
       const { provider: source, limit } = (event as CustomEvent<{ provider: string; limit: number }>).detail;
@@ -56,17 +80,17 @@ export function useAssistantSession({
     window.addEventListener('chat-output-adjusted', notify);
     return () => window.removeEventListener('chat-output-adjusted', notify);
   }, [toast]);
-  const pendingInputRef = useRef<string | null>(null);
-
+  const sessionReady = activeSessionId !== null && activeSession?.id === activeSessionId && activeSession.projectId === projectId;
 
   const {
     messages,
-    setMessages,
     isLoading,
     retryStatus,
     waitingForReply,
+    pendingSessionIds,
     sendMessage,
     stop,
+    discardSession,
     continueReply,
     regenerate
   } = useChatSession({
@@ -77,40 +101,29 @@ export function useAssistantSession({
     relationships: relationships || [],
     sessionMode: activeSession?.mode,
     provider,
-    initialMessages: activeSession?.messages || [],
+    initialMessages: sessionReady ? currentSavedHistory?.messages ?? activeSession.messages : undefined,
     sessionId: activeSessionId,
+    keepRunningOnSessionChange: true,
     showInlineErrors: true,
     maxTokens: sessionOutput(activeSession?.maxOutputTokens),
+    onResponseReceived: (_reply, id) => {
+      if (id && id !== visibleSessionRef.current) setUnreadSessionIds(previous => new Set(previous).add(id));
+    },
     onMessageAdded: async (newMessages, targetSessionId) => {
-      // Gunakan targetSessionId yang presisi dari useChatSession, 
-      // jangan mengandalkan ref yang bisa berubah saat user ganti sesi.
       if (targetSessionId) {
+        const updatedAt = Math.max(Date.now(), writeTime.current + 1, (activeSession?.lastMessageAt ?? 0) + 1);
+        writeTime.current = updatedAt;
         await updateChatSession(targetSessionId, {
           messages: newMessages,
-          lastMessageAt: Date.now()
+          lastMessageAt: updatedAt,
         });
+        // Gunakan riwayat yang baru tersimpan sampai live query menerima versi yang sama.
+        if (targetSessionId === selectedSessionRef.current) {
+          setSavedHistory({ id: targetSessionId, updatedAt, messages: newMessages });
+        }
       }
     }
   });
-
-  const sessionReady = activeSessionId !== null && loadedSessionId === activeSessionId;
-
-  // Sync messages ONLY on session change to prevent overwrite loops
-  useEffect(() => {
-    let isSubscribed = true;
-    setLoadedSessionId(null);
-    if (activeSessionId) {
-      db.chatSessions.get(activeSessionId).then(session => {
-        if (session && isSubscribed) {
-          setMessages(session.messages);
-          setLoadedSessionId(activeSessionId);
-        }
-      });
-    } else {
-      setMessages([]);
-    }
-    return () => { isSubscribed = false; };
-  }, [activeSessionId, setMessages]);
 
   const createSession = async () => {
     setShowModeSelector(true);
@@ -130,34 +143,22 @@ export function useAssistantSession({
     });
     setActiveSessionId(newId);
     setShowModeSelector(false);
+  };
 
-    if (pendingInputRef.current) {
-      const textToSend = pendingInputRef.current;
-      pendingInputRef.current = null;
-      setInput('');
-      setMessages([]); // clean local state
-      
-      try {
-        const newTitle = textToSend.substring(0, 40) + (textToSend.length > 40 ? '...' : '');
-        await updateChatSession(newId, { title: newTitle });
-        await sendMessage(textToSend, chapterContext);
-      } catch (err: any) {
-        console.error('Assistant operation failed; sensitive details omitted.');
-        toast.error(err.message || 'Gagal mengirim pesan.');
-      }
-    }
+  const handleDeleteSession = async (id: number) => {
+    discardSession(id);
+    await deleteChatSession(id);
+    setActiveSessionId(current => current === id ? null : current);
+    setUnreadSessionIds(previous => {
+      if (!previous.has(id)) return previous;
+      const next = new Set(previous);
+      next.delete(id);
+      return next;
+    });
   };
 
   const handleSend = async () => {
-    if ((!input.trim() && !attachedCodexEntries.length) || isLoading || !projectId) return;
-
-    // Create session if none active
-    if (!activeSessionId) {
-      pendingInputRef.current = input;
-      setShowModeSelector(true);
-      return;
-    }
-    if (!sessionReady || activeSession?.id !== activeSessionId) return;
+    if ((!input.trim() && !attachedCodexEntries.length) || isLoading || !sessionReady || !activeSessionId) return;
 
     const textToSend = input;
     const manualChapterContext = getManualChapterContext(textToSend);
@@ -218,6 +219,9 @@ export function useAssistantSession({
     createSession,
     executeCreateSession,
     handleSend,
+    handleDeleteSession,
+    pendingSessionIds,
+    unreadSessionIds,
     messages: sessionReady ? messages : [],
     isLoading,
     retryStatus,

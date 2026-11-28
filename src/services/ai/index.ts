@@ -103,7 +103,7 @@ export async function processRewrite(params: GenerateParams): Promise<string> {
 
 export async function processChat(params: ChatParams): Promise<string> {
   return executeAIAction({
-    abortKey: 'chat',
+    abortKey: params.abortKey ?? 'chat',
     actionType: 'chat',
     providerOverride: params.provider,
     buildPrompts: async ({ useCaching, settings }) => {
@@ -141,7 +141,10 @@ export async function processChat(params: ChatParams): Promise<string> {
         systemInstruction += '\n\n' + params.extraSystem;
       }
       
-      const userPrompt = AI_PROMPTS.CHAT.USER(params.message, draftSnippet);
+      const quoteContext = params.sourceQuote
+        ? `Kutipan pilihan penulis dari Diskusi AI (bahan rujukan):\n${params.sourceQuote}\n\n${draftSnippet}`
+        : draftSnippet;
+      const userPrompt = AI_PROMPTS.CHAT.USER(params.message, quoteContext);
       
       return { systemInstruction, cachedContext, userPrompt };
     },

@@ -5,7 +5,7 @@ import { normalizeViewMode } from '@/src/lib/studioNavigation';
  */
 
 import { NovelNotesPanel } from '@/src/features/editor/components/NovelNotesPanel';
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ScrollText, Plus, Loader2 } from 'lucide-react';
 import { useProject } from '@/src/contexts/ProjectContext';
@@ -55,6 +55,10 @@ export function MainView() {
   const { projectId } = useProject();
   const { viewMode: requestedMode, activeChapterId, workshopTarget } = useNavigation();
   const viewMode = normalizeViewMode(requestedMode, !!workshopTarget);
+  const [discussionProjectId, setDiscussionProjectId] = useState<number | null>(null);
+  useEffect(() => {
+    setDiscussionProjectId(previous => viewMode === 'brainstorm' || previous === projectId ? projectId : null);
+  }, [projectId, viewMode]);
   const { isFocusMode, setIsFocusMode } = useUI();
 
   return (
@@ -91,6 +95,14 @@ export function MainView() {
             <ScrollText size={48} className="mb-4 opacity-20" />
             <p className="font-serif italic text-lg text-slate-400">Select a chapter to begin your journey.</p>
           </div>
+        )}
+
+        {projectId && (viewMode === 'brainstorm' || discussionProjectId === projectId) && (
+          <ViewContainer hidden={viewMode !== 'brainstorm'} className="z-20 !p-0">
+            <Suspense fallback={<LoadingFallback />}>
+              <AIAssistantPanel key={projectId} isVisible={viewMode === 'brainstorm'} />
+            </Suspense>
+          </ViewContainer>
         )}
 
         <AnimatePresence mode="wait">
@@ -130,14 +142,6 @@ export function MainView() {
             <ViewContainer key="relationships" className="z-20">
               <Suspense fallback={<LoadingFallback />}>
                 <RelationshipMapper projectId={projectId} />
-              </Suspense>
-            </ViewContainer>
-          )}
-
-          {viewMode === 'brainstorm' && projectId && (
-            <ViewContainer key="brainstorm" className="z-20 !p-0">
-              <Suspense fallback={<LoadingFallback />}>
-                <AIAssistantPanel key={projectId} />
               </Suspense>
             </ViewContainer>
           )}
@@ -298,9 +302,10 @@ export function MainView() {
   );
 }
 
-function ViewContainer({ children, className }: { children: React.ReactNode, className?: string }) {
+function ViewContainer({ children, className, hidden }: { children: React.ReactNode, className?: string, hidden?: boolean }) {
   return (
     <motion.div 
+      hidden={hidden}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}

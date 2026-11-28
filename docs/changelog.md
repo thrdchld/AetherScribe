@@ -6,6 +6,15 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-11-27
 
+- Diskusi AI menampilkan satu header sesuai percakapan yang aktif saat
+  penulis membuka beberapa sesi secara berurutan.
+- Berpindah percakapan Diskusi AI mempertahankan balasan yang sedang berjalan.
+  Daftar percakapan menampilkan **Sedang menjawab** dan **Balasan baru**.
+- Balasan Diskusi AI terus diproses saat penulis pindah panel dalam proyek
+  yang sama. Percakapan yang sama tampil saat kembali ke Diskusi AI.
+- Diskusi AI mengganti chip **Belum di Codex** dengan **Bawa ke Lokakarya**
+  pada teks balasan yang dipilih. Lokakarya menampilkan kutipan sebagai
+  konteks diskusi dan menyediakan akses ke draf di layar kecil.
 - Kartu **Penyedia utama** menjelaskan bahwa pilihan yang disimpan dipakai
   saat pengguna meminta bantuan AI tanpa memilih penyedia lain.
 

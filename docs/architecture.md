@@ -164,6 +164,15 @@ Untuk menjaga antarmuka penulisan tetap mulus (60 FPS) tanpa terblokir (*zero UI
   lore manual, nama lampiran, dan konteks bab manual bila tersedia. Buat Ulang
   menggunakan salinan ini dari pesan asal. Konteks otomatis tetap berasal
   dari sesi.
+- Diskusi AI tetap terpasang setelah dibuka pada proyek aktif, sehingga stream
+  dan penyimpanan tetap berjalan saat panel disembunyikan. Di Diskusi AI,
+  buffer, status, dan kunci pembatalan masing-masing memakai ID sesi asal.
+  Beberapa sesi bisa menjawab bersamaan. Penghapusan sesi membatalkan
+  permintaan sesi itu. Daftar bab membaca metadata dan pratinjau token dijeda
+  saat panel tersembunyi.
+- Kutipan balasan yang dibawa ke Lokakarya ikut dalam prompt pengguna saat
+  mengirim pesan dan melakukan regenerasi. Kutipan tetap utuh saat konteks
+  draf diringkas dan berada di luar instruksi sistem serta cache lore.
 - Saat menyimpan ringkasan otomatis, pakai hash isi sumber dan commit
   bersyarat di transaksi. Pertahankan nilai nol yang valid pada pengaturan
   suhu dan metrik usage. [Ringkasan dan metrik](features.md#ringkasan-otomatis-dan-metrik-ai-f29f13)

@@ -1,11 +1,9 @@
-import React, { useRef, useEffect, useLayoutEffect, useState, useMemo } from 'react';
-import { Loader2, Sparkles, Hash, RefreshCw, Copy, Check } from 'lucide-react';
+import React, { useRef, useEffect, useLayoutEffect, useState } from 'react';
+import { Loader2, Sparkles, Hash, RefreshCw, Copy, Check, FlaskConical } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
-import { ChatMessage, CodexEntry } from '@/src/types';
+import { ChatMessage } from '@/src/types';
 import { cn } from '@/src/lib/utils';
 import { parseMentionTags } from '@/src/lib/loreUtils';
-import { scanNewEntities } from '@/src/lib/chatEntityScan';
-import { EntitySuggestionChips } from '@/src/features/codex-workshop/components/EntitySuggestionChips';
 import { useNavigation } from '@/src/contexts/NavigationContext';
 
 const finishNotes = {
@@ -25,28 +23,49 @@ interface AssistantMessageListProps {
   onContinue: (index: number) => void;
   onRegenerate?: () => void;
   onRetry?: () => void;
-  /** Untuk mendeteksi nama-diri baru (belum di Codex) di balasan AI → chip Lokakarya. */
-  codexEntries?: CodexEntry[];
 }
 
-export function AssistantMessageList({ messages, isLoading, waitingForReply, retryStatus, onSelectPrompt, onContinue, onRegenerate, onRetry, codexEntries }: AssistantMessageListProps) {
+export function AssistantMessageList({ messages, isLoading, waitingForReply, retryStatus, onSelectPrompt, onContinue, onRegenerate, onRetry }: AssistantMessageListProps) {
   const { openWorkshop } = useNavigation();
-  // Peta id-pesan → nama entitas baru yang terdeteksi (dihitung sekali per perubahan).
-  const detections = useMemo(() => {
-    const map = new Map<string, string[]>();
-    if (!codexEntries) return map;
-    for (const m of messages) {
-      if (m.role !== 'model' || m.isError || m.isWelcome || !m.content) continue;
-      const names = scanNewEntities(m.content, codexEntries);
-      if (names.length) map.set(m.id ?? '', names);
-    }
-    return map;
-  }, [messages, codexEntries]);
   const lastMessage = messages[messages.length - 1];
   const canRetry = lastMessage?.isError || lastMessage?.finishStatus === 'interrupted';
   const canRegenerate = !isLoading && !!onRegenerate && lastMessage?.role === 'model' && !canRetry && !lastMessage.isWelcome;
   const followLatest = useRef(true);
   const scrollBox = useRef<HTMLDivElement>(null);
+  const [excerpt, setExcerpt] = useState<{ replyIndex: number; text: string; top: number } | null>(null);
+
+  useEffect(() => {
+    const syncExcerpt = () => {
+      const selection = window.getSelection();
+      if (isLoading || !selection || selection.rangeCount !== 1 || selection.isCollapsed) {
+        setExcerpt(null);
+        return;
+      }
+      const range = selection.getRangeAt(0);
+      const start = range.startContainer;
+      const startElement = start instanceof Element ? start : start.parentElement;
+      const reply = startElement?.closest<HTMLElement>('[data-workshop-reply]');
+      if (!reply || !scrollBox.current?.contains(reply) || !reply.contains(range.endContainer)) {
+        setExcerpt(null);
+        return;
+      }
+      const text = selection.toString().trim();
+      const rects = range.getClientRects();
+      const lastLine = rects[rects.length - 1];
+      setExcerpt(text && lastLine ? {
+        replyIndex: Number(reply.dataset.workshopReply),
+        text,
+        top: lastLine.bottom - reply.getBoundingClientRect().top,
+      } : null);
+    };
+    syncExcerpt();
+    document.addEventListener('selectionchange', syncExcerpt);
+    window.addEventListener('resize', syncExcerpt);
+    return () => {
+      document.removeEventListener('selectionchange', syncExcerpt);
+      window.removeEventListener('resize', syncExcerpt);
+    };
+  }, [isLoading]);
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -162,8 +181,25 @@ export function AssistantMessageList({ messages, isLoading, waitingForReply, ret
                     )}
                   </div>
                 ) : (
-                  <div className="markdown-body text-[14px] md:text-[15px]">
-                    <ReactMarkdown>{m.content}</ReactMarkdown>
+                  <div className="relative">
+                    <div data-workshop-reply={!m.isError && !m.isWelcome ? i : undefined}
+                      className="markdown-body text-[14px] md:text-[15px]">
+                      <ReactMarkdown>{m.content}</ReactMarkdown>
+                    </div>
+                    {!isLoading && excerpt?.replyIndex === i && (
+                      <button
+                        type="button"
+                        onPointerDown={(event) => event.preventDefault()}
+                        onClick={() => {
+                          openWorkshop({ mode: 'create', sourceQuote: excerpt.text });
+                          window.getSelection()?.removeAllRanges();
+                        }}
+                        style={{ top: excerpt.top }}
+                        className="absolute left-0 z-10 inline-flex min-h-11 select-none items-center gap-1.5 whitespace-nowrap rounded-lg border border-indigo-200 bg-white px-3 text-xs font-semibold text-indigo-700 shadow-md hover:bg-indigo-50 dark:border-indigo-800 dark:bg-slate-900 dark:text-indigo-300 dark:hover:bg-slate-800"
+                      >
+                        <FlaskConical size={14} /> Bawa ke Lokakarya
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -204,12 +240,6 @@ export function AssistantMessageList({ messages, isLoading, waitingForReply, ret
                 </button>
               )}
 
-              {m.role === 'model' && !m.isError && (
-                <EntitySuggestionChips
-                  names={detections.get(m.id ?? '') ?? []}
-                  onOpen={(name) => openWorkshop({ mode: 'create', seedName: name })}
-                />
-              )}
             </div>
           </div>
         ))}
