@@ -33,13 +33,14 @@ export { suggestPlotClues } from './plotClues';
 export async function processRewrite(params: GenerateParams): Promise<string> {
   const settings = getSettings();
   const provider = params.provider || settings.provider;
+  const feedback = params.mode === 'feedback';
 
   // Dedup in-flight: panggilan rewrite identik yang masih berjalan berbagi promise yang
   // sama → cegah panggilan kembar (mis. trigger ganda tak sengaja). Panggilan BERURUTAN
   // tak terpengaruh karena entri terhapus saat selesai, jadi "regenerate" tetap memberi
   // variasi baru. Catatan: peserta kedua berbagi stream peserta pertama sehingga onChunk-nya
   // tak terpanggil — ia tetap menerima hasil final via promise. Cukup untuk kasus double-fire.
-  const dedupKey = rewriteDedupKey(provider, params.action, params.prompt, params.selection, params.chapterId);
+  const dedupKey = `${params.mode ?? 'rewrite'}:${rewriteDedupKey(provider, params.action, params.prompt, params.selection, params.chapterId)}`;
   const finish = async (task: Promise<RewriteResult>) => {
     const { text, status } = await task;
     if (params.stream) params.onFinish?.(status);
@@ -72,9 +73,12 @@ export async function processRewrite(params: GenerateParams): Promise<string> {
         const { cachedContext, contextBlock } = await resolveContextBuilder(
           useCaching, settings.contextDepth, params.bibleRules, params.codexEntries, params.relationships || [], textForRAG, { chapterId: params.chapterId }
         );
-        const systemInstruction = AI_PROMPTS.REWRITE.SYSTEM(contextBlock);
-
-        let userPrompt = AI_PROMPTS.REWRITE.USER(params.action, params.selection, params.prompt);
+        const systemInstruction = feedback
+          ? AI_PROMPTS.SNIPPET_FEEDBACK.SYSTEM(contextBlock)
+          : AI_PROMPTS.REWRITE.SYSTEM(contextBlock);
+        let userPrompt = feedback
+          ? AI_PROMPTS.SNIPPET_FEEDBACK.USER(params.selection, params.prompt)
+          : AI_PROMPTS.REWRITE.USER(params.action, params.selection, params.prompt);
         if (relevantScenesText) {
           userPrompt = `RELEVANT CHAPTER SCENES:\n${relevantScenesText}\n\n${userPrompt}`;
         }
@@ -90,7 +94,7 @@ export async function processRewrite(params: GenerateParams): Promise<string> {
         onRetry: params.onRetry
       }
     });
-    return { text: cleanRewriteOutput(res), status };
+    return { text: feedback ? res.trim() : cleanRewriteOutput(res), status };
   })();
 
   inFlightRewrites.set(dedupKey, task);

@@ -18,19 +18,13 @@ Seluruh butir P2 selesai. Lihat [hasil verifikasi](#pekerjaan-selesai).
 | Saat menilai alur kerja dan prioritas penyempurnaan | Uji dengan salinan proyek nyata di profil terpisah | Kelancaran menulis, Atlas, ekspor, backup, dan pemulihan. |
 | Saat menulis satu adegan dengan proyek nyata | Coba referensi editor di desktop dan ponsel | Penulis bisa menemukan informasi dan kembali ke titik edit. Catat kapan perlu kalimat asli dari bab lain dan kapan Codex atau catatan cukup. |
 | Saat meninjau satu rahasia di naskah nyata | Coba **Tinjau urutan petunjuk** di Janji Plot | Penulis dapat memutuskan kapan pembaca sebaiknya menemukan petunjuk. Catat juga kecocokan yang bergantung pada konteks adegan. |
+| Saat menyunting satu kutipan dari naskah nyata | Coba **Beri masukan** di menu **Tanya AI** | Komentar menjelaskan efek pilihan kata atau dialog dan membantu penulis merevisi sendiri. |
 | Saat ada lingkungan atau integrasi yang perlu dipastikan | Uji sesuai kebutuhan pengguna | Perilaku Drive atau provider nyata, beberapa tab, browser lain, atau aksesibilitas. |
 
 ## Eksplorasi
 
 Usulan berikut belum dijadwalkan. Uji manfaatnya sebelum menetapkan urutan
 implementasi lintas fitur.
-
-### Snippet — masukan untuk kutipan
-
-Setelah perbaikan Snippet, uji pilihan **Beri masukan** di samping **Tulis
-ulang** dalam sesi menulis nyata. Misalnya, penulis meminta alasan dialog
-terasa terlalu menjelaskan perasaan tokoh. Tampilkan komentar bersama kutipan
-dengan aksi **Salin** dan **Tutup** agar penulis bisa merevisi sendiri.
 
 ### Diskusi AI — jawaban sesuai mode percakapan
 
@@ -114,6 +108,9 @@ dengan bab pengungkapan sementara dan tautan ke bab kemunculan pertama.
 
 ### Editor, Snippet, dan pencarian
 
+- [Snippet — masukan untuk kutipan](docs/reports/audits/2026-11-29-snippet-masukan-kutipan.md).
+  **Beri masukan** tersedia di samping **Tulis ulang** dan menampilkan komentar
+  bersama kutipan pilihan.
 - [Editor — membaca referensi sambil menulis](docs/features.md#catatan-novel-dan-sidebar-editor).
   Cari Codex novel aktif, baca dan tautkan catatan, atau intip bab lain dari
   sidebar editor. [Laporan pengujian](docs/reports/audits/2026-11-29-editor-referensi-sambil-menulis.md).

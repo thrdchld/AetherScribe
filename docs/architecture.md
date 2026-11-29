@@ -155,6 +155,10 @@ Untuk menjaga antarmuka penulisan tetap mulus (60 FPS) tanpa terblokir (*zero UI
 - SSE harus meneruskan error provider dan `AbortError`. Saat retry, reset
   buffer percobaan sebelumnya dan gunakan hasil final. Bersihkan timer saat
   selesai, unmount, atau ganti bab.
+- **Beri masukan** berbagi jalur provider, konteks, dan stream dengan
+  **Tulis ulang**. Mode masukan punya prompt editorial dan kunci deduplikasi
+  yang berbeda. Pratinjau memakai kutipan saat dikirim. Hanya mode tulis
+  ulang yang menyimpan sasaran penyisipan atau penggantian di editor.
 - Sesi asisten memakai `chatSessions.kind` untuk membedakan Studio, Scribble,
   dan Workshop. Tetapkan jenis pada sesi baru dan jaga riwayat Studio terpisah
   dari dua jenis lain. Aturan remap target Workshop ada di

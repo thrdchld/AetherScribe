@@ -4,7 +4,7 @@ import {
   Check,
   X,
   CornerDownRight,
-  Send,
+  Copy,
   Info,
   Wand2,
   Loader2,
@@ -22,12 +22,14 @@ import { Editor } from '@tiptap/react';
 import { AIAction } from '@/src/types';
 import { getActionIcon } from './actionIcons';
 import { useAvailableProviders } from '@/src/hooks/useAvailableProviders';
+import { useToast } from '@/src/hooks/useToast';
 import type { RewritePreview } from '@/src/features/editor/hooks/useEditorAI';
+import type { SnippetMode } from '@/src/services/ai/types';
 
 interface SelectionFloatingMenuProps {
   editor: Editor;
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
-  onAiAction: (action: string, provider?: string, customPrompt?: string) => void;
+  onAiAction: (action: string, provider?: string, customPrompt?: string, mode?: SnippetMode) => void;
   customActions?: AIAction[];
   isAiProcessing?: boolean;
   retryStatus?: string | null;
@@ -67,8 +69,10 @@ export function SelectionFloatingMenu({
   const [show, setShow] = useState(false);
   const [selectedText, setSelectedText] = useState('');
   const [hasRewriteSelection, setHasRewriteSelection] = useState(false);
-  const needsRewriteTarget = rewritePreview?.targetValid === false;
-  const canApplyRewrite = rewritePreview?.status === 'complete' && rewritePreview.targetValid && !isAiProcessing;
+  const { toast } = useToast();
+  const feedback = rewritePreview?.mode === 'feedback';
+  const needsRewriteTarget = !feedback && rewritePreview?.targetValid === false;
+  const canApplyRewrite = !feedback && rewritePreview?.status === 'complete' && rewritePreview.targetValid && !isAiProcessing;
   const rewriteStatusText = isAiProcessing
     ? retryStatus ?? (rewritePreview?.rewritten ? 'AI sedang menyusun hasil…' : 'Menunggu balasan AI…')
     : rewritePreview?.status === 'length'
@@ -270,11 +274,21 @@ export function SelectionFloatingMenu({
 
   const handleCustomSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customPromptText.trim() || isAiProcessing) return;
-    onAiAction('Custom prompt', selectedProvider, customPromptText);
+    if (isAiProcessing) return;
+    const prompt = customPromptText.trim();
+    onAiAction(prompt ? 'Custom prompt' : 'Tulis ulang', selectedProvider, prompt);
     setIsCustomOpen(false);
   };
 
+  const copyFeedback = async () => {
+    if (!feedback || isAiProcessing || !rewritePreview?.rewritten) return;
+    try {
+      await navigator.clipboard.writeText(rewritePreview.rewritten);
+      toast.success('Masukan disalin.');
+    } catch {
+      toast.error('Masukan gagal disalin.');
+    }
+  };
 
   const hasLengthWarning = selectedText.replace(/\s/g, '').length < 5;
 
@@ -285,7 +299,7 @@ export function SelectionFloatingMenu({
   const showAbove = !isDocked && (above >= menuSize.height || (below < menuSize.height && above >= below));
   const availableHeight = showAbove ? above : below;
   const canScroll = showAiMenu || !!rewritePreview;
-  const minHeight = canScroll ? Math.min(menuSize.height, isAiProcessing ? 128 : 44) : menuSize.height;
+  const minHeight = canScroll && !feedback ? Math.min(menuSize.height, isAiProcessing ? 128 : 44) : menuSize.height;
   const selectionVisible = bounds && bounds.rect.bottom > bounds.top && bounds.rect.top < bounds.bottom;
   const canFloat = selectionVisible && menuSize.height > 0 && availableHeight >= minHeight;
   // Editing can collapse the DOM Range while the rewrite preview still needs to be usable.
@@ -337,11 +351,11 @@ export function SelectionFloatingMenu({
         >
           {rewritePreview ? (
             /* --- REWRITE COMPARISON / PREVIEW STATE --- */
-            <div className="flex flex-col gap-3 text-slate-800 dark:text-slate-100" id="preview-container">
+            <div className="w-full min-w-0 flex flex-col gap-3 text-slate-800 dark:text-slate-100" id="preview-container">
               <div className="flex justify-between items-center pb-2 border-b border-slate-100 dark:border-slate-800/80">
                 <span className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-indigo-500 dark:text-indigo-400">
                   <Sparkles size={13} className="text-indigo-500" />
-                  Pratinjau Hasil Tenun AI
+                  {feedback ? 'Masukan untuk kutipan' : 'Pratinjau Hasil Tenun AI'}
                 </span>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -377,23 +391,29 @@ export function SelectionFloatingMenu({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[220px] overflow-y-auto no-scrollbar" aria-busy={isAiProcessing}>
+              <div className={cn("grid grid-cols-1 md:grid-cols-2 gap-3", !feedback && "max-h-[220px] overflow-y-auto no-scrollbar")} aria-busy={isAiProcessing}>
                 {/* Before (Original) */}
                 <div className="p-2.5 rounded-lg border border-amber-200/50 dark:border-amber-900/30 bg-amber-50/50 dark:bg-amber-950/10 flex flex-col gap-1.5 select-none">
                   <span className="text-[9px] font-bold tracking-wide uppercase text-amber-600 dark:text-amber-500">
                     Naskah Asli
                   </span>
-                  <p className="font-serif italic text-xs text-slate-500 line-clamp-6 leading-relaxed">
-                    "{rewritePreview.original}"
+                  <p className={cn(
+                    "font-serif italic text-xs leading-relaxed break-words text-slate-600 dark:text-slate-300",
+                    feedback ? "whitespace-pre-wrap max-h-[64px] md:max-h-[160px] overflow-y-auto" : "line-clamp-6"
+                  )}>
+                    {feedback ? rewritePreview.original : `"${rewritePreview.original}"`}
                   </p>
                 </div>
 
                 {/* After (Rewritten) */}
                 <div className="p-2.5 rounded-lg border border-emerald-200/50 dark:border-emerald-950/30 bg-emerald-50/20 dark:bg-emerald-950/10 flex flex-col gap-1.5">
                   <span className="text-[9px] font-bold tracking-wide uppercase text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                    Hasil Tenunan
+                    {feedback ? 'Masukan AI' : 'Hasil Tenunan'}
                   </span>
-                  <p className="font-serif text-xs text-slate-800 dark:text-slate-200 leading-relaxed max-h-[160px] overflow-y-auto">
+                  <p className={cn(
+                    "text-xs text-slate-800 dark:text-slate-200 leading-relaxed overflow-y-auto break-words",
+                    feedback ? "whitespace-pre-wrap max-h-[84px] md:max-h-[160px]" : "font-serif max-h-[160px]"
+                  )}>
                     {rewritePreview.rewritten}
                   </p>
                 </div>
@@ -413,38 +433,58 @@ export function SelectionFloatingMenu({
                   </button>
                 </div>
               )}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
-                <button
-                  onClick={onDiscardRewrite}
-                  className="px-3 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-colors flex items-center gap-1"
-                >
-                  <X size={13} />
-                  {isAiProcessing ? 'Batalkan' : 'Abaikan'}
-                </button>
-
-                <div className="flex gap-2">
+              {feedback ? (
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
                   <button
-                    onClick={onInsertBelow}
-                    disabled={!canApplyRewrite}
                     type="button"
-                    className="px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700/80 rounded-lg transition-colors flex items-center gap-1.5 disabled:opacity-50"
-                    title="Sisipkan teks baru di bawah teks terpilih"
+                    disabled={isAiProcessing || !rewritePreview.rewritten}
+                    onClick={copyFeedback}
+                    className="min-h-9 px-3 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-950 rounded-lg flex items-center gap-1.5 disabled:opacity-50"
                   >
-                    <CornerDownRight size={13} className="text-slate-500" />
-                    Sisipkan di Bawah
+                    <Copy size={13} aria-hidden="true" />
+                    Salin
                   </button>
                   <button
-                    onClick={onAcceptRewrite}
-                    disabled={!canApplyRewrite}
                     type="button"
-                    className="px-3.5 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-lg hover:shadow-indigo-500/10 transition-all flex items-center gap-1.5 disabled:opacity-50"
-                    title="Timpa teks terpilih dengan hasil baru"
+                    onClick={onDiscardRewrite}
+                    className="min-h-9 px-3 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg"
                   >
-                    <Check size={13} />
-                    Ganti Teks
+                    Tutup
                   </button>
                 </div>
-              </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                  <button
+                    onClick={onDiscardRewrite}
+                    className="px-3 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-colors flex items-center gap-1"
+                  >
+                    <X size={13} />
+                    {isAiProcessing ? 'Batalkan' : 'Abaikan'}
+                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={onInsertBelow}
+                      disabled={!canApplyRewrite}
+                      type="button"
+                      className="px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700/80 rounded-lg transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                      title="Sisipkan teks baru di bawah teks terpilih"
+                    >
+                      <CornerDownRight size={13} className="text-slate-500" />
+                      Sisipkan di Bawah
+                    </button>
+                    <button
+                      onClick={onAcceptRewrite}
+                      disabled={!canApplyRewrite}
+                      type="button"
+                      className="px-3.5 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-lg hover:shadow-indigo-500/10 transition-all flex items-center gap-1.5 disabled:opacity-50"
+                      title="Timpa teks terpilih dengan hasil baru"
+                    >
+                      <Check size={13} />
+                      Ganti Teks
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ) : isAiProcessing ? (
             /* --- ACTIVE PROCESSING LOADING STATE --- */
@@ -593,28 +633,30 @@ export function SelectionFloatingMenu({
                       <div className="flex flex-col max-h-[300px]">
                         {/* Custom Instruction Box */}
                         <div className="p-2 border-b border-slate-100 dark:border-slate-800/80">
-                          <form onSubmit={handleCustomSubmit} className="relative flex items-center">
+                          <form onSubmit={handleCustomSubmit} className="space-y-2">
                             <input
-                              autoFocus
                               type="text"
                               value={customPromptText}
                               onChange={(e) => setCustomPromptText(e.target.value)}
-                              placeholder="Ketik instruksi khusus (misal: buat lebih puitis)..."
-                              className="w-full bg-slate-100 dark:bg-slate-800/80 border-0 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500/20 text-xs px-3 py-2 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 pr-9 transition-all"
+                              aria-label="Instruksi atau pertanyaan untuk kutipan"
+                              placeholder="Mis. Mengapa dialog ini terasa kaku?"
+                              className="w-full bg-slate-100 dark:bg-slate-800/80 border-0 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500/20 text-xs px-3 py-2 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-all"
                             />
-                            <button
-                              type="submit"
-                              disabled={!customPromptText.trim()}
-                              className={cn(
-                                "absolute right-1 p-1.5 rounded-md shrink-0 transition-colors",
-                                customPromptText.trim() 
-                                  ? "text-indigo-600 hover:bg-indigo-100 dark:text-indigo-400 dark:hover:bg-slate-700"
-                                  : "text-slate-300 dark:text-slate-600 pointer-events-none"
-                              )}
-                              title="Tenun Gaya Kustom"
-                            >
-                              <Send size={14} />
-                            </button>
+                            <div className="flex gap-2">
+                              <button
+                                type="submit"
+                                className="min-h-9 px-3 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                              >
+                                Tulis ulang
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onAiAction('Beri masukan', selectedProvider, customPromptText.trim(), 'feedback')}
+                                className="min-h-9 px-3 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300"
+                              >
+                                Beri masukan
+                              </button>
+                            </div>
                           </form>
                         </div>
 

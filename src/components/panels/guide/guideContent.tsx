@@ -88,6 +88,7 @@ export const FEATURES: Feature[] = [
     steps: [
       'Sorot teks (minimal 5 karakter) → muncul menu mengambang berbentuk pil.',
       'Klik "Tanya AI" untuk membuka Asisten Editor: ketik instruksi bebas di kotak (mis. "buat lebih puitis"), atau pilih aksi cepat bawaan.',
+      'Pilih "Beri masukan" untuk mendapat komentar pada kutipan, dengan pertanyaan opsional. Gunakan "Salin" atau "Tutup" di pratinjau.',
       'Tiga aksi bawaan: "Show, don\'t tell" (ubah kalimat pasif jadi aksi), "Senses" (perkaya deskripsi indra), "Intensify" (tingkatkan ketegangan).',
       'Setelah AI memproses, muncul pratinjau "Naskah Asli" vs "Hasil Tenunan". Pilih: "Ganti Teks" (timpa), "Sisipkan di Bawah" (tambah di bawah), atau "Abaikan".',
     ],

@@ -3,7 +3,7 @@ import { Editor } from '@tiptap/react';
 import { Extension, type EditorEvents } from '@tiptap/core';
 import type { Slice } from '@tiptap/pm/model';
 import { processRewrite, cancelAI } from '@/src/services/ai';
-import type { StreamFinishStatus } from '@/src/services/ai/types';
+import type { SnippetMode, StreamFinishStatus } from '@/src/services/ai/types';
 import { cleanRewriteOutput } from '@/src/lib/cleanRewriteOutput';
 import { SNIPPET_INSERTION_HIGHLIGHT, snippetInsertionHighlightKey } from '@/src/features/editor/extensions/SnippetInsertionHighlight';
 import { createAutoSnapshot } from '@/src/services/snapshotService';
@@ -23,6 +23,7 @@ export const CustomAIKeymap = Extension.create({
 });
 
 export interface RewritePreview {
+  mode: SnippetMode;
   original: string;
   rewritten: string;
   targetValid: boolean;
@@ -89,15 +90,16 @@ export function useEditorAI(
     };
   }, [chapterId, editor]);
 
-  const runAiAction = async (action: string, provider?: string, customPrompt?: string) => {
+  const runAiAction = async (action: string, provider?: string, customPrompt?: string, mode: SnippetMode = 'rewrite') => {
     if (!editor || isStreamingRef.current) return;
     const { from, to } = editor.state.selection;
-    const selectedText = editor.state.doc.textBetween(from, to, ' ');
+    const feedback = mode === 'feedback';
+    const selectedText = editor.state.doc.textBetween(from, to, feedback ? '\n\n' : ' ');
     
     if (selectedText.length < 5) return;
 
     const run = ++runRef.current;
-    targetRef.current = { from, to, slice: editor.state.doc.slice(from, to) };
+    targetRef.current = feedback ? null : { from, to, slice: editor.state.doc.slice(from, to) };
     finalTextRef.current = '';
     setIsAiProcessing(true);
     setRetryStatus(null);
@@ -109,9 +111,10 @@ export function useEditorAI(
       streamBufferRef.current = "";
       isStreamingRef.current = true;
       setRewritePreview({
+        mode,
         original: selectedText,
         rewritten: "",
-        targetValid: true,
+        targetValid: targetRef.current !== null,
         status: 'streaming',
       });
 
@@ -125,6 +128,7 @@ export function useEditorAI(
 
       const completion: { status: StreamFinishStatus } = { status: 'complete' };
       const result = await processRewrite({
+        mode,
         action,
         selection: selectedText,
         bibleRules: bibleRules,
@@ -153,15 +157,16 @@ export function useEditorAI(
       isStreamingRef.current = false;
       
       // Hasil final dari attempt sukses adalah sumber utama, bukan buffer parsial.
-      const finalRewritten = cleanRewriteOutput(result);
+      const finalRewritten = feedback ? result.trim() : cleanRewriteOutput(result);
       if (!finalRewritten) {
         targetRef.current = null;
         setRewritePreview(null);
-        toast.error('Balasan AI belum berisi teks yang bisa diterapkan.');
+        toast.error(feedback ? 'Balasan AI belum berisi masukan.' : 'Balasan AI belum berisi teks yang bisa diterapkan.');
         return;
       }
-      finalTextRef.current = completion.status === 'complete' ? finalRewritten : '';
+      finalTextRef.current = !feedback && completion.status === 'complete' ? finalRewritten : '';
       setRewritePreview({
+        mode,
         original: selectedText,
         rewritten: finalRewritten,
         targetValid: targetRef.current !== null,
@@ -171,7 +176,7 @@ export function useEditorAI(
       if (run !== runRef.current) return;
       targetRef.current = null;
       setRewritePreview(null);
-      console.error('Rewrite failed; sensitive details omitted.');
+      console.error('Snippet request failed; sensitive details omitted.');
       if (err.code === 'INVALID_KEY' || err.code === 'QUOTA_EXCEEDED') {
         toast.error(err.message, {
           action: {
@@ -182,7 +187,7 @@ export function useEditorAI(
           }
         });
       } else {
-        toast.error(err.message || 'AI Rewrite failed. Please try again.');
+        toast.error(err.message || (feedback ? 'Masukan gagal dibuat. Silakan coba lagi.' : 'AI Rewrite failed. Please try again.'));
       }
     } finally {
       if (run !== runRef.current) return;
@@ -195,7 +200,7 @@ export function useEditorAI(
   };
 
   const reselectRewriteTarget = () => {
-    if (!editor || targetRef.current || !rewritePreview) return;
+    if (!editor || targetRef.current || rewritePreview?.mode !== 'rewrite') return;
     const { from, to, empty } = editor.state.selection;
     if (empty || !editor.state.doc.textBetween(from, to, ' ').trim()) return;
     targetRef.current = { from, to, slice: editor.state.doc.slice(from, to) };
@@ -257,7 +262,7 @@ export function useEditorAI(
     setIsAiProcessing(false);
     setRetryStatus(null);
     setRewritePreview(null);
-    toast.info('Perubahan dibatalkan.');
+    if (rewritePreview?.mode !== 'feedback') toast.info('Perubahan dibatalkan.');
   };
 
   return {

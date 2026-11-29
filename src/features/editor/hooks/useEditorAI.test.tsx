@@ -129,6 +129,35 @@ it('applies the exact preview as text without interpreting markup in the reply',
   expect(snippetInsertionHighlightKey.getState(editor.state)).toBeNull();
 });
 
+it('keeps the original quote in feedback after an edit and never arms an insertion target', async () => {
+  let reply: (text: string) => void = () => {};
+  rewrite.mockImplementation(() => new Promise<string>(resolve => { reply = resolve; }));
+  const { result } = renderHook(() => useEditorAI(editor, 1, [], []));
+  let pending: Promise<void> | undefined;
+  act(() => { pending = result.current.runAiAction('Beri masukan', undefined, 'Apa yang terasa kaku?', 'feedback'); });
+  expect(rewrite).toHaveBeenCalledWith(expect.objectContaining({
+    mode: 'feedback', selection: 'Kutipan asli.', prompt: 'Apa yang terasa kaku?',
+  }));
+  act(() => editor.view.dispatch(editor.state.tr.insertText('Sudah disunting.', 8, 21)));
+  await act(async () => {
+    reply('Berikut sarannya:\n\nUbah ritme dialog.');
+    await pending;
+  });
+  expect(result.current.rewritePreview).toMatchObject({
+    mode: 'feedback', original: 'Kutipan asli.', rewritten: 'Berikut sarannya:\n\nUbah ritme dialog.', targetValid: false,
+  });
+  const manuscript = editor.getHTML();
+  act(() => {
+    editor.commands.setTextSelection({ from: 8, to: 15 });
+    result.current.reselectRewriteTarget();
+    result.current.acceptRewrite();
+    result.current.insertRewriteBelow();
+  });
+  expect(editor.getHTML()).toBe(manuscript);
+  expect(snapshot).not.toHaveBeenCalled();
+  expect(result.current.rewritePreview?.targetValid).toBe(false);
+});
+
 it('inserts below the tracked quote while keeping the original and duplicate intact', async () => {
   rewrite.mockResolvedValue('Tambahan prosa.\n\nBaris kedua.');
   const { result } = renderHook(() => useEditorAI(editor, 1, [], []));

@@ -688,6 +688,7 @@ async function setupSnippet(page: Page) {
     const realFetch = window.fetch.bind(window);
     window.fetch = (input, init) => {
       if (input !== '/api/ai/proxy') return realFetch(input, init);
+      sessionStorage.setItem('snippet-test-request', String(init?.body));
       window.outputRequests.push(JSON.parse(String(init?.body)).body.max_tokens);
       return Promise.resolve(new Response(new ReadableStream({
         start(controller) {
@@ -730,7 +731,8 @@ test('Snippet mengunci aksi saat stream dan meminta konfirmasi sasaran baru', as
   await select();
   const menu = page.locator('#selection-floating-menu');
   await menu.getByRole('button', { name: 'Buka menu Asisten AI' }).click();
-  await menu.getByText('Tenun uji', { exact: true }).click();
+  await menu.getByRole('textbox', { name: 'Instruksi atau pertanyaan untuk kutipan' }).fill('Perjelas kutipan');
+  await menu.getByRole('button', { name: 'Tulis ulang', exact: true }).click();
   await page.waitForFunction(() => typeof window.replyChunk === 'function');
   expect(await page.evaluate(() => window.outputRequests)).toEqual([4096]);
   await expect(menu.getByRole('status')).toHaveText('Menunggu balasan AI…');
@@ -813,3 +815,46 @@ test('Snippet menyorot hanya sisipan di ponsel dan menghapus sorotan setelah pin
   await expect(content).toContainText('Paragraf tambahan.');
   await expect(highlight).toHaveCount(0);
 });
+
+for (const width of [1280, 390]) {
+  test(`Snippet memberi masukan yang dapat disalin pada lebar ${width}px`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await setupSnippet(page);
+    await page.goto('/');
+    const content = editor(page);
+    await expect(content).toContainText('Kutipan asli.');
+    if (width < 768) await dismissMobileSidebar(page);
+    else await page.getByRole('button', { name: 'Tampilkan/Sembunyikan Sidebar' }).click();
+    await selectSnippetParagraph(page);
+    const menu = page.locator('#selection-floating-menu');
+    await menu.getByRole('button', { name: 'Buka menu Asisten AI' }).click();
+    await expect(menu.getByRole('button', { name: 'Tulis ulang', exact: true })).toBeVisible();
+    const question = 'Mengapa dialog ini terasa kaku?';
+    if (width >= 768) {
+      await menu.getByRole('textbox', { name: 'Instruksi atau pertanyaan untuk kutipan' }).fill(question);
+    }
+    await menu.getByRole('button', { name: 'Beri masukan', exact: true }).click();
+    await page.waitForFunction(() => typeof window.replyChunk === 'function');
+    const { body } = await page.evaluate(() => JSON.parse(sessionStorage.getItem('snippet-test-request') ?? '{}'));
+    expect(body.messages[0].content).toContain('Give editorial comments only');
+    if (width >= 768) expect(body.messages.at(-1).content).toContain(question);
+    else expect(body.messages.at(-1).content).not.toContain("Author's question:");
+    expect(body.messages.at(-1).content).toContain('Kutipan asli.');
+
+    const original = content.locator('p').nth(1);
+    const copy = menu.getByRole('button', { name: 'Salin', exact: true });
+    await expect(copy).toBeDisabled();
+    const feedback = 'Diksi formal menahan emosi tokoh.\n\nCoba pecah kalimat panjang.';
+    await page.evaluate(text => window.replyChunk(text, 'stop'), feedback);
+    await expect(menu.getByText('Kutipan asli.', { exact: true })).toBeInViewport();
+    await expect(menu.getByText(/Diksi formal menahan emosi tokoh/)).toBeInViewport();
+    await expect(menu.getByRole('button', { name: 'Ganti Teks' })).toHaveCount(0);
+    await expect(menu.getByRole('button', { name: 'Sisipkan di Bawah' })).toHaveCount(0);
+    await copy.click();
+    await expect.poll(() => page.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r\n/g, '\n'))).toBe(feedback);
+    await menu.getByRole('button', { name: 'Tutup', exact: true }).click();
+    await expect(menu.getByText('Masukan untuk kutipan')).toBeHidden();
+    await expect(original).toHaveText('Kutipan asli.');
+  });
+}

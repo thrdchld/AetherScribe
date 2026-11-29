@@ -6,6 +6,8 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-11-29
 
+- **Beri masukan** di menu **Tanya AI** menampilkan komentar AI bersama
+  kutipan pilihan, dengan aksi **Salin** dan **Tutup**.
 - Kartu rahasia di Janji Plot bisa meninjau bab pertama setiap petunjuk
   terdeteksi relatif terhadap bab pengungkapan yang dipilih sementara.
 - Sidebar editor bisa mencari Codex novel aktif, membaca dan menautkan

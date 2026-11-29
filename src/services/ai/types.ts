@@ -42,7 +42,10 @@ export interface AIRenderParams {
   onRetry?: (attempt: number, error: unknown, provider: string) => void;
 }
 
+export type SnippetMode = 'rewrite' | 'feedback';
+
 export interface GenerateParams {
+  mode?: SnippetMode;
   prompt: string;
   selection: string;
   bibleRules: StoryBibleRule[];

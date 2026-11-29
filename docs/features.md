@@ -508,6 +508,12 @@ Nova Assistant di sidebar editor menyimpan riwayat percakapan per bab di Indexed
 - Pratinjau menunjukkan status saat menunggu balasan, menerima teks,
   mencoba ulang, dan siap diterapkan. Penulis bisa membatalkan permintaan
   dari pratinjau dan tetap bekerja di editor selama AI merespons.
+- Sorot kutipan dan buka **Tanya AI → Beri masukan** untuk meminta komentar.
+  Kolom instruksi bisa diisi dengan pertanyaan seperti “Mengapa dialog ini
+  terasa kaku?” atau dikosongkan untuk masukan umum. Pratinjau menampilkan
+  kutipan yang dikirim bersama komentar AI. **Salin** menyalin komentar,
+  dan **Tutup** menutup pratinjau serta membatalkan permintaan yang masih
+  berjalan. Penulis menerapkan revisi sendiri di editor.
 - **Sisipkan di Bawah** menggulir ke teks baru dan menyorot sisipannya di
   editor. Sorotan mengikuti edit di luar sisipan dan hilang saat sisipan
   disunting, bab ditinggalkan, atau hasil lain disisipkan. Sorotan hanya
