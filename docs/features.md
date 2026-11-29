@@ -235,6 +235,17 @@ fokus ke kursor atau seleksi editor aktif.
 - **Endpoint:** Tidak ada (lokal)
 - **Catatan:** Pelacakan kemunculan bekerja secara deterministik nol-token menggunakan `PresenceIndex`. Kata kunci non-Codex dicari dengan Aho-Corasick. `extractKeywordCandidates` menyarankan frasa kapital, istilah penting, dan istilah glosarium dari judul/deskripsi. Penulis dapat menautkan `payoffCodexId` ke entri rahasia.
 
+Di kartu rahasia pada bagian **Pembayaran**, buka **Tinjau urutan petunjuk**
+dan pilih **Bab pengungkapan**. Setiap petunjuk tertaut menampilkan bab
+pertama yang cocok, dengan posisi sebelum, di, atau sesudah bab pilihan.
+Petunjuk tanpa kecocokan tetap terlihat. Klik nama bab hasil deteksi untuk
+membukanya di editor.
+
+Urutan baca mengikuti susunan naskah terkini, termasuk bab berisi kilas balik.
+Penulis menilai konteks kecocokan dan memeriksa urutan paragraf bagi
+petunjuk yang pertama terdeteksi di bab pengungkapan. Pilihan bab berlaku
+selama peninjauan dan berakhir saat ditutup atau saat meninggalkan panel.
+
 ---
 
 Dari detail rahasia Codex, penulis dapat meminta AI menyarankan petunjuk pertama atau berikutnya berdasarkan seluruh janji yang menunjuk rahasia itu. Bab penanaman mengikuti urutan baca. Pilihan membuka formulir yang bisa disunting, dan Catat menyimpan kait ke rahasia.

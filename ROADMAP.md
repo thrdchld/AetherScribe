@@ -17,27 +17,13 @@ Seluruh butir P2 selesai. Lihat [hasil verifikasi](#pekerjaan-selesai).
 | Saat commit siap dibagikan | Verifikasi CI Windows dan Ubuntu | Hasil job dan artefak dari SHA yang sama. |
 | Saat menilai alur kerja dan prioritas penyempurnaan | Uji dengan salinan proyek nyata di profil terpisah | Kelancaran menulis, Atlas, ekspor, backup, dan pemulihan. |
 | Saat menulis satu adegan dengan proyek nyata | Coba referensi editor di desktop dan ponsel | Penulis bisa menemukan informasi dan kembali ke titik edit. Catat kapan perlu kalimat asli dari bab lain dan kapan Codex atau catatan cukup. |
+| Saat meninjau satu rahasia di naskah nyata | Coba **Tinjau urutan petunjuk** di Janji Plot | Penulis dapat memutuskan kapan pembaca sebaiknya menemukan petunjuk. Catat juga kecocokan yang bergantung pada konteks adegan. |
 | Saat ada lingkungan atau integrasi yang perlu dipastikan | Uji sesuai kebutuhan pengguna | Perilaku Drive atau provider nyata, beberapa tab, browser lain, atau aksesibilitas. |
 
 ## Eksplorasi
 
 Usulan berikut belum dijadwalkan. Uji manfaatnya sebelum menetapkan urutan
 implementasi lintas fitur.
-
-### Janji Plot — petunjuk sebelum pengungkapan
-
-Kartu rahasia menghitung petunjuk terkait yang terdeteksi di seluruh naskah.
-Memindahkan adegan petunjuk melewati pengungkapan bisa mempertahankan jumlah
-yang sama sambil mengubah pengalaman pembaca.
-
-Coba pilihan bab pengungkapan untuk satu kali peninjauan. Gunakan data
-kemunculan lokal untuk menunjukkan bab pertama setiap petunjuk terdeteksi,
-baik sebelum, di, maupun sesudah bab pilihan. Untuk kilas balik, gunakan bab
-tempat adegan diceritakan. Untuk petunjuk di bab pengungkapan, penulis memeriksa
-urutan paragraf. Penulis tetap menilai makna tiap kecocokan dalam konteks adegan.
-
-Uji dengan satu rahasia di naskah nyata. Periksa apakah ringkasannya membantu
-penulis memutuskan kapan pembaca sebaiknya menemukan petunjuk.
 
 ### Snippet — masukan untuk kutipan
 
@@ -110,6 +96,12 @@ cuplikan yang keliru bisa menghasilkan jawaban yang tetap terdengar meyakinkan.
 <a id="audit-2026-11-09"></a>
 
 ## Pekerjaan selesai
+
+### Janji Plot — petunjuk sebelum pengungkapan
+
+Kartu rahasia mendukung [peninjauan urutan petunjuk](docs/features.md#janji-plot-chekhovs-gun--payoff)
+dengan bab pengungkapan sementara dan tautan ke bab kemunculan pertama.
+[Laporan pengujian](docs/reports/audits/2026-11-29-janji-plot-petunjuk.md).
 
 - Editor mendukung [pencarian dan pembacaan Codex novel lain](docs/features.md#catatan-novel-dan-sidebar-editor)
   dari panel **Codex di Bab Ini**. Penulis sudah mencoba dan menilai alur baca-saja

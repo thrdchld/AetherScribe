@@ -18,7 +18,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigation } from '@/src/contexts/NavigationContext';
 import { useProjectData } from '@/src/hooks/useProjectData';
-import { usePlainChapters } from '@/src/hooks/usePlainChapters';
+import { usePlainChapters, type PlainChapter } from '@/src/hooks/usePlainChapters';
 import { PlotPromise, PlotPromiseImportance, PlotPromiseStatus } from '@/src/types';
 import { analyzePromises, analyzePayoffs, extractKeywordCandidates, PromiseState, PayoffState } from '@/src/lib/plotPromises';
 import { usePresenceIndex } from '@/src/hooks/usePresenceIndex';
@@ -67,9 +67,8 @@ export function PlotPromisePanel({ projectId }: PlotPromisePanelProps) {
     return analyzePromises(promises, plain, codexEntries, { dormancyThreshold, index: presenceIndex });
   }, [plain, promises, codexEntries, dormancyThreshold, presenceIndex]);
 
-  const openChapter = (id: number) => {
-    setActiveChapterId(id);
-    setViewMode('write');
+  const openChapter = async (id: number) => {
+    if (await setActiveChapterId(id)) await setViewMode('write');
   };
 
   const setStatus = (p: PlotPromise, status: PlotPromiseStatus) => {
@@ -101,7 +100,7 @@ export function PlotPromisePanel({ projectId }: PlotPromisePanelProps) {
   );
 
   const attentionCount = analyses.filter(a => a.state === 'dormant' || a.state === 'unseen').length;
-  const loading = chapters === undefined || promises === undefined;
+  const loading = chapters === undefined || promises === undefined || presenceIndex === undefined;
 
   return (
     <div className="p-6 md:p-10 max-w-4xl mx-auto space-y-8 pb-20 w-full">
@@ -170,15 +169,17 @@ export function PlotPromisePanel({ projectId }: PlotPromisePanelProps) {
       </AnimatePresence>
 
       {/* Pembayaran (payoff/reveal) — hanya bila ada janji yang menunjuk rahasia. */}
-      {!loading && payoffs.length > 0 && (
-        <PayoffSection payoffs={payoffs} codexById={codexById} />
-      )}
+      <PayoffSection payoffs={payoffs} codexById={codexById} chapters={chapters} onOpenChapter={openChapter} />
 
       {/* Daftar */}
       {loading ? (
         <div className="flex items-center justify-center py-16 text-slate-400">
           <Loader2 size={22} className="animate-spin" />
         </div>
+      ) : presenceIndex === null ? (
+        <p role="status" className="text-sm text-slate-600 dark:text-slate-300">
+          Kemunculan petunjuk gagal diperiksa. Buka kembali Janji Plot untuk mencoba lagi.
+        </p>
       ) : analyses.length === 0 ? (
         <EmptyState onAdd={() => setEditing('new')} />
       ) : (
@@ -228,33 +229,36 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
   );
 }
 
-const PAYOFF_META: Record<PayoffState, { label: string; badge: string; icon: React.ReactNode; hint: string }> = {
+const PAYOFF_META: Record<PayoffState, { label: string; badge: string; icon: React.ReactNode }> = {
   unplanted: {
-    label: 'Belum ditanam',
+    label: 'Belum terdeteksi',
     badge: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800/50',
     icon: <AlertTriangle size={13} />,
-    hint: 'Reveal ini dideklarasikan, tapi tak satu kait pun muncul di prosa.',
   },
   thin: {
-    label: 'Tanam tipis',
+    label: 'Satu terdeteksi',
     badge: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800/50',
     icon: <EyeOff size={13} />,
-    hint: 'Foreshadowing sedikit — pertimbangkan menambah kait sebelum reveal.',
   },
   planted: {
-    label: 'Cukup ditanam',
+    label: 'Beberapa terdeteksi',
     badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800/50',
     icon: <CheckCircle2 size={13} />,
-    hint: 'Kait yang muncul di prosa memadai.',
   },
 };
 
 function PayoffSection({
-  payoffs, codexById,
+  payoffs, codexById, chapters, onOpenChapter,
 }: {
   payoffs: ReturnType<typeof analyzePayoffs>;
   codexById: Map<number, { name: string; hidden?: boolean }>;
+  chapters: PlainChapter[] | undefined;
+  onOpenChapter: (id: number) => void;
 }) {
+  const [review, setReview] = useState<{ codexId: number; chapterId?: number }>();
+  if (!chapters || payoffs.length === 0) return null;
+  const revealIndex = chapters.findIndex(chapter => chapter.id === review?.chapterId);
+
   return (
     <section className="space-y-3">
       <div className="flex items-center gap-2">
@@ -262,25 +266,27 @@ function PayoffSection({
         <h2 className="text-sm font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Pembayaran (Payoff / Reveal)</h2>
       </div>
       <p className="text-[11px] text-slate-400 dark:text-slate-500 -mt-1">
-        Rahasia/reveal beserta kait yang menyiapkannya. "Belum ditanam" = kait ada tapi tak muncul di prosa.
+        Ringkasan petunjuk yang terdeteksi di seluruh naskah.
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {payoffs.map((po) => {
           const target = codexById.get(po.codexId);
           const meta = PAYOFF_META[po.state];
+          const isReviewing = review?.codexId === po.codexId;
+          const reviewId = `payoff-review-${po.codexId}`;
           return (
-            <div key={po.codexId} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-2">
+            <article key={po.codexId} aria-labelledby={`payoff-title-${po.codexId}`} className="self-start min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-2">
               <div className="flex items-center gap-2 flex-wrap">
                 {target?.hidden && <EyeOff size={13} className="text-purple-500 shrink-0" />}
-                <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">{target?.name ?? 'Entri terhapus'}</span>
+                <h3 id={`payoff-title-${po.codexId}`} className="font-semibold text-slate-900 dark:text-slate-100 break-words min-w-0">{target?.name ?? 'Entri terhapus'}</h3>
                 <span className={cn('ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border', meta.badge)}>
                   {meta.icon}{meta.label}
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {po.seenSetups}/{po.setupCount} kait muncul di prosa · {meta.hint}
+                {po.seenSetups}/{po.setupCount} petunjuk terdeteksi di prosa
               </p>
-              <ul className="space-y-0.5">
+              {(!isReviewing || revealIndex < 0) && <ul className="space-y-0.5">
                 {po.setups.map((s) => (
                   <li key={s.promise.id} className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
                     <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', s.mentions > 0 ? 'bg-indigo-500' : 'bg-slate-300 dark:bg-slate-600')} />
@@ -288,12 +294,91 @@ function PayoffSection({
                     <span className="text-slate-400 dark:text-slate-500 shrink-0">{s.mentions > 0 ? `${s.mentions}×` : 'tak muncul'}</span>
                   </li>
                 ))}
-              </ul>
-            </div>
+              </ul>}
+              {chapters.length > 0 && (
+                <button
+                  type="button"
+                  aria-expanded={isReviewing}
+                  aria-controls={isReviewing ? reviewId : undefined}
+                  onClick={() => setReview(isReviewing ? undefined : { codexId: po.codexId })}
+                  className="min-h-9 text-sm font-medium text-indigo-700 hover:underline dark:text-indigo-300"
+                >
+                  {isReviewing ? 'Akhiri peninjauan' : 'Tinjau urutan petunjuk'}
+                </button>
+              )}
+              {isReviewing && chapters.length > 0 && (
+                <div id={reviewId} className="space-y-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+                  <Field label="Bab pengungkapan">
+                    <select
+                      className={inputCls}
+                      value={revealIndex < 0 ? '' : review.chapterId}
+                      onChange={event => setReview({
+                        codexId: po.codexId,
+                        chapterId: event.target.value ? Number(event.target.value) : undefined,
+                      })}
+                    >
+                      <option value="">Pilih bab</option>
+                      {chapters.map((chapter, index) => (
+                        <option key={chapter.id} value={chapter.id}>{index + 1}. {chapter.title}</option>
+                      ))}
+                    </select>
+                  </Field>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    Pilihan sementara. Kilas balik mengikuti posisi bab saat dibaca.
+                    Periksa konteks tiap kemunculan dan urutan paragraf di bab pengungkapan.
+                  </p>
+                  {revealIndex >= 0 && (
+                    <ClueTiming setups={po.setups} chapters={chapters} revealIndex={revealIndex} onOpenChapter={onOpenChapter} />
+                  )}
+                </div>
+              )}
+            </article>
           );
         })}
       </div>
     </section>
+  );
+}
+
+function ClueTiming({ setups, chapters, revealIndex, onOpenChapter }: {
+  setups: ReturnType<typeof analyzePayoffs>[number]['setups'];
+  chapters: PlainChapter[];
+  revealIndex: number;
+  onOpenChapter: (id: number) => void;
+}) {
+  const beforeCount = setups.filter(({ firstIndex }) => firstIndex != null && firstIndex < revealIndex).length;
+  return (
+    <>
+      <p role="status" className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+        {beforeCount}/{setups.length} petunjuk terdeteksi sebelum bab pengungkapan
+      </p>
+      <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+        {setups.map(({ promise, firstIndex }) => {
+          const chapter = firstIndex == null ? undefined : chapters[firstIndex];
+          let timing = 'Belum terdeteksi';
+          if (firstIndex != null) {
+            if (firstIndex < revealIndex) timing = 'Sebelum pengungkapan';
+            else if (firstIndex === revealIndex) timing = 'Di bab pengungkapan';
+            else timing = 'Sesudah pengungkapan';
+          }
+          return (
+            <li key={promise.id} className="space-y-0.5 py-2 text-xs text-slate-600 dark:text-slate-300">
+              <p className="font-medium break-words text-slate-900 dark:text-slate-100">{promise.title}</p>
+              <p>{timing}</p>
+              {chapter && firstIndex != null && (
+                <button
+                  type="button"
+                  onClick={() => onOpenChapter(chapter.id)}
+                  className="min-h-8 text-left break-words text-indigo-700 hover:underline dark:text-indigo-300"
+                >
+                  Pertama di bab {firstIndex + 1} · {chapter.title}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 

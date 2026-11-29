@@ -269,7 +269,7 @@ export function MainView() {
           {viewMode === 'promises' && projectId && (
             <ViewContainer key="promises" className="z-20">
               <Suspense fallback={<LoadingFallback />}>
-                <PlotPromisePanel projectId={projectId} />
+                <PlotPromisePanel key={projectId} projectId={projectId} />
               </Suspense>
             </ViewContainer>
           )}

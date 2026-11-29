@@ -6,6 +6,8 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-11-29
 
+- Kartu rahasia di Janji Plot bisa meninjau bab pertama setiap petunjuk
+  terdeteksi relatif terhadap bab pengungkapan yang dipilih sementara.
 - Sidebar editor bisa mencari Codex novel aktif, membaca dan menautkan
   Catatan Novel, serta mengintip bab lain dari Kerangka Bab. **Kembali menulis**
   mengembalikan fokus ke titik edit.
