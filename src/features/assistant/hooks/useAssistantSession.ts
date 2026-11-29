@@ -1,10 +1,12 @@
 import { useState, useRef, useEffect, useLayoutEffect, type Dispatch, type SetStateAction } from 'react';
-import { addChatSession, deleteChatSession, updateChatSession } from '@/src/services/chatSessionOperations';
+import { addChatSession, deleteChatSession, saveStudioQuestion, updateChatSession } from '@/src/services/chatSessionOperations';
+import { db } from '@/src/db';
 import { sessionOutput } from '@/src/lib/chatOutputLimit';
 import { useToast } from '@/src/hooks/useToast';
 import { useChatSession } from '@/src/hooks/useChatSession';
 import { formatCodexLore, resolveLoreTags } from '@/src/lib/loreUtils';
-import { SessionMode, CodexEntry, StoryBibleRule, ChatMessage, ChatRequestSnapshot, ChatSession } from '@/src/types';
+import { prepareAssistantContext } from '@/src/features/assistant/hooks/useAssistantChunkEngine';
+import { SessionMode, CodexEntry, StoryBibleRule, ChatMessage, ChatSession, ChatSessionDraft } from '@/src/types';
 
 export function useAssistantSession({
   projectId,
@@ -17,13 +19,9 @@ export function useAssistantSession({
   codexEntries,
   bibleRules,
   relationships,
-  input,
-  setInput,
-  chapterContext,
-  automaticChapterContext,
-  getManualChapterContext,
+  draft,
+  markDraftSent,
   attachedCodexEntries,
-  clearCodexAttachments,
   provider,
 }: {
   projectId: number | null;
@@ -36,13 +34,9 @@ export function useAssistantSession({
   codexEntries: CodexEntry[];
   bibleRules: StoryBibleRule[];
   relationships?: import('@/src/types').Relationship[];
-  input: string;
-  setInput: (val: string) => void;
-  chapterContext: string;
-  automaticChapterContext: string;
-  getManualChapterContext: (text: string) => string | undefined;
+  draft?: ChatSessionDraft;
+  markDraftSent: (id: number, revision: string) => void;
   attachedCodexEntries: CodexEntry[];
-  clearCodexAttachments: () => void;
   provider: string;
 }) {
   const { toast } = useToast();
@@ -81,6 +75,14 @@ export function useAssistantSession({
     return () => window.removeEventListener('chat-output-adjusted', notify);
   }, [toast]);
   const sessionReady = activeSessionId !== null && activeSession?.id === activeSessionId && activeSession.projectId === projectId;
+  const nextWriteTime = () => {
+    writeTime.current = Math.max(Date.now(), writeTime.current + 1, (activeSession?.lastMessageAt ?? 0) + 1);
+    return writeTime.current;
+  };
+  const rememberHistory = (id: number, updatedAt: number, messages: ChatMessage[]) => {
+    // Gunakan riwayat yang baru tersimpan sampai live query menerima versi yang sama.
+    if (id === selectedSessionRef.current) setSavedHistory({ id, updatedAt, messages });
+  };
 
   const {
     messages,
@@ -99,7 +101,7 @@ export function useAssistantSession({
     codexEntries: codexEntries || [],
     bibleRules: bibleRules || [],
     relationships: relationships || [],
-    sessionMode: activeSession?.mode,
+    sessionMode: activeSession?.mode ?? 'brainstorm',
     provider,
     initialMessages: sessionReady ? currentSavedHistory?.messages ?? activeSession.messages : undefined,
     sessionId: activeSessionId,
@@ -111,16 +113,12 @@ export function useAssistantSession({
     },
     onMessageAdded: async (newMessages, targetSessionId) => {
       if (targetSessionId) {
-        const updatedAt = Math.max(Date.now(), writeTime.current + 1, (activeSession?.lastMessageAt ?? 0) + 1);
-        writeTime.current = updatedAt;
+        const updatedAt = nextWriteTime();
         await updateChatSession(targetSessionId, {
           messages: newMessages,
           lastMessageAt: updatedAt,
         });
-        // Gunakan riwayat yang baru tersimpan sampai live query menerima versi yang sama.
-        if (targetSessionId === selectedSessionRef.current) {
-          setSavedHistory({ id: targetSessionId, updatedAt, messages: newMessages });
-        }
+        rememberHistory(targetSessionId, updatedAt, newMessages);
       }
     }
   });
@@ -158,34 +156,46 @@ export function useAssistantSession({
   };
 
   const handleSend = async () => {
-    if ((!input.trim() && !attachedCodexEntries.length) || isLoading || !sessionReady || !activeSessionId) return;
-
-    const textToSend = input;
-    const manualChapterContext = getManualChapterContext(textToSend);
+    const textToSend = draft?.input ?? '';
+    if ((!textToSend.trim() && !attachedCodexEntries.length) || isLoading || !sessionReady || !activeSessionId) return;
     const resolved = resolveLoreTags(textToSend, codexEntries, bibleRules);
     const loreNames = attachedCodexEntries.map(entry => entry.name);
     const message = [resolved, ...attachedCodexEntries.map(formatCodexLore)].filter(Boolean).join('\n');
-    const requestSnapshot: ChatRequestSnapshot = {
-      ...(message !== textToSend && { message }),
-      ...(manualChapterContext !== undefined && { chapterContext: manualChapterContext }),
-      ...(loreNames.length > 0 && { loreNames }),
-    };
-    setInput('');
-    clearCodexAttachments();
-
     try {
       const title = textToSend.trim() || loreNames.join(', ');
       const newTitle = title.substring(0, 40) + (title.length > 40 ? '...' : '');
-      // Start the turn before awaiting persistence so a session switch cannot redirect it.
-      await Promise.all([
-        sendMessage(textToSend, automaticChapterContext, Object.keys(requestSnapshot).length ? requestSnapshot : undefined),
-        messages.length === 0 ? updateChatSession(activeSessionId, { title: newTitle }) : undefined,
-      ]);
-    } catch (err: any) {
+      await sendMessage(textToSend, undefined, {
+        prepare: async signal => {
+          const session = await db.chatSessions.get(activeSessionId);
+          if (!session || session.projectId !== projectId) throw new Error('Percakapan tidak ditemukan.');
+          const context = await prepareAssistantContext(textToSend, session.projectId, session.activeChapterId, session.smartAutoEnabled, codexEntries, signal);
+          return {
+            chapterId: session.activeChapterId,
+            snapshot: {
+              ...(message !== textToSend && { message }),
+              chapterContext: context?.context ?? '',
+              ...(context && { chapterTitle: context.chapterTitle }),
+              ...(loreNames.length > 0 && { loreNames }),
+            },
+          };
+        },
+        saveQuestion: async newMessages => {
+          const updatedAt = nextWriteTime();
+          const cleared = await saveStudioQuestion(activeSessionId, {
+            messages: newMessages,
+            lastMessageAt: updatedAt,
+            ...(messages.length === 0 && { title: newTitle }),
+          }, draft);
+          if (cleared && draft) markDraftSent(activeSessionId, draft.revision);
+          rememberHistory(activeSessionId, updatedAt, newMessages);
+        },
+      });
+    } catch (error) {
       console.error('Assistant operation failed; sensitive details omitted.');
-      const errorMessage = err.message || 'Gagal mengirim pesan ke AI.';
+      const errorMessage = error instanceof Error ? error.message : 'Gagal mengirim pesan ke AI.';
+      const code = error instanceof Error && 'code' in error ? error.code : undefined;
 
-      if (err.code === 'INVALID_KEY' || err.code === 'QUOTA_EXCEEDED') {
+      if (code === 'INVALID_KEY' || code === 'QUOTA_EXCEEDED') {
         toast.error(`${errorMessage} (Cek Pengaturan API)`);
       } else {
         toast.error(errorMessage);
@@ -197,7 +207,7 @@ export function useAssistantSession({
   const handleContinue = async (index: number) => {
     if (!sessionReady || isLoading) return;
     try {
-      await continueReply(index, chapterContext);
+      await continueReply(index);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Gagal melanjutkan jawaban.');
     }
@@ -206,10 +216,10 @@ export function useAssistantSession({
   const handleRegenerate = async () => {
     if (isLoading || !sessionReady) return;
     try {
-      await regenerate(automaticChapterContext);
-    } catch (err: any) {
+      await regenerate();
+    } catch (error) {
       console.error('Assistant operation failed; sensitive details omitted.');
-      toast.error(err.message || 'Gagal meregenerasi respons.');
+      toast.error(error instanceof Error ? error.message : 'Gagal meregenerasi respons.');
     }
   };
 

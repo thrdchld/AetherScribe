@@ -16,8 +16,14 @@ interface TurnProgress {
 
 interface RunningTurn {
   abortKey: string;
+  preparation?: AbortController;
   stopped: boolean;
   discarded: boolean;
+}
+
+interface SendTurnOptions {
+  prepare: (signal: AbortSignal) => Promise<{ snapshot: ChatRequestSnapshot; chapterId?: number }>;
+  saveQuestion: (messages: ChatMessage[]) => Promise<void>;
 }
 
 interface UseChatSessionProps {
@@ -85,6 +91,7 @@ export function useChatSession({
     if (!turn) return;
     turn.stopped = true;
     turn.discarded ||= discard;
+    turn.preparation?.abort();
     cancelAI(turn.abortKey);
   }, []);
 
@@ -105,17 +112,16 @@ export function useChatSession({
     customContext?: string,
     retryMessages?: ChatMessage[],
     continuationIndex?: number,
-    requestSnapshot?: ChatRequestSnapshot,
+    options?: SendTurnOptions,
   ) => {
-    const snapshot = retryMessages?.at(-1)?.requestSnapshot ?? requestSnapshot;
     const targetSessionId = keepRunningOnSessionChange ? sessionId : sessionIdRef.current;
-    if ((!text.trim() && !snapshot?.message) || runningTurns.current.has(targetSessionId)) return;
+    if ((!text.trim() && !options && !retryMessages?.at(-1)?.requestSnapshot?.message) || runningTurns.current.has(targetSessionId)) return;
     const previous = keepRunningOnSessionChange ? initialMessages : messagesRef.current;
     const original = continuationIndex === undefined ? undefined : previous[continuationIndex];
-    if (continuationIndex !== undefined && (original?.role !== 'model' || original.finishStatus !== 'length')) return;
+    if (continuationIndex !== undefined && (original?.role !== 'model' ||
+      (original.finishStatus !== 'length' && !(keepRunningOnSessionChange && original.finishStatus === 'interrupted' && original.content)))) return;
     const userMsg: ChatMessage = {
       id: Date.now().toString(), role: 'user', content: text, timestamp: Date.now(),
-      ...(requestSnapshot && { requestSnapshot }),
     };
     const turn = original ? previous.slice(0, continuationIndex! + 1) : retryMessages ?? [...previous, userMsg];
     const assistantId = Date.now().toString() + '_assistant';
@@ -148,10 +154,35 @@ export function useChatSession({
     runningTurns.current.set(targetSessionId, running);
     publish({});
     try {
+      let prepared: Awaited<ReturnType<SendTurnOptions['prepare']>> | undefined;
+      if (options) {
+        const controller = new AbortController();
+        running.preparation = controller;
+        try {
+          prepared = await options.prepare(controller.signal);
+        } catch (error) {
+          if (running.stopped) return;
+          throw error;
+        } finally {
+          running.preparation = undefined;
+        }
+        if (running.stopped) return;
+        userMsg.requestSnapshot = prepared.snapshot;
+      }
+      const snapshot = retryMessages?.at(-1)?.requestSnapshot ?? prepared?.snapshot;
+      const originalContext = original && keepRunningOnSessionChange
+        ? turn.slice(0, -1).reverse().find(message => message.role === 'user')?.requestSnapshot
+        : undefined;
+      const chapterSnapshot = originalContext ?? snapshot;
       if (!retryMessages && !original) {
-        display(turn);
-        const pendingSave = onMessageAdded?.(turn, targetSessionId);
-        if (pendingSave) await pendingSave;
+        if (options) {
+          await options.saveQuestion(turn);
+          if (!running.discarded) display(turn);
+        } else {
+          display(turn);
+          const pendingSave = onMessageAdded?.(turn, targetSessionId);
+          if (pendingSave) await pendingSave;
+        }
       }
       if (running.stopped) return;
       const history = (original ? turn : turn.slice(0, -1)).filter(m => !m.isError).slice(-10).map(m => ({
@@ -162,10 +193,12 @@ export function useChatSession({
         reply = await processChat({
           message: snapshot?.message ?? resolveLoreTags(text, codexEntries, bibleRules),
           abortKey: running.abortKey,
-          history, bibleRules, codexEntries, relationships, chapterId, provider, sessionMode, extraSystem,
+          history, bibleRules, codexEntries, relationships, provider, sessionMode, extraSystem,
+          chapterId: prepared ? prepared.chapterId : chapterId,
           sourceQuote,
-          contextText: snapshot?.chapterContext ?? (customContext || contextText),
-          stream: true, maxTokens,
+          contextText: chapterSnapshot?.chapterContext ?? (customContext || contextText),
+          preparedChapterContext: chapterSnapshot?.chapterTitle !== undefined,
+          stream: true, maxTokens, preservePartialOnError: keepRunningOnSessionChange,
           onFinish: status => { finishStatus = status; },
           onRetry: (attempt, _error, currentProvider) => {
             if (buffer) lastPartial = buffer;
@@ -235,8 +268,8 @@ export function useChatSession({
     keepRunningOnSessionChange, onError, onMessageAdded, onResponseReceived, maxTokens, provider,
     relationships, sessionId, sessionMode, showInlineErrors, sourceQuote]);
 
-  const sendMessage = useCallback((text: string, customContext?: string, requestSnapshot?: ChatRequestSnapshot) =>
-    runTurn(text, customContext, undefined, undefined, requestSnapshot), [runTurn]);
+  const sendMessage = useCallback((text: string, customContext?: string, options?: SendTurnOptions) =>
+    runTurn(text, customContext, undefined, undefined, options), [runTurn]);
 
   const continueReply = useCallback((index: number, context?: string) =>
     runTurn('Lanjutkan persis dari akhir jawaban sebelumnya. Tulis hanya sambungannya tanpa mengulang pembukaan atau isi sebelumnya.',

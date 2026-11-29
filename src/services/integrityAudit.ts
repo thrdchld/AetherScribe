@@ -53,6 +53,12 @@ export async function auditProjectIntegrity(): Promise<IntegrityIssue[]> {
             reference('activeChapterId', chapters);
             const entryId = parseWorkshopEntryKey(row.workshopKey);
             if (entryId !== undefined) reference('workshopKey', codex, true, entryId);
+            const attached = row.draft?.attachedCodexIds;
+            if (Array.isArray(attached)) {
+              for (const [index, id] of attached.entries()) reference(`draft.attachedCodexIds[${index}]`, codex, true, id ?? NaN);
+            } else if (row.draft !== undefined) {
+              report('draft.attachedCodexIds', 'invalid');
+            }
             break;
           }
           case 'timeline':

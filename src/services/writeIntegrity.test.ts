@@ -5,7 +5,7 @@ import { changeChapters, restoreChapterSnapshot, saveChapterContent, updateChapt
 import { addSnapshot } from './snapshotService';
 import { addTimelineEvent, updateTimelineEvent } from './timelineOperations';
 import { addRelationship } from './loreOperations';
-import { addChatSession, updateChatSession } from './chatSessionOperations';
+import { addChatSession, saveStudioQuestion, updateChatSession } from './chatSessionOperations';
 import { addPlotPromise } from './continuityOperations';
 import { createAtlasOperations } from './atlasOperations';
 import { auditProjectIntegrity } from './integrityAudit';
@@ -89,6 +89,19 @@ it('reports legacy data without writing it and lets patches preserve or unlink o
   expect(await db.chatSessions.get(id)).toMatchObject({ title: 'Nama baru', messages: before?.messages });
   expect((await db.chatSessions.get(id))?.activeChapterId).toBeUndefined();
   expect((await db.snapshots.get(snapshot))?.content).toBe('Naskah lama');
+});
+
+it('saves a Studio question without clearing a newer draft revision', async () => {
+  const sent = { input: 'Pertanyaan pertama', attachedCodexIds: [1], revision: 'a' };
+  const next = { input: 'Pertanyaan berikutnya', attachedCodexIds: [], revision: 'b' };
+  const id = await addChatSession({ projectId: 1, kind: 'studio', title: 'Diskusi', messages: [], lastMessageAt: 1, draft: sent });
+  await updateChatSession(id, { draft: next });
+  await expect(saveStudioQuestion(id, {
+    messages: [{ role: 'user', content: sent.input, timestamp: 2 }], lastMessageAt: 2,
+  }, sent)).resolves.toBe(false);
+  expect(await db.chatSessions.get(id)).toMatchObject({ draft: next, messages: [{ content: sent.input }] });
+  await expect(updateChatSession(id, { draft: { ...next, attachedCodexIds: [2] } })).rejects.toThrow(/proyek lain/);
+  expect((await db.chatSessions.get(id))?.draft).toEqual(next);
 });
 
 it('skips late embeddings for deleted or foreign chapters', async () => {

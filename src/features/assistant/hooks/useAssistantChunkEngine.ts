@@ -1,144 +1,112 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { readProjectChapters } from '@/src/services/chapterQueries';
-import { splitIntoScenes, getRelevantScenes, getLastScene, buildExcerptContext, Scene } from '@/src/lib/chunkEngine';
+import { useEffect, useMemo, useState } from 'react';
+import { readChapter, readEarlierChapterSummaries } from '@/src/services/chapterQueries';
 import type { Chapter, CodexEntry } from '@/src/types';
+import type { AssistantContextRequest, AssistantExcerpt } from '@/src/workers/assistantContextWorker';
 
-interface UseAssistantChunkEngineProps {
-  input: string;
-  isSmartAuto?: boolean;
-  activeSessionId: number | null;
-  sessionChapter?: Chapter;
-  codexEntries?: CodexEntry[];
+export type AssistantContext = AssistantExcerpt & {
+  chapterTitle: string;
+  wordCount: number;
+  manualType?: 'excerpt' | 'summary';
+};
+
+function attachmentType(question: string) {
+  if (question.includes('@chapter-excerpt')) return 'excerpt';
+  if (question.includes('@chapter-summary')) return 'summary';
 }
 
-type SceneMetadata = { name: string; wordCount: number; isManual: boolean; manualType?: 'excerpt' | 'summary' };
+function selectExcerpt(request: AssistantContextRequest, signal: AbortSignal) {
+  return new Promise<AssistantExcerpt>((resolve, reject) => {
+    signal.throwIfAborted();
+    const worker = new Worker(new URL('../../../workers/assistantContextWorker.ts', import.meta.url), { type: 'module' });
+    const cleanup = () => {
+      worker.terminate();
+      signal.removeEventListener('abort', abort);
+    };
+    const abort = () => {
+      cleanup();
+      reject(signal.reason);
+    };
+    worker.onmessage = (event: MessageEvent<AssistantExcerpt>) => {
+      cleanup();
+      resolve(event.data);
+    };
+    worker.onerror = () => {
+      cleanup();
+      reject(new Error('Cuplikan bab gagal disiapkan.'));
+    };
+    signal.addEventListener('abort', abort, { once: true });
+    worker.postMessage(request);
+  });
+}
 
-export function useAssistantChunkEngine({
-  input,
-  isSmartAuto,
-  activeSessionId,
-  sessionChapter,
-  codexEntries = []
-}: UseAssistantChunkEngineProps) {
-  const [chapterContext, setChapterContext] = useState('');
-  const [sceneMetadata, setSceneMetadata] = useState<SceneMetadata | null>(null);
-
-  const [scenes, setScenes] = useState<Scene[]>([]);
-  const scenesRef = useRef(scenes);
-
-  const codexRef = useRef(codexEntries);
-  useEffect(() => {
-    codexRef.current = codexEntries;
-  }, [codexEntries]);
-
-  // Split scenes only when chapter content changes
-  useEffect(() => {
-    if (sessionChapter?.content) {
-      const splitScenes = splitIntoScenes(sessionChapter.content);
-      setScenes(splitScenes);
-      scenesRef.current = splitScenes;
-    } else {
-      setScenes([]);
-      scenesRef.current = [];
+async function buildAssistantContext(
+  question: string, chapter: Chapter | undefined, smartAuto: boolean | undefined,
+  codexEntries: AssistantContextRequest['codexEntries'], signal: AbortSignal, includeEarlierSummaries: boolean,
+): Promise<AssistantContext | undefined> {
+  const manualType = attachmentType(question);
+  if (!chapter || (!smartAuto && !manualType)) return;
+  let chosen: AssistantExcerpt;
+  if (manualType === 'summary') {
+    const summary = chapter.summary?.trim();
+    if (!summary) return;
+    chosen = { name: 'Ringkasan bab', context: `[CHAPTER SUMMARY]\n${summary.slice(0, 6000)}\n[END SUMMARY]` };
+  } else {
+    chosen = await selectExcerpt({ content: chapter.content, question, codexEntries, excerptOnly: manualType === 'excerpt' }, signal);
+  }
+  if (!manualType && includeEarlierSummaries) {
+    const summaries = await readEarlierChapterSummaries(chapter.projectId, chapter.order);
+    const recent: string[] = [];
+    let remaining = 4000;
+    for (const { title, summary } of summaries.reverse()) {
+      if (remaining <= title.length + 6) break;
+      const limit = remaining - title.length - 6;
+      const excerpt = summary.trim();
+      const line = `${title}: ${excerpt.length > limit ? excerpt.slice(0, limit) + ' […]' : excerpt}`;
+      recent.unshift(line);
+      remaining -= line.length + 2;
     }
-  }, [sessionChapter?.id, sessionChapter?.content]);
-
-  const getManualChapterAttachment = useCallback((text: string): { context: string; metadata: SceneMetadata | null } | undefined => {
-    if (text.includes('@chapter-excerpt')) {
-      const lastScene = getLastScene(scenesRef.current);
-      return lastScene ? {
-        context: buildExcerptContext([lastScene]),
-        metadata: { name: `Scene ${lastScene.index + 1}`, wordCount: lastScene.wordCount, isManual: true, manualType: 'excerpt' },
-      } : { context: '', metadata: null };
+    if (recent.length) {
+      chosen.context = `[RINGKASAN BAB SEBELUMNYA]\n${recent.join('\n\n')}\n[AKHIR RINGKASAN]\n\n${chosen.context}`.trim();
     }
-    if (text.includes('@chapter-summary')) {
-      const summary = sessionChapter?.summary;
-      return summary ? {
-        context: `[CHAPTER SUMMARY]\n${summary}\n[END SUMMARY]`,
-        metadata: { name: 'Chapter Summary', wordCount: summary.split(/\s+/).length, isManual: true, manualType: 'summary' },
-      } : { context: '', metadata: null };
-    }
-  }, [sessionChapter?.summary]);
-
-  // Run chunk engine on input change
-  useEffect(() => {
-    if (!sessionChapter) {
-      setChapterContext('');
-      setSceneMetadata(null);
-      return;
-    }
-    
-    const attachment = getManualChapterAttachment(input);
-    if (attachment) {
-      setChapterContext(attachment.context);
-      setSceneMetadata(attachment.metadata);
-      return;
-    }
-
-    if (isSmartAuto && sessionChapter?.id && scenesRef.current.length > 0) {
-      let cancelled = false;
-      const runEngine = setTimeout(async () => {
-        // Fetch past chapter summaries
-        let pastSummariesText = '';
-        if (sessionChapter.projectId) {
-          try {
-            const chapters = await readProjectChapters(sessionChapter.projectId, 'manuscript');
-            
-            const summariesList = chapters
-              .filter(ch => ch.order < sessionChapter.order && ch.summary?.trim())
-              .map(ch => `${ch.title}: ${ch.summary}`);
-              
-            if (summariesList.length > 0) {
-              pastSummariesText = `\n[RINGKASAN BAB MASA LALU]\n${summariesList.join('\n\n')}\n[AKHIR RINGKASAN MASA LALU]\n\n`;
-            }
-          } catch (error) {
-            console.error("Gagal mengambil ringkasan bab masa lalu:", error);
-          }
-        }
-
-        if (cancelled) return;
-        const relevant = getRelevantScenes(input, scenesRef.current, codexRef.current || []);
-        let chosenData: Scene[] = [];
-        let name = '';
-        
-        if (relevant.length > 0) {
-          chosenData = relevant;
-          name = relevant.length === 1 ? `Scene ${relevant[0].index + 1}` : `Scenes ${relevant.map(s => s.index + 1).join(' & ')}`;
-        } else {
-          const last = getLastScene(scenesRef.current);
-          if (last) {
-            chosenData = [last];
-            name = `Scene ${last.index + 1} (Latest)`;
-          }
-        }
-        
-        if (chosenData.length > 0 || pastSummariesText) {
-          const currentScenesText = chosenData.length > 0 ? buildExcerptContext(chosenData) : '';
-          setChapterContext(`${pastSummariesText}${currentScenesText}`);
-          setSceneMetadata({
-            name: `${pastSummariesText ? 'Past Summaries + ' : ''}${name}`,
-            wordCount: chosenData.reduce((acc, s) => acc + s.wordCount, 0),
-            isManual: false
-          });
-        }
-      }, 500); // 500ms debounce
-      
-      return () => {
-        cancelled = true;
-        clearTimeout(runEngine);
-      };
-    } else {
-      setChapterContext('');
-      setSceneMetadata(null);
-    }
-  }, [input, isSmartAuto, sessionChapter?.id, sessionChapter?.content, activeSessionId, getManualChapterAttachment]);
-
+  }
+  signal.throwIfAborted();
+  if (!chosen.context) return;
   return {
-    chapterContext,
-    setChapterContext,
-    sceneMetadata,
-    setSceneMetadata,
-    getManualChapterAttachment,
-    scenes
+    ...chosen,
+    name: chosen.name || 'Ringkasan bab sebelumnya',
+    chapterTitle: chapter.title || 'Bab Tanpa Judul',
+    wordCount: chosen.context.trim().split(/\s+/).length,
+    manualType,
   };
+}
+
+export async function prepareAssistantContext(
+  question: string, projectId: number, chapterId: number | undefined, smartAuto: boolean | undefined,
+  codexEntries: CodexEntry[], signal: AbortSignal,
+) {
+  if (chapterId === undefined || (!smartAuto && !attachmentType(question))) return;
+  const chapter = await readChapter(chapterId);
+  if (chapter?.projectId !== projectId) return;
+  return buildAssistantContext(question, chapter, smartAuto, codexEntries.map(({ name, aliases }) => ({ name, aliases })), signal, true);
+}
+
+export function useAssistantChunkEngine(
+  input: string, smartAuto: boolean | undefined, chapter: Chapter | undefined, codexEntries: CodexEntry[] | undefined,
+) {
+  const names = useMemo(() => (codexEntries ?? []).map(({ name, aliases }) => ({ name, aliases })), [codexEntries]);
+  const request = useMemo(() => ({ input, smartAuto, chapter, names }), [input, smartAuto, chapter, names]);
+  const [preview, setPreview] = useState<{ request: typeof request; context: AssistantContext | undefined }>();
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void buildAssistantContext(input, chapter, smartAuto, names, controller.signal, false).then(context => {
+        if (!controller.signal.aborted) setPreview({ request, context });
+      }).catch(() => {});
+    }, attachmentType(input) ? 0 : 500);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [request, input, chapter, smartAuto, names]);
+  return preview?.request === request ? preview.context : undefined;
 }

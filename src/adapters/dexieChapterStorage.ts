@@ -18,6 +18,18 @@ async function access<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+export function readEarlierChapterSummaries(projectId: number, beforeOrder: number) {
+  return access(async () => {
+    const summaries: { order: number; title: string; summary: string }[] = [];
+    await db.chapters.where('projectId').equals(projectId).each(chapter => {
+      if (chapter.order < beforeOrder && chapter.summary?.trim()) {
+        summaries.push({ order: chapter.order, title: chapter.title, summary: chapter.summary });
+      }
+    });
+    return summaries.sort((a, b) => a.order - b.order);
+  });
+}
+
 const read: ChapterReader = {
   readChapter: id => access(() => db.chapters.get(id).then(row => row && chapterFromRecord(row))),
   readChaptersById: ids => access(() =>

@@ -2,7 +2,7 @@ import type { AtlasMap, CodexCoverImage, NovelNote, Snapshot } from '@/src/types
 import type { ChapterExportRecord, PersistedChapter } from './chapterContracts';
 
 export const MIN_BACKUP_VERSION = 3;
-export const BACKUP_FORMAT_VERSION = 12;
+export const BACKUP_FORMAT_VERSION = 13;
 export type BackupScope = 'all' | 'project';
 
 export interface BackupMapRecord extends Omit<AtlasMap, 'id' | 'imageBlob'> {

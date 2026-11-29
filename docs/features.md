@@ -456,9 +456,16 @@ berbasis urutan bab memakai `chapterId` dan `characterIds`.
 
 ## Asisten AI & Studio Brainstorming
 - **Deskripsi:** Panel obrolan multi-sesi dengan AI yang dilengkapi pemahaman penuh atas Story Bible dan entri Codex terkait dengan dukungan streaming mulus.
-- **File terkait:** `src/features/assistant/components/AIAssistantPanel.tsx`, `src/services/ai/index.ts`, `src/features/assistant/hooks/useChatSession.ts`
+- **File terkait:** `src/features/assistant/components/AIAssistantPanel.tsx`, `src/services/ai/index.ts`, `src/hooks/useChatSession.ts`
 - **Tabel DB:** `chatSessions`, `aiUsageLogs`
 - **Endpoint:** `POST /api/ai/proxy`
+- Diskusi AI menyesuaikan jawaban dengan mode sesi dan bahasa pertanyaan.
+  Penulis bisa meminta bahasa lain. **Review Prosa** mengutip bagian yang
+  dikritik, menjelaskan efeknya bagi pembaca, dan memberi satu contoh revisi
+  bila berguna. AI meminta cuplikan bila diperlukan. **Plot & Konsistensi**
+  menyebut sumber tiap temuan dan menjelaskan bukti yang masih perlu diperiksa
+  untuk dugaan. **Tanya Bebas** memakai format sesuai pertanyaan dan menandai
+  ide baru sebagai usulan. Sesi lama tanpa mode memakai **Tanya Bebas**.
 - Balasan Diskusi AI berjalan saat penulis berpindah ke panel lain dalam proyek
   yang sama. Setelah selesai, balasan tersimpan di percakapan asal. Kembali ke
   Diskusi AI memulihkan percakapan yang sedang dibuka.
@@ -467,11 +474,18 @@ berbasis urutan bab memakai `chapterId` dan `characterIds`.
   berjalan dan **Balasan baru** saat jawaban selesai di luar sesi yang sedang
   dibaca. Membuka percakapan menghapus tanda **Balasan baru**.
 - Pilih panjang jawaban per sesi melalui menu di header. Ringkas (2.048), Standar (4.096), Panjang (8.192), atau nilai khusus berlaku untuk pengiriman, regenerasi, dan kelanjutan berikutnya.
-- Secara bawaan Diskusi AI meminta hingga 4.096 token per balasan. Tombol **Lanjutkan jawaban** menyambung pesan yang mencapai batas, termasuk setelah sesi dibuka kembali.
-- Diskusi menyimpan alasan akhir balasan dan teks parsial bersama pesan. Balasan lama tanpa status tetap dapat dibaca. Posisi baca dipertahankan saat penulis menggulir ke atas. Buat Ulang mempertahankan jawaban sebelumnya sampai pengganti selesai, dan Coba Lagi tersedia pada kesalahan terakhir.
-- Draf pertanyaan dan lampiran Codex disimpan sementara per sesi, termasuk
-  saat berpindah panel dalam proyek yang sama. Mengirim pesan mengosongkan
-  draf sesi aktif.
+- Secara bawaan Diskusi AI meminta hingga 4.096 token per balasan. Tombol
+  **Lanjutkan jawaban** menyambung pesan yang mencapai batas atau putus setelah
+  sebagian teks diterima, termasuk setelah sesi dibuka kembali. Jika
+  penyambungan gagal, teks yang sudah tersimpan tetap dapat dibaca.
+- **Coba Lagi** mengirim ulang pertanyaan terakhir yang tersimpan tanpa balasan
+  atau mendapat pesan kesalahan. Pertanyaan tetap muncul satu kali di riwayat.
+  **Buat Ulang** mempertahankan balasan sebelumnya sampai pengganti selesai.
+  Posisi baca dipertahankan saat penulis menggulir ke atas.
+- Draf pertanyaan dan lampiran Codex tersimpan di IndexedDB per percakapan.
+  Buka kembali percakapan setelah muat ulang untuk mengambil draf. Draf yang
+  dikirim dikosongkan setelah pertanyaan tersimpan. Jika penyimpanan pertanyaan
+  gagal, draf tetap tersedia.
 - Daftar awal Diskusi AI menampilkan 50 sesi terbaru. Pencarian judul mencakup seluruh riwayat Diskusi AI proyek aktif. Kosongkan pencarian untuk kembali ke daftar awal.
 - Seleksi teks dalam satu balasan lalu klik **Bawa ke Lokakarya**. Kutipan
   terlihat di Lokakarya dan menjadi konteks saat penulis mengirim pesan.
@@ -479,9 +493,10 @@ berbasis urutan bab memakai `chapterId` dan `characterIds`.
   Codex. Di layar kecil, gunakan tombol **Draf Entitas** untuk membuka formulir.
   **Kembali** membuka sesi Diskusi AI yang sama.
 - **Lampirkan Lore** menampilkan nama lengkap entri Codex yang dipilih. Klik
-  lampiran di draf untuk melepasnya. **Buat Ulang** dan **Coba Lagi** memakai
-  salinan lampiran manual dari pesan asal, termasuk ringkasan atau cuplikan
-  bab. Pemulihan salinan ini berlaku untuk pesan yang dikirim setelah perbaikan.
+  lampiran di draf untuk melepasnya. Smart Auto memilih cuplikan dari pertanyaan
+  dan bab saat penulis menekan **Kirim**. Buka **Konteks permintaan** di bawah
+  pertanyaan untuk melihat judul dan teks bab yang digunakan. **Buat Ulang**
+  dan **Coba Lagi** memakai cuplikan dan lampiran yang tersimpan pada pesan asal.
 
 ---
 

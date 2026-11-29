@@ -113,9 +113,11 @@ export async function processChat(params: ChatParams): Promise<string> {
     buildPrompts: async ({ useCaching, settings }) => {
       let textForRAG = params.message;
       let relevantScenesText = '';
-      let draftSnippet = params.contextText?.substring(0, 3000) || '';
+      let draftSnippet = params.preparedChapterContext
+        ? params.contextText
+        : params.contextText?.substring(0, 3000) || '';
       
-      if (params.contextText && params.contextText.length > 1000 && params.sessionMode !== 'plot-check') {
+      if (!params.preparedChapterContext && params.contextText && params.contextText.length > 1000 && params.sessionMode !== 'plot-check') {
          const { splitIntoScenes, getRelevantScenes, buildExcerptContext, getLastScene } = await import('@/src/lib/chunkEngine');
          const scenes = splitIntoScenes(params.contextText);
          const relevantScenes = getRelevantScenes(params.message, scenes, params.codexEntries);
@@ -158,6 +160,7 @@ export async function processChat(params: ChatParams): Promise<string> {
       temperature: 0.7,
       maxTokens: params.maxTokens ?? 2048,
       stream: params.stream,
+      preservePartialOnError: params.preservePartialOnError,
       onChunk: params.onChunk,
         onRetry: params.onRetry
     }

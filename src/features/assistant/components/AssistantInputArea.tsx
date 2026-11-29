@@ -8,12 +8,14 @@ import { previewContextTokens } from '@/src/services/contextEngine';
 import { isCacheSupported, getContextWindow } from '@/src/services/ai';
 import { formatCodexLore, stripLoreTags } from '@/src/lib/loreUtils';
 import type { ChapterListMetadata } from '@/src/lib/chapterMetadata';
+import type { AssistantContext } from '@/src/features/assistant/hooks/useAssistantChunkEngine';
 
 const providerLabel = (p: string) => (p === 'google' ? 'Gemini' : p.charAt(0).toUpperCase() + p.slice(1));
 
 interface AssistantInputAreaProps {
   isVisible: boolean;
   activeSessionId: number;
+  isReady: boolean;
   input: string;
   setInput: React.Dispatch<React.SetStateAction<string>>;
   isLoading: boolean;
@@ -24,10 +26,7 @@ interface AssistantInputAreaProps {
   // Context & Metadata
   sessionChapterId: number | undefined;
   chapters: ChapterListMetadata[] | undefined;
-  sceneMetadata: any;
-  chapterContext: string;
-  setSceneMetadata: (data: any) => void;
-  setChapterContext: (context: string) => void;
+  contextPreview?: AssistantContext;
   // Lore Data
   codexEntries: CodexEntry[] | undefined;
   bibleRules: StoryBibleRule[] | undefined;
@@ -48,6 +47,7 @@ interface AssistantInputAreaProps {
 export function AssistantInputArea({
   isVisible,
   activeSessionId,
+  isReady,
   input,
   setInput,
   isLoading,
@@ -57,10 +57,7 @@ export function AssistantInputArea({
   messages,
   sessionChapterId,
   chapters,
-  sceneMetadata,
-  chapterContext,
-  setSceneMetadata,
-  setChapterContext,
+  contextPreview,
   codexEntries,
   bibleRules,
   attachedCodexEntries,
@@ -75,6 +72,7 @@ export function AssistantInputArea({
   handleMentionKeyDown,
   selectMention
 }: AssistantInputAreaProps) {
+  const chapterContext = contextPreview?.context;
   const [showLoreMenu, setShowLoreMenu] = useState(false);
   const [loreSearchQuery, setLoreSearchQuery] = useState('');
   const loreMenuRef = useRef<HTMLDivElement>(null);
@@ -278,6 +276,7 @@ export function AssistantInputArea({
             ref={inputRef}
             rows={2}
             value={input}
+            disabled={!isReady}
             onChange={e => {
               const val = e.target.value;
               setInput(val);
@@ -377,20 +376,14 @@ export function AssistantInputArea({
                   )}
                 </div>
 
-                {sceneMetadata && chapterContext && (
+                {contextPreview && (
                     <div className="flex items-center gap-2 min-w-0 text-indigo-700 dark:text-indigo-300 bg-indigo-100 dark:bg-indigo-900/50 px-2 py-1 rounded-md zoom-in-95 animate-in duration-200">
-                      <span className="font-bold truncate max-w-24 sm:max-w-[150px]">{sceneMetadata.name}</span>
-                      <span className="opacity-70 whitespace-nowrap">· {sceneMetadata.wordCount} kata</span>
+                      <span className="font-bold truncate max-w-24 sm:max-w-[150px]">{contextPreview.name}</span>
+                      <span className="opacity-70 whitespace-nowrap">· {contextPreview.wordCount} kata</span>
                       <button 
                           onClick={() => {
-                            setSceneMetadata(null);
-                            setChapterContext('');
-                            if (sceneMetadata.isManual) {
-                              if (sceneMetadata.manualType === 'excerpt') {
-                                setInput(prev => prev.replace('@chapter-excerpt', '').trim());
-                              } else {
-                                setInput(prev => prev.replace('@chapter-summary', '').trim());
-                              }
+                            if (contextPreview.manualType) {
+                              setInput(prev => prev.replace(`@chapter-${contextPreview.manualType}`, '').trim());
                             } else if (activeSessionId) {
                               updateChatSession(activeSessionId, { smartAutoEnabled: false });
                             }
@@ -490,7 +483,7 @@ export function AssistantInputArea({
             ) : (
               <button
                 onClick={handleSend}
-                disabled={!input.trim() && !attachedCodexEntries.length}
+                disabled={!isReady || (!input.trim() && !attachedCodexEntries.length)}
                 className="ml-auto shrink-0 px-3 py-1.5 text-sm bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 disabled:bg-slate-400 transition-all flex items-center gap-2"
               >
                 Kirim Ide <Send size={16} />

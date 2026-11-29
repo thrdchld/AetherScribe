@@ -50,7 +50,7 @@ function countMatches(text: string, words: string[]): number {
   }, 0);
 }
 
-export function getRelevantScenes(query: string, scenes: Scene[], codexEntries: CodexEntry[]): Scene[] {
+export function getRelevantScenes(query: string, scenes: Scene[], codexEntries: Pick<CodexEntry, 'name' | 'aliases'>[]): Scene[] {
   if (!query || scenes.length === 0) return [];
   
   const lowerQuery = query.toLowerCase();

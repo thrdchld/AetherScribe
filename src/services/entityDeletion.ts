@@ -89,6 +89,11 @@ async function removeCodexReferences(codexIds: number[]) {
     const entryId = parseWorkshopEntryKey(row.workshopKey);
     return typeof entryId === 'number' && targets.has(entryId);
   }).modify(detachWorkshopEntry);
+  await db.chatSessions.filter(row => row.draft?.attachedCodexIds.some(pointsToTarget) ?? false).modify(row => {
+    if (row.draft) {
+      row.draft.attachedCodexIds = row.draft.attachedCodexIds.filter(id => !targets.has(id));
+    }
+  });
 }
 
 export async function deleteCodexEntry(id: number) {

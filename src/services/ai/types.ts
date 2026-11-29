@@ -31,6 +31,7 @@ export interface AIRenderParams {
   maxTokens?: number;
   signal?: AbortSignal;
   stream?: boolean;
+  preservePartialOnError?: boolean;
   /**
    * Saat true, knowledge base (Story Bible + Codex) di system prompt ditandai
    * sebagai blok cache (cache_control ephemeral) agar provider menyimpannya di
@@ -95,11 +96,14 @@ export interface ChatParams {
   codexEntries: CodexEntry[];
   relationships?: import('@/src/types').Relationship[];
   contextText: string;
+  /** Cuplikan Diskusi AI yang sudah dipilih dan dibatasi sebelum pesan disimpan. */
+  preparedChapterContext?: boolean;
   chapterId?: number; // Added/verified for chapter-specific AI context
   provider?: string;
   sessionMode?: SessionMode;
   onFinish?: (status: StreamFinishStatus) => void;
   stream?: boolean;
+  preservePartialOnError?: boolean;
   onChunk?: (chunk: string) => void;
   onRetry?: (attempt: number, error: unknown, provider: string) => void;
   /**

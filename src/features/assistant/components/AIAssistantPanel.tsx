@@ -1,5 +1,5 @@
 import { useChapter, useChapterList } from '@/src/hooks/useChapterQueries';
-import React, { useEffect, useMemo, useState, type SetStateAction } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, BrainCircuit } from 'lucide-react';
 import { db } from '@/src/db';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -9,6 +9,7 @@ import { useProject } from '@/src/contexts/ProjectContext';
 import { useNavigation } from '@/src/contexts/NavigationContext';
 import { SessionModeSelector } from '@/src/components/common/SessionModeSelector';
 import { useAssistantChunkEngine } from '@/src/features/assistant/hooks/useAssistantChunkEngine';
+import { useAssistantDraft } from '@/src/features/assistant/hooks/useAssistantDraft';
 import { useAssistantSession } from '@/src/features/assistant/hooks/useAssistantSession';
 import { useMentionAutocomplete } from '@/src/hooks/useMentionAutocomplete';
 import { useAvailableProviders } from '@/src/hooks/useAvailableProviders';
@@ -19,40 +20,18 @@ import { AssistantHeader } from '@/src/features/assistant/components/AssistantHe
 import { AssistantMessageList } from '@/src/features/assistant/components/AssistantMessageList';
 import { AssistantInputArea } from '@/src/features/assistant/components/AssistantInputArea';
 
-type SessionDraft = {
-  input: string;
-  attachedCodexIds: number[];
-};
-
-const emptyDraft: SessionDraft = { input: '', attachedCodexIds: [] };
-
 export function AIAssistantPanel({ isVisible }: { isVisible: boolean }) {
   const { projectId } = useProject();
   const { activeChapterId } = useNavigation();
   const { availableProviders, selectedProvider, setSelectedProvider } = useAvailableProviders();
 
   const [activeSessionId, setActiveSessionId] = useState<number | null>(null);
-  const [drafts, setDrafts] = useState(() => new Map<number, SessionDraft>());
-  const { input, attachedCodexIds } = (activeSessionId === null ? undefined : drafts.get(activeSessionId)) ?? emptyDraft;
-
-  const updateDraft = (update: (draft: SessionDraft) => SessionDraft) => {
-    if (activeSessionId === null) return;
-    setDrafts(previous => {
-      const draft = update(previous.get(activeSessionId) ?? emptyDraft);
-      const next = new Map(previous);
-      if (draft.input || draft.attachedCodexIds.length) next.set(activeSessionId, draft);
-      else next.delete(activeSessionId);
-      return next;
-    });
-  };
-  const setInput = (value: SetStateAction<string>) => updateDraft(draft => ({
-    ...draft,
-    input: typeof value === 'function' ? value(draft.input) : value,
-  }));
-  const setAttachedCodexIds = (value: SetStateAction<number[]>) => updateDraft(draft => ({
-    ...draft,
-    attachedCodexIds: typeof value === 'function' ? value(draft.attachedCodexIds) : value,
-  }));
+  const loadedSession = useLiveQuery(() =>
+    activeSessionId ? db.chatSessions.get(activeSessionId) : undefined
+  , [activeSessionId]);
+  const activeSession = loadedSession?.id === activeSessionId && loadedSession.projectId === projectId
+    ? loadedSession : undefined;
+  const { draft, input, attachedCodexIds, setInput, setAttachedCodexIds, markSent } = useAssistantDraft(activeSession);
 
   const codexEntries = useOptimizedLiveQuery(() => 
     projectId ? db.codex.where('projectId').equals(projectId).toArray() : []
@@ -83,30 +62,12 @@ export function AIAssistantPanel({ isVisible }: { isVisible: boolean }) {
 
   useEffect(() => setIsMentionOpen(false), [activeSessionId, setIsMentionOpen]);
 
-  const loadedSession = useLiveQuery(() =>
-    activeSessionId ? db.chatSessions.get(activeSessionId) : undefined
-  , [activeSessionId]);
-  const activeSession = loadedSession?.id === activeSessionId && loadedSession.projectId === projectId
-    ? loadedSession : undefined;
-
   const isSmartAuto = activeSession?.smartAutoEnabled;
   const sessionChapterId = activeSession?.activeChapterId;
   const chapter = useChapter(sessionChapterId);
   const sessionChapter = chapter?.projectId === projectId ? chapter : undefined;
 
-  const {
-    chapterContext,
-    setChapterContext,
-    sceneMetadata,
-    setSceneMetadata,
-    getManualChapterAttachment,
-  } = useAssistantChunkEngine({
-    input,
-    isSmartAuto,
-    activeSessionId,
-    sessionChapter,
-    codexEntries
-  });
+  const contextPreview = useAssistantChunkEngine(input, isVisible && isSmartAuto, isVisible ? sessionChapter : undefined, codexEntries);
 
   const {
     showModeSelector,
@@ -135,13 +96,9 @@ export function AIAssistantPanel({ isVisible }: { isVisible: boolean }) {
     codexEntries: codexEntries || [],
     bibleRules: bibleRules || [],
     relationships: relationships || [],
-    input,
-    setInput,
-    chapterContext,
-    automaticChapterContext: isSmartAuto && !sceneMetadata?.isManual ? chapterContext : '',
-    getManualChapterContext: text => getManualChapterAttachment(text)?.context,
+    draft,
+    markDraftSent: markSent,
     attachedCodexEntries,
-    clearCodexAttachments: () => setAttachedCodexIds([]),
     provider: selectedProvider
   });
 
@@ -203,6 +160,7 @@ export function AIAssistantPanel({ isVisible }: { isVisible: boolean }) {
             <AssistantInputArea
               isVisible={isVisible}
               activeSessionId={activeSessionId}
+              isReady={!!activeSession && (!attachedCodexIds.length || codexEntries !== undefined)}
               input={input}
               setInput={setInput}
               isLoading={isLoading}
@@ -212,10 +170,7 @@ export function AIAssistantPanel({ isVisible }: { isVisible: boolean }) {
               messages={messages}
               sessionChapterId={sessionChapterId}
               chapters={chapters}
-              sceneMetadata={sceneMetadata}
-              chapterContext={chapterContext}
-              setSceneMetadata={setSceneMetadata}
-              setChapterContext={setChapterContext}
+              contextPreview={contextPreview}
               codexEntries={codexEntries}
               bibleRules={bibleRules}
               attachedCodexEntries={attachedCodexEntries}

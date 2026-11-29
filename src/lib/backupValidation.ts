@@ -119,10 +119,12 @@ const backupSchemas = {
   relationships: object({ id, projectId: id, sourceId: id, targetId: id, type: text }, { description: text }),
   chatSessions: object({ id, projectId: id, title: text, messages: array(object({ role: choice('user', 'model'), content: text, timestamp: nonnegative }, {
     id: text, isActionable: bool, isWelcome: bool, isError: bool,
-    requestSnapshot: object({}, { message: text, chapterContext: text, loreNames: array(text) }),
+    finishStatus: choice('complete', 'length', 'provider-stop', 'interrupted', 'stopped'),
+    requestSnapshot: object({}, { message: text, chapterContext: text, chapterTitle: text, loreNames: array(text) }),
   })), lastMessageAt: nonnegative }, {
     chapterId: id, activeChapterId: id, mode: choice('prose-review', 'plot-check', 'brainstorm'), smartAutoEnabled: bool, maxOutputTokens: id,
     kind: choice('studio', 'scribble', 'workshop'), workshopKey: text,
+    draft: object({ input: text, attachedCodexIds: array(id), revision: text }),
   }),
   codexCategories: object({ id, projectId: id, slug: text, label: text, icon: text, color: text, order: nonnegative }, { fields }),
   plotPromises: object({ id, projectId: id, title: text, status: choice('open', 'paid', 'abandoned'), createdAt: nonnegative, updatedAt: nonnegative }, {
@@ -262,6 +264,9 @@ export function validateBackup(backup: unknown, scope?: BackupScope): asserts ba
     }
     for (const key of ['sourceId', 'targetId', 'codexId', 'payoffCodexId']) ref(row, key, codex, table);
     if (table === 'chatSessions') {
+      for (const codexId of row.draft?.attachedCodexIds ?? []) {
+        ref({ projectId: row.projectId, codexId }, 'codexId', codex, 'chatSessions.draft');
+      }
       const entryId = parseWorkshopEntryKey(row.workshopKey);
       if (entryId === null) fail('chatSessions.workshopKey referensi tidak valid');
       // Full restore can recover legacy sessions from a deleted entry as Studio chats.

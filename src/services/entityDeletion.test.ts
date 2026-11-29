@@ -47,6 +47,8 @@ it('wrong project cannot delete a map', async () => {
   await expect(deleteAtlasMap(2, 1)).rejects.toThrow(); expect(await db.maps.get(1)).toBeDefined();
 });
 it('codex deletion unlinks all structured references while retaining author text', async () => {
+  const draft = { input: 'Bahas Codex', attachedCodexIds: [1], revision: 'draft-1' };
+  const sessionId = await db.chatSessions.add({ projectId: 1, kind: 'studio', title: 'Diskusi', messages: [], lastMessageAt: 1, draft });
   await deleteCodexEntry(1);
   expect(await db.embeddings.get('1')).toBeUndefined();
   expect(await db.embeddings.get('2')).toBeDefined();
@@ -56,6 +58,7 @@ it('codex deletion unlinks all structured references while retaining author text
   expect((await db.plotPromises.get(1))!.payoffCodexId).toBeUndefined();
   expect(await db.chatSessions.get(1)).toMatchObject({ title: 'Keep', kind: 'studio' });
   expect((await db.chatSessions.get(1))!.workshopKey).toBeUndefined();
+  expect((await db.chatSessions.get(sessionId))?.draft).toEqual({ ...draft, attachedCodexIds: [] });
   expect(await db.codex.get(2)).toBeDefined();
 });
 it('project deletion preserves unrelated legacy snapshots and backup history', async () => {

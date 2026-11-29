@@ -172,6 +172,7 @@ export type SessionMode = 'prose-review' | 'plot-check' | 'brainstorm';
 export interface ChatRequestSnapshot {
   message?: string;
   chapterContext?: string;
+  chapterTitle?: string;
   loreNames?: string[];
 }
 
@@ -184,8 +185,14 @@ export interface ChatMessage {
   isWelcome?: boolean;
   finishStatus?: 'complete' | 'length' | 'provider-stop' | 'interrupted' | 'stopped';
   isError?: boolean;
-  /** Isi lampiran manual pada saat pesan pengguna dikirim. */
+  /** Isi konteks dan lampiran pada saat pesan pengguna dikirim. */
   requestSnapshot?: ChatRequestSnapshot;
+}
+
+export interface ChatSessionDraft {
+  input: string;
+  attachedCodexIds: number[];
+  revision: string;
 }
 
 export interface ChatSession {
@@ -195,6 +202,7 @@ export interface ChatSession {
   chapterId?: number;
   title: string;
   messages: ChatMessage[];
+  draft?: ChatSessionDraft;
   lastMessageAt: number;
   mode?: SessionMode;
   smartAutoEnabled?: boolean;

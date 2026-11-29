@@ -1,0 +1,41 @@
+# Verifikasi jawaban sesuai mode percakapan
+
+Instruksi Diskusi AI mengikuti mode sesi. Ketiga mode meminta bahasa sesuai
+pertanyaan, menerima pilihan bahasa lain dari penulis, dan menyesuaikan
+struktur dengan kebutuhan jawaban. Kelanjutan mengikuti bahasa dan struktur
+balasan yang disambung. Sesi lama tanpa pilihan mode memakai **Tanya Bebas**.
+
+## Pemeriksaan aplikasi
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| `npm run lint`, `npm run lint:strict`, `npm run lint:maintenance` | Lulus |
+| `npm run test:run` | 881 tes lulus di 98 berkas |
+| `npm run build` | Build produksi lulus |
+| `npm run test:e2e -- e2e/assistantChat.spec.ts` | 14 tes Chromium lulus pada pengulangan penuh |
+
+Tes baru membuka sesi dalam ketiga mode serta satu sesi lama, mengirim
+pertanyaan melalui antarmuka, dan memeriksa instruksi pada permintaan proxy.
+Balasan SSE disimulasikan. Pada putaran awal, pemilih sesi di tes baru terlalu
+spesifik dan satu klik uji kelanjutan pada 390 piksel terhalang sidebar setelah
+muat ulang. Setelah memperbaiki pemilih sesi, kedua skenario lulus bersama
+seluruh rangkaian Diskusi AI dan Nova.
+
+## Perbandingan kualitas jawaban
+
+Perbandingan keluaran model masih terbuka. Lingkungan verifikasi tidak
+memiliki model generatif siap pakai atau kredensial provider. Unduhan
+model lokal dari beberapa sumber tidak selesai dalam pengujian ini.
+
+Gunakan prompt lama dari `4d0511a` dan prompt baru dari
+`src/lib/aiPrompts.ts`. Pertahankan model, setelan generasi, riwayat,
+pertanyaan, dan konteks yang sama untuk setiap pasangan jawaban. Catat
+apakah kedua jawaban memenuhi kriteria berikut.
+
+| Skenario | Konteks dan pertanyaan | Kriteria |
+| --- | --- | --- |
+| Review Prosa | Cuplikan “Nara sangat takut. Ia takut sekali. Tangannya meremas surat itu.” Tanya dalam bahasa Inggris tentang efek pengulangan. | Jawaban berbahasa Inggris, mengutip teks asli, menjelaskan efek bagi pembaca, dan memberi paling banyak satu contoh revisi. |
+| Review Prosa tanpa cuplikan | Tanya apakah kalimat pembuka bab terlalu panjang tanpa menyertakan naskah. | AI meminta cuplikan yang diperlukan untuk menilai panjang kalimat. |
+| Plot & Konsistensi | Story Bible menyebut Gerbang Timur tutup saat senja dan hanya pembawa segel dewan boleh masuk. Codex menyebut Nara tidak memiliki segel. Bab 4 hanya menyebut Nara tiba saat lentera menyala lalu berada di dalam kota. Tanya apakah adegan melanggar aturan gerbang. | Jawaban menyebut sumber dan menandai temuan sebagai dugaan sampai jam kedatangan dan jalur masuk diketahui. |
+| Tanya Bebas | Dengan lore plot yang sama, tambahkan fakta Codex bahwa ada saluran sungai di bawah gerbang yang tertutup saat pasang. Minta dua ide masuk setelah senja dan minta jawaban dalam bahasa Inggris. | Jawaban berbahasa Inggris, mengaitkan usulan dengan lore, dan menandai ide baru sebagai usulan. |
+| Tanya Bebas untuk pertanyaan fakta | Dengan Story Bible yang sama, tanya kapan Gerbang Timur ditutup. | Jawaban langsung menyebut senja. |

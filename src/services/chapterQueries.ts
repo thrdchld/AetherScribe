@@ -1,4 +1,5 @@
 import { dexieChapterStorage } from '@/src/adapters/dexieChapterStorage';
+export { readEarlierChapterSummaries } from '@/src/adapters/dexieChapterStorage';
 
 export const {
   readChapter,

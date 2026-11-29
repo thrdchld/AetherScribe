@@ -163,11 +163,23 @@ Untuk menjaga antarmuka penulisan tetap mulus (60 FPS) tanpa terblokir (*zero UI
   dan Workshop. Tetapkan jenis pada sesi baru dan jaga riwayat Studio terpisah
   dari dua jenis lain. Aturan remap target Workshop ada di
   [format backup](backup-format.md#round-trip-f10).
-- Diskusi AI memilih entri Codex dari ID dalam proyek aktif. Saat mengirim,
-  pesan pengguna menyimpan `requestSnapshot` opsional berisi hasil ekspansi
-  lore manual, nama lampiran, dan konteks bab manual bila tersedia. Buat Ulang
-  menggunakan salinan ini dari pesan asal. Konteks otomatis tetap berasal
-  dari sesi.
+- Saat **Kirim**, Diskusi AI membaca bab aktif sesi dan menyiapkan cuplikan
+  berdasarkan teks pertanyaan saat itu. Web Worker membagi dan memilih adegan.
+  Pratinjau di draf bersifat informatif. `requestSnapshot` menyimpan judul,
+  teks konteks bab yang dikirim, serta hasil ekspansi dan nama lampiran manual.
+  Jalur chat mengirim cuplikan yang sudah disiapkan langsung sebagai konteks
+  draf. Buat Ulang dan Coba Lagi menggunakannya kembali dari pesan asal.
+- Pertanyaan penulis disimpan sebelum panggilan AI.
+  Penyimpanan pertanyaan dan pengosongan draf terjadi dalam satu transaksi
+  IndexedDB, dengan pemeriksaan revisi agar perubahan draf berikutnya tetap
+  tersedia. ID lampiran dibatasi pada entri Codex dalam proyek sesi.
+- Jika aliran Diskusi AI putus setelah mengirim teks, dispatcher mengakhiri
+  percobaan agar penulis dapat melanjutkan balasan yang tersimpan. Sambungan
+  baru diterapkan pada pesan asal setelah sukses disimpan.
+- Diskusi AI meneruskan mode sesi ke `AI_PROMPTS.CHAT.SYSTEM` untuk
+  pengiriman, regenerasi, dan kelanjutan. Instruksi jawaban per mode berada
+  di `systemInstruction` dan terpisah dari `cachedContext`. Nova dan
+  Lokakarya memakai instruksi chat umum.
 - Diskusi AI tetap terpasang setelah dibuka pada proyek aktif, sehingga stream
   dan penyimpanan tetap berjalan saat panel disembunyikan. Di Diskusi AI,
   buffer, status, dan kunci pembatalan masing-masing memakai ID sesi asal.

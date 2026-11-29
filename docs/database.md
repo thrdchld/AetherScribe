@@ -259,13 +259,14 @@ catatan dan impor proyek memetakan ulang setiap tautan bab.
   - `activeChapterId` | `number` | Ya | `undefined` | Bab yang sedang dibuka saat chat berlangsung
   - `title` | `string` | Tidak | - | Judul sesi percakapan
   - `maxOutputTokens` | `number` | Opsional | 4096 | Batas keluaran per permintaan Diskusi AI, termasuk kelanjutan.
-  - `messages` | `ChatMessage[]` | Tidak | `[]` | Riwayat pesan. Pesan pengguna di Diskusi AI dapat menyertakan `requestSnapshot` berisi teks dan nama lampiran manual.
+  - `messages` | `ChatMessage[]` | Tidak | `[]` | Riwayat pesan. `requestSnapshot` opsional menyimpan judul dan teks konteks bab serta hasil ekspansi dan nama lampiran manual.
+  - `draft` | `ChatSessionDraft` | Ya | `undefined` | Teks, ID Codex proyek yang sama, dan revisi draf. Field opsional ini memakai record yang tersedia. Transaksi penyimpanan pertanyaan mengosongkan revisi yang dikirim.
   - `lastMessageAt` | `number` | Tidak | `Date.now()` | Timestamp pesan terakhir
   - `mode` | `SessionMode` | Ya | `'brainstorm'` | Mode: `'prose-review'|'plot-check'|'brainstorm'`
   - `smartAutoEnabled` | `boolean` | Ya | `true` | Otomatis injeksi konteks relevan
   - `kind` | `'studio'|'scribble'|'workshop'` | Ya | `'studio'` | Jenis workspace chat
   - `workshopKey` | `string` | Ya | `undefined` | Kunci entri lokakarya (`entry:<id>` / `new:<name>`)
-- **Relasi:** FK `projectId` -> `projects.id`, FK opsional `chapterId` -> `chapters.id`
+- **Relasi:** `projectId` menunjuk ke proyek, `chapterId` dan `activeChapterId` ke bab, serta `draft.attachedCodexIds[]` ke entri Codex di proyek sesi. Penghapusan entri melepas lampiran dan mempertahankan teks draf.
 - **Index penting:** `++id`, `projectId`, `chapterId`, `activeChapterId`, `lastMessageAt`
 - **File migration terkait:** `src/db.ts` (v11, v13, v14)
 

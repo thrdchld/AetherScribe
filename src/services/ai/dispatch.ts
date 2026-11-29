@@ -47,6 +47,13 @@ async function callAIWithBackoff(
     model = getLightModelForProvider(provider) || model;
   }
   const apiKey = settings.keys[provider as keyof typeof settings.keys];
+  let receivedText = false;
+  const onChunk = params.preservePartialOnError && params.onChunk
+    ? (chunk: string) => {
+      receivedText ||= !!chunk.trim();
+      params.onChunk?.(chunk);
+    }
+    : params.onChunk;
 
   while (attempt <= MAX_RETRIES) {
     if (!breaker.check(provider)) {
@@ -59,7 +66,7 @@ async function callAIWithBackoff(
 
     try {
       enforceProviderPolicy(provider, isFallback);
-      const result = await callProxy(provider, { ...params, model }, apiKey);
+      const result = await callProxy(provider, { ...params, model, onChunk }, apiKey);
 
       breaker.recordSuccess(provider);
       return result;
@@ -72,6 +79,7 @@ async function callAIWithBackoff(
 
       if (error.code === 'PROVIDER_POLICY') throw new AIError(error.message, error.code, provider);
       breaker.recordFailure(provider);
+      if (receivedText) throw new AIError('Respons terputus sebelum selesai.', 'INTERRUPTED', provider);
 
       // Kunci salah / kuota habis: percuma diulang, lempar segera agar user tahu.
       if (error.code === 'INVALID_KEY' || error.code === 'QUOTA_EXCEEDED' || error.code === 'PROVIDER_POLICY') {
@@ -121,7 +129,7 @@ export async function callAI(params: AIRenderParams): Promise<string> {
           const fallbackParams = { ...params, model: undefined, provider: fallback }; // let backup decide its own model
           return await callAIWithBackoff(fallbackParams, fallback, settings, true);
         } catch (fallbackError: any) {
-          if (fallbackError.name === 'AbortError') throw fallbackError;
+          if (fallbackError.name === 'AbortError' || fallbackError.code === 'INTERRUPTED') throw fallbackError;
           continue; // Try next fallback
         }
       }

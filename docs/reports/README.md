@@ -8,6 +8,8 @@ Gunakan [referensi aplikasi](../README.md) untuk perilaku saat ini dan
 
 | Periode | Laporan |
 | --- | --- |
+| Diskusi AI 29 November 2026 | [Verifikasi ketepatan konteks dan pemulihan percakapan](audits/2026-11-29-diskusi-ai-konteks-dan-pemulihan.md) |
+| Diskusi AI 29 November 2026 | [Verifikasi jawaban sesuai mode percakapan](audits/2026-11-29-diskusi-ai-mode-percakapan.md) |
 | Snippet 29 November 2026 | [Verifikasi masukan untuk kutipan](audits/2026-11-29-snippet-masukan-kutipan.md) |
 | Janji Plot 29 November 2026 | [Verifikasi urutan petunjuk sebelum pengungkapan](audits/2026-11-29-janji-plot-petunjuk.md) |
 | Editor 29 November 2026 | [Membaca referensi sambil menulis](audits/2026-11-29-editor-referensi-sambil-menulis.md) |

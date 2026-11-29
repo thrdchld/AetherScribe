@@ -19,7 +19,7 @@ export function computeBackoffDelay(attempt: number, jitter: () => number = Math
  * (percuma mengulang kredensial yang sama), hanya error koneksi/server/rate-limit.
  */
 export function shouldAttemptFallback(code: string | undefined): boolean {
-  return code !== 'INVALID_KEY' && code !== 'QUOTA_EXCEEDED';
+  return code !== 'INVALID_KEY' && code !== 'QUOTA_EXCEEDED' && code !== 'INTERRUPTED';
 }
 
 /**

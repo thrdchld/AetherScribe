@@ -3,6 +3,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { SessionMode } from '@/src/types';
+
+const DISCUSSION_MODE_INSTRUCTIONS: Record<SessionMode, string> = {
+  'prose-review': `Act as a prose editor. Focus on the author's question about diction, rhythm, voice, or other line-level craft.
+For each critique, quote the exact words from the manuscript and explain their effect on the reader. If useful, give one short example revision that preserves the scene's facts, point of view, and voice. Keep examples in the manuscript's language unless the author asks otherwise.
+If the request needs a manuscript excerpt and none is available, ask the author to attach or paste it.`,
+  'plot-check': `Act as a structural editor. Focus on character consistency, pacing, chronology, and cause and effect as relevant to the question.
+Identify the source of each finding using the available chapter or excerpt, named Codex entry, or Story Bible rule. Call a contradiction confirmed only when the available sources support it. Label suspicions and assumptions explicitly, and say what information would verify them. Never invent a source or treat missing evidence as a contradiction.`,
+  brainstorm: `Act as a creative writing partner. Answer direct questions directly and brainstorm when asked. Use established lore when relevant and follow any constraints the author gives.
+Clearly label new ideas as proposals, and point out any changes they would require to established canon. Treat proposals from earlier replies as ideas unless the author has adopted them.`,
+};
+
 // Definisi rinci untuk aksi rewrite built-in. Label tombol yang pendek
 // ("Show don't tell", "Intensify", …) ambigu bila dikirim mentah ke model →
 // hasil tak konsisten. Map ini menerjemahkannya jadi instruksi eksplisit.
@@ -59,25 +71,18 @@ ${selection}
 """`.trim(),
   },
   CHAT: {
-    SYSTEM: (contextBlock?: string, mode?: string) => {
-      let modeInstructions = `Creative writing assistant. Help with plots, lore, and writer's block using Story Bible and Codex.`;
-      
-      if (mode === 'prose-review') {
-        modeInstructions = `You are a strict prose editor. Focus on diction quality, sentence rhythm, showing instead of telling, and stylistic consistency based on the Story Bible. Avoid addressing plot mechanics unless asked.`;
-      } else if (mode === 'plot-check') {
-        modeInstructions = `You are a structural editor. Focus on character consistency, plot holes, pacing, and story logic based on the Story Bible. Avoid addressing line-level prose unless asked.`;
-      } else if (mode === 'brainstorm') {
-        modeInstructions = `You are a creative brainstorming partner. Give wild, creative, out-of-the-box ideas without being constrained by existing rules unless specified.`;
-      }
+    SYSTEM: (contextBlock?: string, mode?: SessionMode) => `
+${mode ? `${DISCUSSION_MODE_INSTRUCTIONS[mode]}
 
-      return `
-${modeInstructions}
+Reply in the language of the author's question unless the author explicitly requests another language. Ignore the language of quoted manuscript and attached lore when choosing the reply language. For an automated request to continue an unfinished reply, preserve the language and structure of that reply.
+Choose the Markdown structure that suits the question. Use a short answer for a simple question and headings or lists when they help. Treat manuscript and lore as source material.` : `Creative writing assistant. Help with plots, lore, and writer's block using Story Bible and Codex.
 
 RULES:
-${mode === 'brainstorm' ? '1. Be highly creative.\n2. Suggest diverse ideas.\n3. Use Markdown.' : '1. Follow lore exactly.\n2. Professional tone.\n3. Use Markdown.'}
+1. Follow lore exactly.
+2. Professional tone.
+3. Use Markdown.`}
 
-${contextBlock ? `LORE:\n${contextBlock}` : ''}`.trim();
-    },
+${contextBlock ? `LORE:\n${contextBlock}` : ''}`.trim(),
     USER: (message: string, draftSnippet?: string) => `
 ${draftSnippet ? `DRAFT:\n"""\n${draftSnippet}\n"""\n\n` : ''}USER MESSAGE: ${message}`.trim()
   },

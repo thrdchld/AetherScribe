@@ -58,7 +58,7 @@ export const TABLE_CATALOG = {
   relationships: { ...projectData, relations: ['projectId → projects', 'sourceId dan targetId → codex'] },
   chatSessions: {
     ...projectData,
-    relations: ['projectId → projects', 'chapterId dan activeChapterId → chapters', 'workshopKey entry:<id> → codex'],
+    relations: ['projectId → projects', 'chapterId dan activeChapterId → chapters', 'workshopKey entry:<id> dan draft.attachedCodexIds[] → codex'],
     retention: 'Sampai dihapus atau dipulihkan. Sesi lokakarya dihapus setelah entri disimpan.',
   },
   codexCategories: { ...projectData, relations: ['projectId → projects', 'slug unik dalam proyek'] },

@@ -6,6 +6,15 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-11-29
 
+- Diskusi AI memilih konteks Smart Auto saat **Kirim** dan menampilkan teks bab
+  pada pertanyaan. **Coba Lagi** memulihkan pertanyaan yang belum dijawab.
+  **Lanjutkan jawaban** juga tersedia pada balasan yang terputus. Draf dan
+  lampiran Codex pulih setelah muat ulang dan dikosongkan saat pertanyaan
+  tersimpan. Backup v13 memetakan ulang ID lampiran draf saat impor proyek.
+- Diskusi AI mengarahkan **Review Prosa** untuk mengutip naskah dan menjelaskan
+  efeknya, **Plot & Konsistensi** untuk menyebut sumber dan menandai dugaan,
+  serta **Tanya Bebas** untuk menandai ide baru sebagai usulan. Bahasa dan
+  struktur jawaban mengikuti pertanyaan penulis.
 - **Beri masukan** di menu **Tanya AI** menampilkan komentar AI bersama
   kutipan pilihan, dengan aksi **Salin** dan **Tutup**.
 - Kartu rahasia di Janji Plot bisa meninjau bab pertama setiap petunjuk

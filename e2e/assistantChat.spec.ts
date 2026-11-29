@@ -1,5 +1,7 @@
 ﻿import { expect, test } from '@playwright/test';
 
+import type { SessionMode } from '../src/types';
+
 declare global {
   interface Window {
     outputRequests: number[];
@@ -7,6 +9,283 @@ declare global {
     studioStreams: Record<string, (text: string, finish?: boolean) => void>;
   }
 }
+
+test('Diskusi AI sends the response instructions for the active conversation mode', async ({ context, page, baseURL }) => {
+  const cases: { title: string; mode?: SessionMode; question: string; instructions: string[] }[] = [
+    {
+      title: 'Sesi prosa',
+      mode: 'prose-review',
+      question: 'What effect does this line have? “Nara sangat takut. Ia takut sekali.”',
+      instructions: ['quote the exact words from the manuscript', 'effect on the reader', 'one short example revision', 'ask the author to attach or paste it'],
+    },
+    {
+      title: 'Sesi plot',
+      mode: 'plot-check',
+      question: 'Apakah Nara sampai terlalu cepat kalau gerbang tutup saat senja?',
+      instructions: ['Identify the source of each finding', 'Label suspicions and assumptions', 'what information would verify them'],
+    },
+    {
+      title: 'Sesi ide',
+      mode: 'brainstorm',
+      question: 'Usulkan cara Nara masuk setelah gerbang tutup. Answer in English.',
+      instructions: ['Answer direct questions directly', 'Use established lore when relevant', 'label new ideas as proposals'],
+    },
+    {
+      title: 'Sesi lama',
+      question: 'Apa yang bisa dilakukan Nara?',
+      instructions: ['label new ideas as proposals'],
+    },
+  ];
+  const requests: { system: string; user: string }[] = [];
+  await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+  await page.addInitScript(() => {
+    localStorage.setItem('aether_view_mode', 'brainstorm');
+    localStorage.setItem('ai_local_only', 'true');
+    localStorage.setItem('ollama_enabled', 'true');
+    localStorage.setItem('ai_provider', 'ollama');
+  });
+  await page.route('**/api/ai/proxy', route => {
+    const { messages } = route.request().postDataJSON().body;
+    requests.push({ system: messages[0].content, user: messages.at(-1).content });
+    const frame = { choices: [{ delta: { content: 'Balasan simulasi.' }, finish_reason: 'stop' }] };
+    return route.fulfill({ contentType: 'text/event-stream', body: `data: ${JSON.stringify(frame)}\n\n` });
+  });
+  await page.route('**/__seed_discussion_modes', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+  await page.goto('/__seed_discussion_modes');
+  await page.evaluate(async sessions => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    await db.projects.add({ id: 1, name: 'Novel', description: '', createdAt: 1, lastOpened: 1 });
+    await db.chatSessions.bulkAdd(sessions.map(({ title, mode }, index) => ({
+      projectId: 1, kind: 'studio', title, mode, smartAutoEnabled: false, lastMessageAt: index + 1, messages: [],
+    })));
+  }, cases.map(({ title, mode }) => ({ title, mode })));
+  await page.goto('/');
+
+  for (const [index, { title, question, instructions }] of cases.entries()) {
+    await page.getByText(title, { exact: true }).click();
+    await page.getByPlaceholder('Sampaikan ide liar Anda di sini...').fill(question);
+    await page.getByRole('button', { name: 'Kirim Ide' }).click();
+    await expect(page.getByText('Balasan simulasi.', { exact: true })).toBeVisible();
+    expect(requests).toHaveLength(index + 1);
+    expect(requests[index].user).toContain(question);
+    expect(requests[index].system).toContain("language of the author's question unless the author explicitly requests another language");
+    expect(requests[index].system).toContain('preserve the language and structure of that reply');
+    expect(requests[index].system).toContain('Choose the Markdown structure that suits the question');
+    for (const instruction of instructions) expect(requests[index].system).toContain(instruction);
+  }
+});
+
+test('Diskusi AI uses the current question for Smart Auto and shows the sent excerpt', async ({ context, page, baseURL }) => {
+  await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+  await page.addInitScript(() => {
+    localStorage.setItem('aether_view_mode', 'brainstorm');
+    localStorage.setItem('ai_local_only', 'true');
+    localStorage.setItem('ollama_enabled', 'true');
+    localStorage.setItem('ai_provider', 'ollama');
+  });
+  let prompt = '';
+  let sentCount = 0;
+  await page.route('**/api/ai/proxy', route => {
+    prompt = route.request().postDataJSON().body.messages.at(-1).content;
+    const frame = { choices: [{ delta: { content: `Konteks ${++sentCount} diterima.` }, finish_reason: 'stop' }] };
+    return route.fulfill({ contentType: 'text/event-stream', body: `data: ${JSON.stringify(frame)}\n\n` });
+  });
+  await page.route('**/__seed_smart_auto', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+  await page.goto('/__seed_smart_auto');
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    await db.projects.add({ id: 1, name: 'Novel', description: '', createdAt: 1, lastOpened: 1 });
+    await db.chapters.bulkAdd([
+      { id: 1, projectId: 1, title: 'Bab dua adegan', order: 1, lastModified: 1,
+        content: '<p>Mercusuar menyala di ujung teluk.</p><hr><p>Perpustakaan menyimpan peta tua.</p>', summary: 'Peta ditemukan.' },
+      { id: 2, projectId: 1, title: 'Bab observatorium', order: 2, lastModified: 1,
+        content: '<p>' + 'Observatorium memantau langit. '.repeat(140) + '</p>' },
+    ]);
+    await db.chatSessions.add({ id: 1, projectId: 1, kind: 'studio', mode: 'plot-check', title: 'Sesi Smart Auto',
+      activeChapterId: 1, smartAutoEnabled: true, lastMessageAt: 1, messages: [] });
+  });
+  await page.goto('/');
+  await page.getByText('Sesi Smart Auto', { exact: true }).click();
+  const composer = page.getByPlaceholder('Sampaikan ide liar Anda di sini...');
+  await composer.fill('Mercusuar');
+  await expect(page.getByText('Scene 1', { exact: true })).toBeVisible();
+  await composer.evaluate(element => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(element, 'Perpustakaan');
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await composer.press('Enter');
+  await expect(page.getByText('Konteks 1 diterima.', { exact: true })).toBeVisible();
+  expect(prompt).toContain('Perpustakaan menyimpan peta tua.');
+  expect(prompt).not.toContain('Mercusuar menyala di ujung teluk.');
+  await page.getByText('Konteks permintaan · Bab dua adegan', { exact: true }).click();
+  const sent = page.locator('details[open] pre');
+  await expect(sent).toContainText('Perpustakaan menyimpan peta tua.');
+  expect(prompt).toContain((await sent.textContent())!);
+
+  await composer.fill('Mercusuar');
+  await expect(page.getByText('Scene 1', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Bab dua adegan', exact: true }).click();
+  await page.getByRole('button', { name: 'Bab observatorium', exact: true }).click();
+  await composer.press('Enter');
+  await expect(page.getByText('Konteks 2 diterima.', { exact: true })).toBeVisible();
+  const source = page.getByText('Konteks permintaan · Bab observatorium', { exact: true });
+  await source.click();
+  const excerpt = await source.locator('..').locator('pre').textContent();
+  expect(excerpt).toContain('Observatorium memantau langit.');
+  expect(excerpt).toContain('Bab dua adegan: Peta ditemukan.');
+  expect(excerpt!.length).toBeGreaterThan(3000);
+  expect(prompt).toContain(excerpt);
+});
+
+test('Diskusi AI restores separate drafts and retries a saved unanswered question after reload', async ({ context, page, baseURL }) => {
+  await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+  await page.addInitScript(() => {
+    localStorage.setItem('aether_view_mode', 'brainstorm');
+    localStorage.setItem('ai_local_only', 'true');
+    localStorage.setItem('ollama_enabled', 'true');
+    localStorage.setItem('ai_provider', 'ollama');
+    const fetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (input === '/api/ai/proxy' && String(init?.body).includes('Pertanyaan arsip') && !sessionStorage.getItem('studio-held')) {
+        sessionStorage.setItem('studio-held', 'true');
+        return new Promise<Response>(() => {});
+      }
+      return fetch(input, init);
+    };
+  });
+  const retryPrompts: string[] = [];
+  await page.route('**/api/ai/proxy', route => {
+    retryPrompts.push(route.request().postDataJSON().body.messages.at(-1).content);
+    const frame = { choices: [{ delta: { content: 'Arsip ditemukan.' }, finish_reason: 'stop' }] };
+    return route.fulfill({ contentType: 'text/event-stream', body: `data: ${JSON.stringify(frame)}\n\n` });
+  });
+  await page.route('**/__seed_studio_drafts', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+  await page.goto('/__seed_studio_drafts');
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    await db.projects.add({ id: 1, name: 'Novel', description: '', createdAt: 1, lastOpened: 1 });
+    await db.codex.bulkAdd([
+      { id: 1, projectId: 1, category: 'item', name: 'Arsip Garam', description: 'Catatan lama.', aliases: [], tags: [] },
+      { id: 2, projectId: 1, category: 'location', name: 'Menara Hujan', description: 'Menara batu.', aliases: [], tags: [] },
+    ]);
+    await db.chatSessions.bulkAdd(['Diskusi Arsip', 'Diskusi Menara'].map((title, index) => ({
+      id: index + 1, projectId: 1, kind: 'studio', mode: 'brainstorm', title, lastMessageAt: 1,
+      messages: [{ role: 'model', content: `Pembuka ${title}`, timestamp: 1, isWelcome: true }],
+    })));
+  });
+  await page.goto('/');
+  const open = (title: string) => page.getByText(title, { exact: true }).click();
+  const composer = page.getByPlaceholder('Sampaikan ide liar Anda di sini...');
+  const send = page.getByRole('button', { name: 'Kirim Ide' });
+  const addLore = async (name: string) => {
+    await page.getByTitle('Lampirkan Lore', { exact: true }).click();
+    await page.getByRole('button').filter({ has: page.getByText(name, { exact: true }) }).click();
+  };
+  const readSessions = () => page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    return db.chatSessions.toArray();
+  });
+  await open('Diskusi Arsip');
+  await composer.fill('Pertanyaan arsip');
+  await addLore('Arsip Garam');
+  await open('Diskusi Menara');
+  await composer.fill('Draf menara');
+  await addLore('Menara Hujan');
+  await expect.poll(async () => (await readSessions()).map(s => s.draft?.attachedCodexIds)).toEqual([[1], [2]]);
+  await page.reload();
+  await open('Diskusi Menara');
+  await expect(composer).toHaveValue('Draf menara');
+  await expect(page.getByRole('button', { name: 'Lepas lampiran Menara Hujan' })).toBeVisible();
+  await open('Diskusi Arsip');
+  await expect(composer).toHaveValue('Pertanyaan arsip');
+  await expect(page.getByRole('button', { name: 'Lepas lampiran Arsip Garam' })).toBeVisible();
+
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    db.chatSessions.hook('updating', modifications => {
+      if (Object.keys(modifications).some(key => key === 'messages' || key.startsWith('messages.'))) {
+        throw new Error('Simpan pesan sengaja gagal.');
+      }
+    });
+  });
+  await send.click();
+  await expect(page.getByText('Simpan pesan sengaja gagal.', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('studio-held'))).toBeNull();
+  expect((await readSessions())[0]).toMatchObject({
+    draft: { input: 'Pertanyaan arsip', attachedCodexIds: [1] }, messages: [{ role: 'model' }],
+  });
+  await page.reload();
+  await open('Diskusi Arsip');
+  await expect(composer).toHaveValue('Pertanyaan arsip');
+  await send.click();
+  await page.waitForFunction(() => sessionStorage.getItem('studio-held') === 'true');
+  await expect(composer).toHaveValue('');
+  const [saved, other] = await readSessions();
+  expect(saved.draft).toBeUndefined();
+  expect(saved.messages.at(-1)?.content).toBe('Pertanyaan arsip');
+  expect(other.draft).toMatchObject({ input: 'Draf menara', attachedCodexIds: [2] });
+  await page.reload();
+  await open('Diskusi Arsip');
+  await page.getByRole('button', { name: 'Coba Lagi' }).click();
+  await expect(page.getByText('Arsip ditemukan.', { exact: true })).toBeVisible();
+  expect(retryPrompts).toHaveLength(1);
+  expect(retryPrompts[0]).toContain('[Lore - Arsip Garam: Catatan lama.]');
+  expect((await readSessions())[0].messages.filter(message => message.role === 'user')).toHaveLength(1);
+});
+
+test('Diskusi AI keeps partial text if continuing a disconnected stream fails', async ({ context, page, baseURL }) => {
+  await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+  await page.addInitScript(() => {
+    localStorage.setItem('aether_view_mode', 'brainstorm');
+    localStorage.setItem('ai_local_only', 'true');
+    localStorage.setItem('ollama_enabled', 'true');
+    localStorage.setItem('ai_provider', 'ollama');
+  });
+  const prompts: { role: string; content: string }[][] = [];
+  await page.route('**/api/ai/proxy', route => {
+    prompts.push(route.request().postDataJSON().body.messages);
+    const content = ['Teks awal.', 'Sambungan sementara.', 'Sambungan selesai.'][prompts.length - 1];
+    const frame = { choices: [{ delta: { content }, finish_reason: prompts.length === 3 ? 'stop' : null }] };
+    return route.fulfill({ contentType: 'text/event-stream', body: `data: ${JSON.stringify(frame)}\n\n` });
+  });
+  await page.route('**/__seed_studio_partial', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+  await page.goto('/__seed_studio_partial');
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    await db.projects.add({ id: 1, name: 'Novel', description: '', createdAt: 1, lastOpened: 1 });
+    await db.chatSessions.add({ id: 1, projectId: 1, kind: 'studio', title: 'Sesi terputus', lastMessageAt: 1,
+      messages: [{ role: 'model', content: 'Pembuka sesi.', timestamp: 1, isWelcome: true }] });
+  });
+  await page.goto('/');
+  const session = page.getByText('Sesi terputus', { exact: true });
+  const continueReply = page.getByRole('button', { name: 'Lanjutkan jawaban' });
+  await session.click();
+  const question = 'Bahas adegan yang terputus';
+  await page.getByPlaceholder('Sampaikan ide liar Anda di sini...').fill(question);
+  await page.getByRole('button', { name: 'Kirim Ide' }).click();
+  await expect(continueReply).toBeEnabled();
+  expect(prompts).toHaveLength(1);
+  await page.reload();
+  await session.click();
+  await expect(page.getByText('Teks awal.', { exact: true })).toBeVisible();
+  await continueReply.click();
+  await expect(page.getByText('Respons terputus sebelum selesai.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Teks awal.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sambungan sementara.', { exact: true })).toHaveCount(0);
+  await continueReply.click();
+  await expect(page.getByText('Teks awal. Sambungan selesai.', { exact: true })).toBeVisible();
+  await expect(continueReply).toHaveCount(0);
+  expect(prompts).toHaveLength(3);
+  expect(prompts[1]).toEqual(prompts[2]);
+  expect(prompts[2]).toContainEqual({ role: 'assistant', content: 'Teks awal.' });
+  await expect(page.getByText(question, { exact: true })).toHaveCount(1);
+});
 
 for (const width of [1280, 390]) {
   test(`Diskusi AI continues replies across conversations and shows their status at ${width}px`, async ({ context, page, baseURL }) => {

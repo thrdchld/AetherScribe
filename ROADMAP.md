@@ -2,7 +2,7 @@
 
 **Pekerjaan aktif:** belum ada yang dijadwalkan.
 
-[Prioritas implementasi](#prioritas-implementasi) · [Verifikasi](#verifikasi-terbuka) · [Eksplorasi](#eksplorasi) · [Pekerjaan bersyarat](#pekerjaan-bersyarat) · [Ide diparkir](#ide-diparkir) · [Pekerjaan selesai](#pekerjaan-selesai)
+[Prioritas implementasi](#prioritas-implementasi) · [Verifikasi](#verifikasi-terbuka) · [Pekerjaan bersyarat](#pekerjaan-bersyarat) · [Ide diparkir](#ide-diparkir) · [Pekerjaan selesai](#pekerjaan-selesai)
 
 ## Prioritas implementasi
 
@@ -19,51 +19,8 @@ Seluruh butir P2 selesai. Lihat [hasil verifikasi](#pekerjaan-selesai).
 | Saat menulis satu adegan dengan proyek nyata | Coba referensi editor di desktop dan ponsel | Penulis bisa menemukan informasi dan kembali ke titik edit. Catat kapan perlu kalimat asli dari bab lain dan kapan Codex atau catatan cukup. |
 | Saat meninjau satu rahasia di naskah nyata | Coba **Tinjau urutan petunjuk** di Janji Plot | Penulis dapat memutuskan kapan pembaca sebaiknya menemukan petunjuk. Catat juga kecocokan yang bergantung pada konteks adegan. |
 | Saat menyunting satu kutipan dari naskah nyata | Coba **Beri masukan** di menu **Tanya AI** | Komentar menjelaskan efek pilihan kata atau dialog dan membantu penulis merevisi sendiri. |
+| Saat model generatif siap diuji | Bandingkan prompt lama dan baru di [Diskusi AI](docs/reports/audits/2026-11-29-diskusi-ai-mode-percakapan.md#perbandingan-kualitas-jawaban) | Pakai model dan konteks yang sama. Periksa kutipan prosa, temuan plot dengan bukti terbatas, usulan yang merujuk lore, dan pilihan bahasa. |
 | Saat ada lingkungan atau integrasi yang perlu dipastikan | Uji sesuai kebutuhan pengguna | Perilaku Drive atau provider nyata, beberapa tab, browser lain, atau aksesibilitas. |
-
-## Eksplorasi
-
-Usulan berikut belum dijadwalkan. Uji manfaatnya sebelum menetapkan urutan
-implementasi lintas fitur.
-
-### Diskusi AI — jawaban sesuai mode percakapan
-
-Perjelas instruksi jawaban pada setiap mode. Ikuti bahasa pertanyaan penulis
-kecuali penulis meminta bahasa lain. Sesuaikan struktur dengan jenis pertanyaan.
-
-- **Review Prosa.** Kutip bagian naskah yang dikritik, jelaskan efeknya bagi
-  pembaca, lalu beri satu contoh revisi jika membantu. Jika cuplikan belum
-  tersedia, minta penulis melampirkannya.
-- **Plot & Konsistensi.** Sebutkan sumber tiap temuan, misalnya bagian naskah,
-  entri Codex, atau aturan Story Bible. Tandai dugaan dan jelaskan informasi
-  yang masih diperlukan untuk memeriksanya.
-- **Tanya Bebas.** Pertahankan format yang fleksibel dan tandai ide baru
-  sebagai usulan agar penulis dapat menilai apakah ide itu cocok dengan kanon.
-
-Bandingkan jawaban lama dan jawaban dengan instruksi baru memakai model serta
-konteks yang sama. Uji kritik prosa, pemeriksaan plot dengan bukti yang belum
-lengkap, dan brainstorming yang merujuk pada lore yang sudah ada.
-
-### Diskusi AI — ketepatan konteks dan pemulihan percakapan
-
-Urutan prioritas untuk tiga usulan berikut. Mulai dari konteks karena
-cuplikan yang keliru bisa menghasilkan jawaban yang tetap terdengar meyakinkan.
-
-1. **Siapkan konteks Smart Auto saat mengirim.** Gunakan pertanyaan dan bab
-   yang dipilih saat **Kirim** ditekan. Tampilkan bab dan cuplikan yang benar-benar
-   dikirim. Tinjauan kode menunjukkan risiko cuplikan lama terpakai ketika
-   penulis mengubah pertanyaan lalu langsung mengirim. Reproduksi dengan uji
-   kirim cepat sebelum menentukan perbaikan.
-2. **Pulihkan percakapan saat balasan terputus.** Tampilkan **Coba Lagi** pada
-   pertanyaan terakhir yang tersimpan tanpa jawaban. Jika respons terputus
-   dan ada teks parsial, sediakan **Lanjutkan jawaban** pada pesan tersebut.
-   Uji muat ulang sebelum balasan pertama dan koneksi putus setelah sebagian
-   teks diterima. Periksa bahwa pertanyaan tidak terduplikasi dan teks parsial
-   tetap terbaca jika penyambungan gagal.
-3. **Simpan draf dan pilihan lampiran secara lokal.** Simpan teks draf dan ID
-   lampiran Codex di IndexedDB per percakapan. Pulihkan keduanya setelah
-   muat ulang dan kosongkan draf setelah pertanyaan berhasil disimpan ke
-   riwayat. Uji pemulihan dua draf yang berbeda dan kegagalan menyimpan pesan.
 
 <a id="database-improvement"></a>
 
@@ -122,6 +79,13 @@ dengan bab pengungkapan sementara dan tautan ke bab kemunculan pertama.
 
 ### Diskusi AI dan Nova
 
+- [Diskusi AI — ketepatan konteks dan pemulihan percakapan](docs/reports/audits/2026-11-29-diskusi-ai-konteks-dan-pemulihan.md).
+  Smart Auto memakai pertanyaan dan bab saat Kirim. Pertanyaan tanpa balasan
+  bisa dicoba lagi, balasan terputus bisa disambung, dan draf beserta lampiran
+  pulih setelah muat ulang.
+- [Diskusi AI — jawaban sesuai mode percakapan](docs/reports/audits/2026-11-29-diskusi-ai-mode-percakapan.md).
+  Review Prosa mengaitkan kritik dengan kutipan, Plot & Konsistensi meminta
+  sumber setiap temuan, dan Tanya Bebas menandai usulan baru.
 - [Balasan Diskusi AI saat pindah percakapan](docs/reports/audits/2026-11-27-diskusi-ai-pindah-percakapan.md)
 - [Balasan Diskusi AI saat pindah panel](docs/reports/audits/2026-11-27-diskusi-ai-pindah-panel.md)
 - [Kutipan balasan Diskusi AI ke Lokakarya Codex](docs/reports/audits/2026-11-27-kutipan-diskusi-ai-lokakarya.md)

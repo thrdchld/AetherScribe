@@ -147,10 +147,11 @@ it('DB04 preserves the export order and imports all exported table records', asy
   await db.relationships.add({ projectId: 1, sourceId: 1, targetId: 1, type: 'self' });
   const messages = [
     { role: 'user' as const, content: 'Bahas @chapter-summary', timestamp: 1,
-      requestSnapshot: { message: 'Bahas @chapter-summary\n[Lore - Tokoh: Penjaga]', chapterContext: 'Ringkasan saat dikirim', loreNames: ['Tokoh'] } },
-    { role: 'model' as const, content: 'Balasan lama', timestamp: 2 },
+      requestSnapshot: { message: 'Bahas @chapter-summary\n[Lore - Tokoh: Penjaga]', chapterContext: 'Ringkasan saat dikirim', chapterTitle: 'Judul ketika dikirim', loreNames: ['Tokoh'] } },
+    { role: 'model' as const, content: 'Balasan lama', timestamp: 2, finishStatus: 'interrupted' as const },
   ];
-  await db.chatSessions.add({ projectId: 1, title: 'Diskusi', messages, lastMessageAt: 2, activeChapterId: 1 });
+  const draft = { input: 'Pertanyaan selanjutnya', attachedCodexIds: [1], revision: 'draft-1' };
+  await db.chatSessions.add({ projectId: 1, title: 'Diskusi', messages, draft, lastMessageAt: 2, activeChapterId: 1 });
   await db.codexCategories.add({ projectId: 1, slug: 'faksi', label: 'Faksi', icon: 'users', color: 'indigo', order: 1 });
   await db.plotPromises.add({ projectId: 1, title: 'Janji', status: 'open', createdAt: 1, updatedAt: 1, codexId: 1 });
   await db.glossary.add({ projectId: 1, term: 'Istilah', createdAt: 1, updatedAt: 1 });
@@ -168,6 +169,10 @@ it('DB04 preserves the export order and imports all exported table records', asy
   ] as const satisfies readonly BackupTableName[];
   const source = await backupService.collectProjectData(1);
   expect(Object.keys(source.data)).toEqual(exportOrder);
+  const legacy = { ...structuredClone(source), version: 12 };
+  delete legacy.checksum;
+  delete legacy.data.chatSessions[0].draft;
+  await expect(backupService.validateInput(legacy, 'project')).resolves.toMatchObject({ version: 12 });
   const { projectId } = await backupService.importProjectData(source);
   const imported = await backupService.collectProjectData(projectId);
   for (const name of BACKUP_TABLES) {
@@ -178,6 +183,7 @@ it('DB04 preserves the export order and imports all exported table records', asy
   expect(imported.data.maps?.[0].imageDataUrl).toBe(image);
   expect(imported.data.snapshots[0].chapterId).toBe(imported.data.chapters[0].id);
   expect(imported.data.chatSessions[0].messages).toEqual(messages);
+  expect(imported.data.chatSessions[0].draft).toEqual({ ...draft, attachedCodexIds: [imported.data.codex[0].id] });
   expect(imported.data.mapMarkers?.[0].mapId).toBe(imported.data.maps?.[0].id);
 });
 

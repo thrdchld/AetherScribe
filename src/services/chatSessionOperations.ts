@@ -1,6 +1,6 @@
 import { db } from '@/src/db';
-import { addOwned, patchOwned, requireProjectReference } from './writeIntegrity';
-import type { ChatSession } from '@/src/types';
+import { addOwned, patchOwned, requireProjectReference, requireRow } from './writeIntegrity';
+import type { ChatSession, ChatSessionDraft } from '@/src/types';
 import { parseWorkshopEntryKey, workshopEntryKey } from '@/src/lib/workshopReference';
 
 function canonicalizeWorkshopKey<T extends Pick<ChatSession, 'workshopKey'>>(input: T): T {
@@ -13,6 +13,9 @@ async function validateSessionRefs(patch: Partial<ChatSession>, projectId: numbe
   await requireProjectReference(db.chapters, patch.chapterId, projectId);
   await requireProjectReference(db.chapters, patch.activeChapterId, projectId);
   await requireProjectReference(db.codex, parseWorkshopEntryKey(patch.workshopKey) ?? undefined, projectId);
+  for (const id of patch.draft?.attachedCodexIds ?? []) {
+    await requireProjectReference(db.codex, id, projectId);
+  }
 }
 
 export async function addChatSession(session: Omit<ChatSession, 'id'>) {
@@ -21,6 +24,17 @@ export async function addChatSession(session: Omit<ChatSession, 'id'>) {
 
 export async function updateChatSession(id: number, changes: Partial<Omit<ChatSession, 'id' | 'projectId'>>) {
   return patchOwned(db.chatSessions, id, canonicalizeWorkshopKey(changes), [db.chapters, db.codex], validateSessionRefs);
+}
+
+export function saveStudioQuestion(
+  id: number, changes: Pick<ChatSession, 'messages' | 'lastMessageAt'> & { title?: string }, draft: ChatSessionDraft | undefined,
+) {
+  return db.transaction('rw', [db.chatSessions, db.chapters, db.codex], async () => {
+    const session = await requireRow(db.chatSessions, id);
+    const clearDraft = draft !== undefined && session.draft?.revision === draft.revision;
+    await updateChatSession(id, { ...changes, ...(clearDraft && { draft: undefined }) });
+    return clearDraft;
+  });
 }
 
 export async function findWorkshopSession(projectId: number, key: string) {

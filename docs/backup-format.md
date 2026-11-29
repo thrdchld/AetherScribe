@@ -1,9 +1,12 @@
 # Format Backup dan Pemulihan
 
-Ekspor menggunakan **format v12**. Versi ini independen dari skema IndexedDB
+Ekspor menggunakan **format v13**. Versi ini independen dari skema IndexedDB
 **v39**. Konstanta versi berada di `src/lib/backupFormat.ts`.
 
-Versi 12 menyimpan `novelNotes` pada backup workspace dan ekspor proyek.
+Versi 13 menyimpan draf Diskusi AI dan memetakan ulang ID lampiran Codex
+ketika proyek diimpor. Cadangan lama yang tidak memiliki draf tetap terbaca.
+
+Versi 12 mulai menyimpan `novelNotes` pada backup workspace dan ekspor proyek.
 Impor proyek memetakan ulang `projectId` dan setiap ID dalam `chapterIds`.
 Cadangan sebelum v12 tanpa tabel ini dipulihkan dengan daftar catatan kosong.
 
@@ -17,10 +20,10 @@ pemeriksaan yang sama pada objek yang sudah dibaca. Jika `scope` tidak
 diberikan, pembaca menggunakan nilai di envelope atau `all` untuk arsip lama
 tanpa scope.
 
-`convertPortableBackup(input)` menerima objek dari ekspor mandiri v3–v12.
+`convertPortableBackup(input)` menerima objek dari ekspor mandiri v3–v13.
 Konverter memeriksa checksum asli, mengisi tabel legacy yang absen dengan
 array kosong, menormalkan record seperti saat restore, dan membuat envelope
-v12 dengan checksum baru. Scope, waktu, ID asal, dan metadata sumber
+v13 dengan checksum baru. Scope, waktu, ID asal, dan metadata sumber
 dipertahankan. Gambar inline legacy diberi hash jika belum memilikinya.
 Konverter menolak gambar yang hanya bisa diambil dari database asal. Untuk
 sumber semacam itu, gunakan ekspor lengkap dari workspace yang memiliki aset.
@@ -49,7 +52,7 @@ service bisa memverifikasi checksum kembali.
 
 Schema memeriksa envelope, tipe field inti dan metadata yang dikenal, array, enum, ID positif/unik, kunci unik Bible/kategori/triage, serta referensi proyek, bab, Codex, dan peta. Referensi lintas-proyek ditolak. Metadata JSON tambahan pada record dipertahankan, tetapi tabel yang tidak dikenal, objek non-JSON, siklus, dan kunci prototype berbahaya ditolak. Validasi backup tidak menghapus markup pada teks sumber. Atlas memperlakukan judul marker/nama Codex sebagai teks saat render DOM, termasuk setelah impor (F01; lihat [katalog fitur](features.md)). Konten HTML modul lain mengikuti kebijakan modul masing-masing.
 
-Versi 3–10 tetap dapat dibaca. Scope yang tidak ditulis pada v3–v7 diperlakukan sebagai seluruh workspace. Setelah checksum data asli diverifikasi, tabel opsional yang absen dinormalisasi menjadi array kosong. Normalisasi tidak mengubah input atau checksum aslinya. Versi di luar 3–11 ditolak. Mulai v8, scope dan `imageMode` wajib. Cadangan penuh mewajibkan tabel sesuai versi. Ekspor per proyek memiliki tabel opsional sesuai cakupannya.
+Versi 3–13 dapat dibaca. Scope yang tidak ditulis pada v3–v7 diperlakukan sebagai seluruh workspace. Setelah checksum data asli diverifikasi, tabel opsional yang absen dinormalisasi menjadi array kosong. Normalisasi tidak mengubah input atau checksum aslinya. Mulai v8, scope dan `imageMode` wajib. Cadangan penuh mewajibkan tabel sesuai versi. Ekspor per proyek memiliki tabel opsional sesuai cakupannya.
 
 ### Lokasi penting Atlas di v11
 
@@ -128,7 +131,7 @@ Teks naskah, isi pesan, judul, dan slug kategori dipertahankan sebagai string.
 | `codexCovers` | Satu pasangan sampul dan thumbnail per `codexId` di proyek yang sama. Cadangan lengkap menyimpan data URL dan hash untuk kedua varian. |
 | `bible`, `aiActions`, `glossary` | Aturan cerita, prompt, dan istilah milik proyek. `bible.key` dan `codexCategories.slug` unik dalam proyek masing-masing. |
 | `timeline`, `relationships` | Peristiwa dapat merujuk ke bab dan daftar ID Codex. Relasi merujuk ke dua ID Codex melalui `sourceId` dan `targetId`. |
-| `chatSessions`, `plotPromises` | Pesan, batas keluaran per sesi opsional (`maxOutputTokens`, bilangan bulat positif), tautan bab aktif, target Workshop `entry:<id>`, serta janji plot dengan referensi bab/Codex opsional. `messages[].requestSnapshot` bersifat opsional dan ikut diimpor sebagai teks serta nama lampiran. |
+| `chatSessions`, `plotPromises` | Pesan, batas keluaran per sesi opsional (`maxOutputTokens`, bilangan bulat positif), tautan bab aktif, target Workshop `entry:<id>`, serta janji plot dengan referensi bab/Codex opsional. `messages[].requestSnapshot` bersifat opsional dan menyimpan judul bab, cuplikan dan nama lampiran sebagai teks. `draft` opsional menyimpan teks, revisi, dan ID lampiran Codex yang dipetakan ulang saat impor proyek. |
 | `maps`, `mapMarkers` | Dimensi peta dalam piksel dan gambar inline untuk ekspor lengkap. Penanda memakai koordinat relatif 0–1 dengan `mapId`, `linkedMapId`, dan `codexId` sesuai jenis relasinya. Bentuk rute opsional disimpan di `meta.routeStyle` (`straight` atau `curved`), dengan lurus sebagai bawaan untuk data lama. Pilihan tampilkan titik antara disimpan di `meta.showIntermediatePoints` (boolean opsional). |
 | `continuityTriage` | Status temuan kontinuitas. `findingId` unik dalam proyek dan ID yang termuat di dalamnya diremap ketika mengimpor. |
 

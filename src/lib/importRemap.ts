@@ -195,6 +195,15 @@ export function remapProjectDependents(
   // tak dikenal); `messages` (teks chat) tak disentuh.
   const chatSessions = (data.chatSessions ?? []).map((cs) => {
     const remapped: Record<string, any> = { ...stripId(cs), projectId };
+    if (cs.draft) {
+      remapped.draft = {
+        ...cs.draft,
+        attachedCodexIds: cs.draft.attachedCodexIds.flatMap(id => {
+          const remappedId = codexIdMap.get(id);
+          return remappedId === undefined ? [] : [remappedId];
+        }),
+      };
+    }
     if (cs.chapterId !== undefined) {
       const nc = chapterIdMap.get(cs.chapterId);
       if (nc !== undefined) remapped.chapterId = nc;

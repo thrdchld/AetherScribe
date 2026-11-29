@@ -28,7 +28,7 @@ interface AssistantMessageListProps {
 export function AssistantMessageList({ messages, isLoading, waitingForReply, retryStatus, onSelectPrompt, onContinue, onRegenerate, onRetry }: AssistantMessageListProps) {
   const { openWorkshop } = useNavigation();
   const lastMessage = messages[messages.length - 1];
-  const canRetry = lastMessage?.isError || lastMessage?.finishStatus === 'interrupted';
+  const canRetry = lastMessage?.role === 'user' || lastMessage?.isError;
   const canRegenerate = !isLoading && !!onRegenerate && lastMessage?.role === 'model' && !canRetry && !lastMessage.isWelcome;
   const followLatest = useRef(true);
   const scrollBox = useRef<HTMLDivElement>(null);
@@ -179,6 +179,16 @@ export function AssistantMessageList({ messages, isLoading, waitingForReply, ret
                         ))}
                       </div>
                     )}
+                    {m.requestSnapshot?.chapterTitle && m.requestSnapshot.chapterContext && (
+                      <details className="mt-2 border-t border-white/25 pt-2 text-xs">
+                        <summary className="cursor-pointer font-semibold break-words">
+                          Konteks permintaan · {m.requestSnapshot.chapterTitle}
+                        </summary>
+                        <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-words font-sans">
+                          {m.requestSnapshot.chapterContext}
+                        </pre>
+                      </details>
+                    )}
                   </div>
                 ) : (
                   <div className="relative">
@@ -208,18 +218,18 @@ export function AssistantMessageList({ messages, isLoading, waitingForReply, ret
                 <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{finishNotes[m.finishStatus]}</p>
               )}
 
-              {m.role === 'model' && m.finishStatus === 'length' && (
+              {m.role === 'model' && (m.finishStatus === 'length' || (m.finishStatus === 'interrupted' && m.content)) && (
                 <button type="button" disabled={isLoading} onClick={() => onContinue(i)}
                   className="mt-2 rounded-lg border px-3 py-1.5 text-xs font-semibold text-indigo-600 disabled:opacity-50 dark:text-indigo-300">
                   Lanjutkan jawaban
                 </button>
               )}
 
-              {m.role === 'model' && canRetry && i === messages.length - 1 && !isLoading && onRetry && (
+              {canRetry && i === messages.length - 1 && !isLoading && onRetry && (
                 <button
                   type="button"
                   onClick={onRetry}
-                  className="mt-2 flex items-center gap-1.5 text-xs font-bold text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 transition-colors px-1"
+                  className="mt-2 flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-300"
                 >
                   <RefreshCw size={13} /> Coba Lagi
                 </button>
