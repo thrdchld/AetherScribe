@@ -4,6 +4,11 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ---
 
+## 2026-11-29
+
+- Dari **Codex di Bab Ini**, penulis bisa mencari dan membaca Codex novel lain
+  di ruang kerja, lalu kembali mengetik di posisi semula.
+
 ## 2026-11-27
 
 - Diskusi AI menampilkan satu header sesuai percakapan yang aktif saat

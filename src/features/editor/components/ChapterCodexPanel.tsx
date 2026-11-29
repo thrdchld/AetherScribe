@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import { ArrowLeft, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { ChapterCodexEntryDetails } from '@/src/features/editor/components/ChapterCodexEntryDetails';
+import { NovelCodexReference } from '@/src/features/editor/components/NovelCodexReference';
 import { setChapterCodexHighlights } from '@/src/features/editor/extensions/PassiveCodexHighlight';
 import type { CategoryDef } from '@/src/lib/codexCategories';
 import { cn } from '@/src/lib/utils';
@@ -15,6 +16,8 @@ const noOccurrences: readonly Occurrence[] = [];
 const smallButton = 'rounded-md px-2 py-1.5 font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-40 dark:text-indigo-300 dark:hover:bg-indigo-950';
 
 interface ChapterCodexPanelProps {
+  projectId: number;
+  onResume: () => void;
   editor: Editor;
   chapterId: number;
   entries: CodexEntry[];
@@ -25,7 +28,8 @@ interface ChapterCodexPanelProps {
   onShowDetails: () => void;
 }
 
-export function ChapterCodexPanel({ editor, chapterId, entries, categories, showingText, onJump, onViewText, onShowDetails }: ChapterCodexPanelProps) {
+export function ChapterCodexPanel({ projectId, onResume, editor, chapterId, entries, categories, showingText, onJump, onViewText, onShowDetails }: ChapterCodexPanelProps) {
+  const [readingReference, setReadingReference] = useState(false);
   const [scan, setScan] = useState<Scan>();
   const [failed, setFailed] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -174,6 +178,10 @@ export function ChapterCodexPanel({ editor, chapterId, entries, categories, show
     onJump();
   }
 
+  if (readingReference) {
+    return <NovelCodexReference projectId={projectId} onBack={() => setReadingReference(false)} onResume={onResume} />;
+  }
+
   return (
     <section ref={panelRef} className={cn('min-h-0 flex-1 overflow-y-auto p-4 text-sm', showingText && 'max-lg:p-2')}>
       <h2 ref={listHeadingRef} tabIndex={-1} className={cn('mb-3 text-base font-semibold', entry && 'sr-only')}>Codex di Bab Ini</h2>
@@ -211,6 +219,7 @@ export function ChapterCodexPanel({ editor, chapterId, entries, categories, show
         </>
       ) : (
         <>
+          <button type="button" className={cn(smallButton, 'mb-3')} onClick={() => setReadingReference(true)}>Cari di novel lain</button>
           {failed && <p role="alert">Penyebutan Codex gagal dipindai.</p>}
           {!failed && !scan && <p role="status">Memindai penyebutan…</p>}
           {scan?.occurrences.length === 0 && <p>Belum ada entitas Codex yang terdeteksi di bab ini.</p>}

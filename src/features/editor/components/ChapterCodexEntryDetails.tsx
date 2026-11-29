@@ -11,7 +11,7 @@ import type { CodexEntry } from '@/src/types';
 export function ChapterCodexEntryDetails({ entry, categories, chapterId }: {
   entry: CodexEntry;
   categories: CategoryDef[];
-  chapterId: number;
+  chapterId?: number;
 }) {
   const thumbnail = useCoverUrl(useCodexCover(entry.id, 'thumbnail'));
   const chapters = useChapterList(entry.projectId);

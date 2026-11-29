@@ -85,6 +85,60 @@ async function seedCodexFacts(page: Page, mode: 'codex' | 'write') {
 }
 
 for (const width of [1280, 390]) {
+  test(`Referensi novel lain menjaga sumber dan posisi menulis pada ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.evaluate(async () => {
+      localStorage.setItem('aether_view_mode', 'write');
+      const path = '/src/db.ts';
+      const { db }: DbModule = await import(path);
+      for (const [id, name] of [[2, 'Novel pertama'], [3, 'Cerita lain']] as const) {
+        await db.projects.add({ id, name, description: '', createdAt: 0, lastOpened: 0 });
+      }
+      const entry = { projectId: 2, category: 'location', aliases: ['Kota Lama'], tags: [] };
+      await db.chapters.add({ id: 7, projectId: 2, title: 'Pengepungan', order: 0, content: '', lastModified: 1 });
+      await db.codex.bulkAdd([
+        { ...entry, name: 'Aruna', description: 'Benteng di tepi Luma.', details: [
+          { id: 'keadaan', label: 'Keadaan', value: 'Utuh', includeInAI: false, revisions: [
+            { id: 'runtuh', chapterId: 7, value: 'Reruntuhan' },
+          ] },
+        ] },
+        { ...entry, name: 'Aruna tersembunyi', description: '', hidden: true },
+        { ...entry, projectId: 3, name: 'Sagara', description: 'Kota di bukit.' },
+      ]);
+    });
+    await page.goto('/');
+    if (width === 390) await dismissMobileSidebar(page);
+    await editor(page).click();
+    await page.keyboard.press('Control+Home');
+    await page.keyboard.press('ArrowRight');
+    const before = await editorSelection(page);
+    await page.getByRole('button', { name: 'Codex di Bab Ini', exact: true }).click();
+    await page.getByRole('button', { name: 'Cari di novel lain' }).click();
+    const panel = page.getByRole('region', { name: 'Referensi Codex' });
+    const source = panel.getByLabel('Novel sumber');
+    await source.selectOption('2');
+    await panel.getByRole('searchbox').fill('kota lama');
+    await expect(panel.getByRole('button', { name: /Aruna/ })).toHaveCount(1);
+    await expect(panel.getByText('Aruna tersembunyi')).toHaveCount(0);
+    await panel.getByRole('button', { name: /Aruna/ }).click();
+    await expect(panel.getByRole('heading', { name: 'Aruna' })).toBeVisible();
+    await expect(panel.getByText('Benteng di tepi Luma.', { exact: true })).toBeVisible();
+    await expect(panel.getByText('Reruntuhan', { exact: true })).toBeVisible();
+    await expect(panel.getByRole('option', { name: 'Pengepungan' })).toHaveCount(1);
+    await source.selectOption('3');
+    await expect(panel.getByRole('heading', { name: 'Aruna' })).toHaveCount(0);
+    await panel.getByRole('searchbox').fill('kota lama');
+    await expect(panel.getByRole('button', { name: /Sagara/ })).toBeVisible();
+    await expect(panel.getByRole('button', { name: /Aruna/ })).toHaveCount(0);
+    await panel.getByRole('button', { name: 'Kembali menulis' }).click();
+    await expect(editor(page)).toBeFocused();
+    expect(await editorSelection(page)).toEqual(before);
+    await page.keyboard.type('X');
+    await expect(editor(page)).toContainText('AXwal cerita.');
+  });
+}
+
+for (const width of [1280, 390]) {
   test(`Codex mencari fakta terkini dan menampilkan riwayat sampai bab pilihan pada ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await seedCodexFacts(page, 'codex');

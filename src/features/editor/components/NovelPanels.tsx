@@ -103,6 +103,11 @@ export function NovelPanels({ projectId, chapterId, editor, codexEntries, codexC
               {activePanel === 'chapterCodex' && editor && (
                 <ChapterCodexPanel
                   key={chapterId}
+                  projectId={projectId}
+                  onResume={() => {
+                    setActivePanel('none');
+                    editor.commands.focus(undefined, { scrollIntoView: false });
+                  }}
                   chapterId={chapterId}
                   editor={editor}
                   entries={codexEntries}

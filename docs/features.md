@@ -92,6 +92,13 @@ untuk menghapus sorotan sementara. Alias yang cocok dengan beberapa entri
 tetap tampil di daftar penyebutan ambigu. Cuplikan dalam daftar memilih
 teks sumber.
 
+**Cari di novel lain** membuka referensi baca-saja dari proyek lain di ruang
+kerja. Pilih novel sumber lalu cari nama, alias, atau deskripsi. Pencarian
+mengabaikan entri tersembunyi. Detail memakai kategori dan riwayat bab novel
+sumber, dengan nilai terkini sebagai acuan awal. **Kembali menulis** menutup
+panel dan mengembalikan fokus ke posisi edit. Membaca referensi tidak menyalin
+entri atau menambahkannya ke konteks AI novel aktif.
+
 ## Codex & Ensiklopedia Lore
 - **Deskripsi:** Ensiklopedia komprehensif untuk mencatat karakter, tempat, item, sihir, dan lore dengan dukungan alias multi-kata untuk deteksi teks instan.
 - **File terkait:** `src/features/codex/components/CodexPanel.tsx`, `src/features/codex/components/CodexDetailModal.tsx`, `src/features/codex/components/CodexForm.tsx`, `src/lib/codexKeywords.ts`

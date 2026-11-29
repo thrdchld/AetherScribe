@@ -111,6 +111,7 @@ cuplikan yang keliru bisa menghasilkan jawaban yang tetap terdengar meyakinkan.
 | Font PDF non-Latin | Naskah memerlukan glyph di luar cakupan font saat ini. |
 | Pemisahan Atlas lanjutan | Perubahan fitur memerlukan pemisahan toolbar, modal, atau orkestrasi. |
 | Optimasi backup lanjutan | Pengukuran menunjukkan kendala collect/Blob, memori, atau koordinasi antartab. |
+| [Tinjau kembali referensi lintas novel](docs/reports/audits/2026-11-29-referensi-codex-novel-lain.md#kapan-pengembangan-layak-dibuka-kembali) | Penulis berulang kali menyalin fakta, perlu mencari kutipan di naskah sumber, atau mengoreksi fakta yang sama di beberapa buku. Pilih tindak lanjut sesuai kendala yang muncul. |
 
 ## Ide diparkir
 
@@ -123,6 +124,10 @@ cuplikan yang keliru bisa menghasilkan jawaban yang tetap terdengar meyakinkan.
 <a id="audit-2026-11-09"></a>
 
 ## Pekerjaan selesai
+
+- Editor mendukung [pencarian dan pembacaan Codex novel lain](docs/features.md#catatan-novel-dan-sidebar-editor)
+  dari panel **Codex di Bab Ini**. Penulis sudah mencoba dan menilai alur baca-saja
+  cukup untuk saat ini. [Catatan keputusan](docs/reports/audits/2026-11-29-referensi-codex-novel-lain.md#keputusan-setelah-dicoba-penulis).
 
 ### Pengaturan AI
 
