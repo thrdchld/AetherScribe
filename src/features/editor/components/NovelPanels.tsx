@@ -35,8 +35,8 @@ interface NovelPanelsProps {
   onFocusCommentConsumed?: () => void;
 }
 
-function EditorNotes({ projectId, chapterId, editor, focusCommentId, onFocusCommentConsumed }:
-  Pick<NovelPanelsProps, 'projectId' | 'chapterId' | 'editor' | 'focusCommentId' | 'onFocusCommentConsumed'>) {
+function EditorNotes({ projectId, chapterId, editor, focusCommentId, onFocusCommentConsumed, onResume }:
+  Pick<NovelPanelsProps, 'projectId' | 'chapterId' | 'editor' | 'focusCommentId' | 'onFocusCommentConsumed'> & { onResume: () => void }) {
   const [tab, setTab] = React.useState<'chapter' | 'text'>('chapter');
   const showText = Boolean(focusCommentId) || tab === 'text';
 
@@ -53,7 +53,7 @@ function EditorNotes({ projectId, chapterId, editor, focusCommentId, onFocusComm
             onFocusCommentConsumed?.();
           }} />
         </div>
-      ) : <NovelNotesPanel projectId={projectId} chapterId={chapterId} />}
+      ) : <NovelNotesPanel projectId={projectId} chapterId={chapterId} onResume={onResume} />}
     </>
   );
 }
@@ -63,6 +63,10 @@ export function NovelPanels({ projectId, chapterId, editor, codexEntries, codexC
   const [codexTextChapter, setCodexTextChapter] = React.useState<number | null>(null);
   const showingCodexText = activePanel === 'chapterCodex' && codexTextChapter === chapterId;
   const showCodexDetails = React.useCallback(() => setCodexTextChapter(null), []);
+  const resumeWriting = () => {
+    setActivePanel('none');
+    editor?.commands.focus(undefined, { scrollIntoView: false });
+  };
 
   React.useEffect(() => {
     if (activePanel !== 'chapterCodex') showCodexDetails();
@@ -86,28 +90,25 @@ export function NovelPanels({ projectId, chapterId, editor, codexEntries, codexC
             )}
           >
             <div className="h-full flex flex-col" style={{ width: window.innerWidth < 1024 && window.innerWidth < 400 ? '100%' : PANEL_WIDTH }}>
-              {(activePanel === 'comments' || (activePanel === 'chapterCodex' && !showingCodexText)) && (
+              {(activePanel === 'comments' || activePanel === 'outline' || (activePanel === 'chapterCodex' && !showingCodexText)) && (
                 <button type="button" aria-label="Tutup panel editor" className="self-end p-2 lg:hidden" onClick={() => setActivePanel('none')}>
                   <X size={18} />
                 </button>
               )}
               {activePanel === 'outline' && (
-                <ChapterOutline editor={editor} />
+                <ChapterOutline key={chapterId} editor={editor} projectId={projectId} chapterId={chapterId} onResume={resumeWriting} />
               )}
 
               {activePanel === 'comments' && (
                 <EditorNotes key={chapterId} projectId={projectId} chapterId={chapterId} editor={editor}
-                  focusCommentId={focusCommentId} onFocusCommentConsumed={onFocusCommentConsumed} />
+                  focusCommentId={focusCommentId} onFocusCommentConsumed={onFocusCommentConsumed} onResume={resumeWriting} />
               )}
 
               {activePanel === 'chapterCodex' && editor && (
                 <ChapterCodexPanel
                   key={chapterId}
                   projectId={projectId}
-                  onResume={() => {
-                    setActivePanel('none');
-                    editor.commands.focus(undefined, { scrollIntoView: false });
-                  }}
+                  onResume={resumeWriting}
                   chapterId={chapterId}
                   editor={editor}
                   entries={codexEntries}

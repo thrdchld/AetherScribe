@@ -78,7 +78,10 @@ atau isi, filter bab dan tag, serta arsip. Formulir menyediakan pilihan tag
 yang sudah ada dalam novel dan kolom untuk mengetik tag baru. Catatan boleh
 tanpa tautan bab.
 Di sidebar editor, **Catatan Bab** menampilkan catatan aktif yang terkait
-bab saat ini. **Pilih semua bab saat ini** menyimpan pilihan bab pada saat
+bab saat ini. **Cari catatan novel** mencari judul dan isi catatan aktif
+termasuk yang belum tertaut. Buka hasil untuk membaca isinya. Aksi
+**Tautkan ke bab ini** menambahkan bab aktif ke catatan dan mempertahankan
+tautan lain. **Pilih semua bab saat ini** menyimpan pilihan bab pada saat
 aksi dilakukan. **Catatan Teks** masih dibuat melalui seleksi di naskah.
 Catatan Novel disimpan di luar konten naskah.
 
@@ -90,7 +93,8 @@ tombol panah berpindah antarpenyebutan. Pada layar sempit, panel meringkas
 ke tepi bawah saat penulis melihat naskah. Kembali ke daftar atau tutup panel
 untuk menghapus sorotan sementara. Alias yang cocok dengan beberapa entri
 tetap tampil di daftar penyebutan ambigu. Cuplikan dalam daftar memilih
-teks sumber.
+teks sumber. **Cari di Codex novel** mencari nama atau alias di seluruh Codex
+novel aktif. Hasil bisa dibaca meskipun entri belum disebut di bab aktif.
 
 **Cari di novel lain** membuka referensi baca-saja dari proyek lain di ruang
 kerja. Pilih novel sumber lalu cari nama, alias, atau deskripsi. Pencarian
@@ -98,6 +102,12 @@ mengabaikan entri tersembunyi. Detail memakai kategori dan riwayat bab novel
 sumber, dengan nilai terkini sebagai acuan awal. **Kembali menulis** menutup
 panel dan mengembalikan fokus ke posisi edit. Membaca referensi tidak menyalin
 entri atau menambahkannya ke konteks AI novel aktif.
+
+Di **Kerangka Bab**, **Intip bab lain** memberi akses cepat ke bab sebelumnya
+menurut urutan naskah dan menyediakan pencarian judul bab. Bab terpilih
+ditampilkan sebagai teks baca-saja dengan jeda baris dan paragraf. Aksi
+**Kembali menulis** dari ketiga alur referensi menutup panel dan mengembalikan
+fokus ke kursor atau seleksi editor aktif.
 
 ## Codex & Ensiklopedia Lore
 - **Deskripsi:** Ensiklopedia komprehensif untuk mencatat karakter, tempat, item, sihir, dan lore dengan dukungan alias multi-kata untuk deteksi teks instan.

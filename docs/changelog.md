@@ -6,6 +6,9 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-11-29
 
+- Sidebar editor bisa mencari Codex novel aktif, membaca dan menautkan
+  Catatan Novel, serta mengintip bab lain dari Kerangka Bab. **Kembali menulis**
+  mengembalikan fokus ke titik edit.
 - Dari **Codex di Bab Ini**, penulis bisa mencari dan membaca Codex novel lain
   di ruang kerja, lalu kembali mengetik di posisi semula.
 

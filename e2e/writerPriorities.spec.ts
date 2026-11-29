@@ -85,6 +85,83 @@ async function seedCodexFacts(page: Page, mode: 'codex' | 'write') {
 }
 
 for (const width of [1280, 390]) {
+  test(`Membaca Codex, catatan, dan bab lain sambil menulis pada ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.evaluate(async () => {
+      localStorage.setItem('aether_view_mode', 'write');
+      const path = '/src/db.ts';
+      const { db }: DbModule = await import(path);
+      await db.chapters.update(1, { content: '<h2>Awal cerita</h2><p>“Aku <em>ingat</em> janjimu,” katanya.<br>Ia menutup pintu.</p>' });
+      await db.chapters.add({ projectId: 1, title: 'Bab Menara', order: 2, content: '<p>Pintu menara terbuka.</p>', lastModified: 1 });
+      await db.codex.update(1, { aliases: ['Pusaka Langit'] });
+      await db.codex.add({ projectId: 1, name: 'Tombak rahasia', aliases: ['Pusaka Langit'], description: '', category: 'pusaka', tags: [], hidden: true });
+      const note = { projectId: 1, body: 'Penjaga selalu menyebut sandi waktu fajar.', tags: [], chapterIds: [1], color: '', updatedAt: 1 };
+      await db.novelNotes.bulkAdd([
+        { ...note, id: 1, title: 'Aturan penjaga', archived: false },
+        { ...note, id: 2, title: 'Aturan lama', archived: true },
+      ]);
+    });
+    await page.goto('/');
+    await page.getByRole('complementary').getByText('Bab Dermaga', { exact: true }).click();
+    const line = editor(page).getByText('Kapal kedua: peti emas & perak.', { exact: true });
+    await line.click();
+    await page.keyboard.press('End');
+    const before = await editorSelection(page);
+    const resume = async () => {
+      await page.getByRole('button', { name: 'Kembali menulis' }).click();
+      await expect(editor(page)).toBeFocused();
+      expect(await editorSelection(page)).toEqual(before);
+      await expect(line).toBeInViewport();
+    };
+
+    await page.getByRole('button', { name: 'Codex di Bab Ini', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Raka', exact: true })).toHaveCount(0);
+    const codexQuery = page.getByRole('searchbox', { name: 'Cari di Codex novel' });
+    await codexQuery.fill('pusaka langit');
+    await expect(page.getByRole('button', { name: /Tombak rahasia/ })).toHaveCount(0);
+    await page.getByRole('button', { name: /Tombak.*Pusaka penjaga/ }).click();
+    await expect(page.getByText('Desa Awan', { exact: true })).toBeVisible();
+    await expect(page.getByText('Tidak ada penyebutan yang pasti.')).toBeVisible();
+    await page.getByRole('button', { name: 'Kembali ke daftar' }).click();
+    await expect(codexQuery).toHaveValue('pusaka langit');
+    await resume();
+
+    await page.getByRole('button', { name: 'Catatan Revisi', exact: true }).click();
+    await expect(page.getByText('Belum ada catatan di daftar ini.')).toBeVisible();
+    await page.getByRole('button', { name: 'Cari catatan novel' }).click();
+    const notes = page.getByRole('region', { name: 'Referensi catatan novel' });
+    await notes.getByRole('searchbox').fill('sandi waktu fajar');
+    await expect(notes.getByRole('button', { name: /Aturan lama/ })).toHaveCount(0);
+    await notes.getByRole('button', { name: /Aturan penjaga/ }).click();
+    await expect(notes.getByText('Penjaga selalu menyebut sandi waktu fajar.')).toBeVisible();
+    await notes.getByRole('button', { name: 'Tautkan ke bab ini' }).click();
+    await expect(notes.getByText('Tertaut ke bab ini.')).toBeVisible();
+    await notes.getByRole('button', { name: 'Kembali ke Catatan Bab' }).click();
+    await expect(page.getByRole('heading', { name: 'Aturan penjaga' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cari catatan novel' }).click();
+    await resume();
+
+    await page.getByRole('button', { name: 'Kerangka Bab', exact: true }).click();
+    await page.getByRole('button', { name: 'Intip bab lain' }).click();
+    const chapter = page.getByRole('region', { name: 'Intip bab lain' });
+    await chapter.getByRole('button', { name: 'Bab sebelumnya · Pembukaan' }).click();
+    await expect(chapter.getByText('“Aku ingat janjimu,” katanya. Ia menutup pintu.')).toBeVisible();
+    await expect(chapter.locator('[contenteditable]')).toHaveCount(0);
+    await chapter.getByRole('button', { name: 'Kembali ke daftar bab' }).click();
+    await chapter.getByRole('searchbox').fill('menara');
+    await chapter.getByRole('button', { name: 'Bab Menara' }).click();
+    await expect(chapter.getByText('Pintu menara terbuka.')).toBeVisible();
+    await resume();
+    await page.keyboard.insertText('X');
+    await expect(editor(page)).toContainText('Kapal kedua: peti emas & perak.X');
+
+    expect(await page.evaluate(async () => {
+      const path = '/src/db.ts';
+      const { db }: DbModule = await import(path);
+      return (await db.novelNotes.get(1))?.chapterIds;
+    })).toEqual([1, 2]);
+  });
+
   test(`Referensi novel lain menjaga sumber dan posisi menulis pada ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await page.evaluate(async () => {

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/src/db';
 import { useChapterList } from '@/src/hooks/useChapterQueries';
-import { saveNovelNote } from '@/src/services/novelNotes';
+import { linkNovelNoteToChapter, saveNovelNote } from '@/src/services/novelNotes';
 import type { NovelNote } from '@/src/types';
 
 const COLORS = [
@@ -27,10 +27,12 @@ function normalizeTags(input: string) {
   return [...tags.values()];
 }
 
-export function NovelNotesPanel({ projectId, chapterId }: { projectId: number; chapterId?: number }) {
+export function NovelNotesPanel({ projectId, chapterId, onResume }: { projectId: number; chapterId?: number; onResume?: () => void }) {
   const notes = useLiveQuery(() => db.novelNotes.where('projectId').equals(projectId).toArray(), [projectId]);
   const chapters = useChapterList(projectId);
   const [search, setSearch] = useState('');
+  const [searchingNovel, setSearchingNovel] = useState(false);
+  const [readingId, setReadingId] = useState<number>();
   const [tag, setTag] = useState('');
   const [chapterFilter, setChapterFilter] = useState('');
   const [archived, setArchived] = useState(false);
@@ -49,12 +51,28 @@ export function NovelNotesPanel({ projectId, chapterId }: { projectId: number; c
       .sort((a, b) => a.localeCompare(b))
     : [];
   const query = search.trim().toLocaleLowerCase();
+  const matchesQuery = (note: NovelNote) => [note.title, note.body].some(value => value.toLocaleLowerCase().includes(query));
   const visible = matchingStatus.filter(note => {
     if (sidebar) return note.chapterIds.includes(chapterId);
-    return (!query || [note.title, note.body].some(value => value.toLocaleLowerCase().includes(query)))
+    return matchesQuery(note)
       && (!tag || note.tags.some(value => value.toLocaleLowerCase() === tag))
       && (!chapterFilter || (chapterFilter === 'unlinked' ? !note.chapterIds.length : note.chapterIds.includes(Number(chapterFilter))));
   });
+  const reading = matchingStatus.find(note => note.id === readingId);
+  const searchResults = sidebar && searchingNovel && query && !reading ? matchingStatus.filter(matchesQuery) : [];
+
+  async function linkNote(noteId: number) {
+    if (chapterId === undefined || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await linkNovelNoteToChapter(projectId, noteId, chapterId);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Catatan gagal ditautkan.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function edit(note?: NovelNote) {
     setError('');
@@ -96,6 +114,53 @@ export function NovelNotesPanel({ projectId, chapterId }: { projectId: number; c
     }
   }
 
+  if (sidebar && searchingNovel) return (
+    <section key={reading?.id ?? 'search'} aria-label="Referensi catatan novel" className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
+      <div className="flex flex-wrap justify-between gap-1">
+        <button type="button" className={buttonClass} disabled={busy} onClick={() => {
+          setSearchingNovel(false);
+          setReadingId(undefined);
+          setSearch('');
+          setError('');
+        }}>Kembali ke Catatan Bab</button>
+        {onResume && <button type="button" className={buttonClass} onClick={onResume}>Kembali menulis</button>}
+      </div>
+      {error && <p role="alert" className="text-red-600 dark:text-red-400">{error}</p>}
+      {reading ? (
+        <div className="space-y-3">
+          <button type="button" className={buttonClass} disabled={busy} onClick={() => { setReadingId(undefined); setError(''); }}>Kembali ke hasil</button>
+          <h2 className="break-words text-base font-semibold">{reading.title || 'Catatan tanpa judul'}</h2>
+          <p className="whitespace-pre-wrap break-words">{reading.body}</p>
+          {reading.chapterIds.includes(chapterId) ? (
+            <p role="status" className="text-sm text-slate-500 dark:text-slate-400">Tertaut ke bab ini.</p>
+          ) : (
+            <button type="button" className={buttonClass} disabled={busy} onClick={() => {
+              if (reading.id !== undefined) void linkNote(reading.id);
+            }}>Tautkan ke bab ini</button>
+          )}
+        </div>
+      ) : (
+        <>
+          <label className="block">Cari catatan novel
+            <input autoFocus type="search" className={fieldClass} placeholder="Judul atau isi" value={search} onChange={event => setSearch(event.target.value)} />
+          </label>
+          {query && (!notes ? <p role="status">Memuat catatan…</p> : !searchResults.length ? <p role="status">Catatan tidak ditemukan.</p> : (
+            <ul className="space-y-2">
+              {searchResults.map(note => (
+                <li key={note.id}>
+                  <button type="button" className={buttonClass + ' w-full border border-slate-200 text-left dark:border-slate-700'} onClick={() => setReadingId(note.id)}>
+                    <span className="block break-words">{note.title || 'Catatan tanpa judul'}</span>
+                    <span className="line-clamp-2 break-words text-xs font-normal">{note.body}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ))}
+        </>
+      )}
+    </section>
+  );
+
   return (
     <section className="flex-1 min-h-0 overflow-y-auto p-4 text-sm text-slate-700 dark:text-slate-200">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -106,6 +171,7 @@ export function NovelNotesPanel({ projectId, chapterId }: { projectId: number; c
           </button>
         )}
       </div>
+      {sidebar && !draft && <button type="button" className={buttonClass + ' mb-3'} onClick={() => { setSearchingNovel(true); setError(''); }}>Cari catatan novel</button>}
       {error && <p role="alert" className="mb-3 text-red-600 dark:text-red-400">{error}</p>}
       {draft && (
         <form onSubmit={save} className="mb-4 space-y-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">

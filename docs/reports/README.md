@@ -8,6 +8,7 @@ Gunakan [referensi aplikasi](../README.md) untuk perilaku saat ini dan
 
 | Periode | Laporan |
 | --- | --- |
+| Editor 29 November 2026 | [Membaca referensi sambil menulis](audits/2026-11-29-editor-referensi-sambil-menulis.md) |
 | Editor 29 November 2026 | [Referensi Codex dari novel lain](audits/2026-11-29-referensi-codex-novel-lain.md) |
 | Diskusi AI 27 November 2026 | [Verifikasi balasan saat pindah percakapan](audits/2026-11-27-diskusi-ai-pindah-percakapan.md) |
 | Diskusi AI 27 November 2026 | [Verifikasi balasan saat pindah panel](audits/2026-11-27-diskusi-ai-pindah-panel.md) |

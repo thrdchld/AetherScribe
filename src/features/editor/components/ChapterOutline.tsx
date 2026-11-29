@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Editor } from '@tiptap/core';
 import { ListTree, Hash } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
+import { ChapterReference } from '@/src/features/editor/components/ChapterReference';
 
 interface HeadingItem {
   level: number;
@@ -16,6 +17,9 @@ interface HeadingItem {
 
 interface ChapterOutlineProps {
   editor: Editor | null;
+  projectId: number;
+  chapterId: number;
+  onResume: () => void;
 }
 
 /**
@@ -23,7 +27,8 @@ interface ChapterOutlineProps {
  * panjang. Diturunkan langsung dari dokumen editor (ter-debounce), menyorot bagian
  * tempat kursor berada, dan melompat + menggulir ke heading saat diklik.
  */
-export function ChapterOutline({ editor }: ChapterOutlineProps) {
+export function ChapterOutline({ editor, projectId, chapterId, onResume }: ChapterOutlineProps) {
+  const [reading, setReading] = useState(false);
   const [headings, setHeadings] = useState<HeadingItem[]>([]);
   const [activePos, setActivePos] = useState<number | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -78,6 +83,10 @@ export function ChapterOutline({ editor }: ChapterOutlineProps) {
     dom?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
   };
 
+  if (reading && editor) return (
+    <ChapterReference projectId={projectId} chapterId={chapterId} schema={editor.schema} onBack={() => setReading(false)} onResume={onResume} />
+  );
+
   return (
     <div className="w-full bg-white dark:bg-slate-900 h-full flex flex-col">
       <header className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50">
@@ -91,6 +100,7 @@ export function ChapterOutline({ editor }: ChapterOutlineProps) {
           </span>
         )}
       </header>
+      {editor && <button type="button" className="mx-2 mt-2 self-start rounded-md px-2 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950" onClick={() => setReading(true)}>Intip bab lain</button>}
 
       <div className="flex-1 overflow-y-auto p-2 custom-scrollbar">
         {headings.length > 0 ? (

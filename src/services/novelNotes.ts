@@ -1,6 +1,17 @@
 import { db } from '@/src/db';
 import type { NovelNote } from '@/src/types';
 
+export async function linkNovelNoteToChapter(projectId: number, noteId: number, chapterId: number) {
+  await db.transaction('rw', [db.chapters, db.novelNotes], async () => {
+    const chapter = await db.chapters.get(chapterId);
+    if (chapter?.projectId !== projectId) throw new Error('Bab tidak ditemukan.');
+    const note = await db.novelNotes.get(noteId);
+    if (note?.projectId !== projectId || note.archived) throw new Error('Catatan aktif tidak ditemukan.');
+    if (note.chapterIds.includes(chapterId)) return;
+    await db.novelNotes.update(noteId, { chapterIds: [...note.chapterIds, chapterId], updatedAt: Date.now() });
+  });
+}
+
 export async function saveNovelNote(note: NovelNote) {
   const body = note.body.trim();
   if (!body) throw new Error('Isi catatan wajib diisi.');

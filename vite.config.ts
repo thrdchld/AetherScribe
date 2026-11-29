@@ -43,7 +43,7 @@ export default defineConfig(({mode}) => {
     },
     worker: { format: 'es' },
     // The dev dependency scanner does not discover the parser inside a lazy worker.
-    optimizeDeps: { include: ['parse5'] },
+    optimizeDeps: { include: ['parse5', '@tiptap/pm/model'] },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

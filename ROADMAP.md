@@ -16,27 +16,13 @@ Seluruh butir P2 selesai. Lihat [hasil verifikasi](#pekerjaan-selesai).
 | --- | --- | --- |
 | Saat commit siap dibagikan | Verifikasi CI Windows dan Ubuntu | Hasil job dan artefak dari SHA yang sama. |
 | Saat menilai alur kerja dan prioritas penyempurnaan | Uji dengan salinan proyek nyata di profil terpisah | Kelancaran menulis, Atlas, ekspor, backup, dan pemulihan. |
+| Saat menulis satu adegan dengan proyek nyata | Coba referensi editor di desktop dan ponsel | Penulis bisa menemukan informasi dan kembali ke titik edit. Catat kapan perlu kalimat asli dari bab lain dan kapan Codex atau catatan cukup. |
 | Saat ada lingkungan atau integrasi yang perlu dipastikan | Uji sesuai kebutuhan pengguna | Perilaku Drive atau provider nyata, beberapa tab, browser lain, atau aksesibilitas. |
 
 ## Eksplorasi
 
 Usulan berikut belum dijadwalkan. Uji manfaatnya sebelum menetapkan urutan
 implementasi lintas fitur.
-
-### Editor — membaca referensi sambil menulis
-
-1. **Cari di Codex novel.** Pertahankan penyebutan bab aktif sebagai tampilan awal
-   **Codex di Bab Ini**. Dari panel yang sama, cari nama atau alias dan buka detail
-   termasuk untuk entri yang belum disebut di bab aktif.
-2. **Cari catatan novel dari Catatan Bab.** Cari judul atau isi catatan proyek dan
-   baca hasilnya di sidebar. Sediakan aksi opsional **Tautkan ke bab ini**.
-3. **Intip bab lain.** Buka bab dalam tampilan baca-saja untuk memeriksa dialog
-   atau kejadian. Sediakan akses ke bab sebelumnya dan pencarian judul. Amati
-   kapan penulis memerlukan kalimat asli dan kapan Codex atau catatan sudah cukup.
-
-Uji satu adegan di desktop dan ponsel. Periksa apakah penulis bisa menemukan
-referensi dan kembali mengetik di posisi semula. Manfaatkan panel yang ada agar
-bilah editor tetap ringkas.
 
 ### Janji Plot — petunjuk sebelum pengungkapan
 
@@ -136,6 +122,9 @@ cuplikan yang keliru bisa menghasilkan jawaban yang tetap terdengar meyakinkan.
 
 ### Editor, Snippet, dan pencarian
 
+- [Editor — membaca referensi sambil menulis](docs/features.md#catatan-novel-dan-sidebar-editor).
+  Cari Codex novel aktif, baca dan tautkan catatan, atau intip bab lain dari
+  sidebar editor. [Laporan pengujian](docs/reports/audits/2026-11-29-editor-referensi-sambil-menulis.md).
 - [P2.2 dan P2.3 · Posisi edit dan filter catatan revisi](docs/reports/audits/2026-11-26-editor-posisi-catatan-revisi.md)
 - [P2.1 dan P2.4 · Kemunculan Codex dan tombol Opsi Snippet](docs/reports/audits/2026-11-26-interaksi-kartu-codex-snippet.md)
 - [Undo dan Redo saat berpindah panel](docs/reports/audits/2026-11-25-editor-history.md)

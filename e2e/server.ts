@@ -7,6 +7,8 @@ loadRuntimeEnv('development');
 async function main() {
   const vite = await createServer({
     cacheDir: 'node_modules/.vite-e2e',
+    // Worker imports discovered after navigation can reload a cold test page.
+    optimizeDeps: { include: ['@orama/orama', 'js-tiktoken', '@xenova/transformers'] },
     server: { middlewareMode: true, hmr: { port: 4178 } },
     appType: 'spa',
   });

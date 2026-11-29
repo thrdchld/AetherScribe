@@ -63,7 +63,7 @@ export function resolveChapterMatch(blocks: string[], match: ChapterSearchMatch)
   return found;
 }
 
-export function findCodexResults(entries: CodexEntry[], query: string) {
+export function findCodexResults(entries: CodexEntry[], query: string, includeDescription = true) {
   const q = query.toLowerCase();
   if (!q) return [];
   return entries.flatMap(entry => {
@@ -75,7 +75,7 @@ export function findCodexResults(entries: CodexEntry[], query: string) {
     else if (aliases.includes(q)) rank = 1;
     else if (name.includes(q)) rank = 2;
     else if (aliases.some(alias => alias.includes(q))) rank = 3;
-    else if (entry.description.toLowerCase().includes(q)) rank = 4;
+    else if (includeDescription && entry.description.toLowerCase().includes(q)) rank = 4;
     else return [];
     return [{ entry, id: entry.id, rank }];
   }).sort((a, b) => a.rank - b.rank || a.entry.name.localeCompare(b.entry.name, 'id') || a.id - b.id);

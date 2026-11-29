@@ -5,6 +5,7 @@ import { ChapterCodexEntryDetails } from '@/src/features/editor/components/Chapt
 import { NovelCodexReference } from '@/src/features/editor/components/NovelCodexReference';
 import { setChapterCodexHighlights } from '@/src/features/editor/extensions/PassiveCodexHighlight';
 import type { CategoryDef } from '@/src/lib/codexCategories';
+import { findCodexResults } from '@/src/lib/globalSearch';
 import { cn } from '@/src/lib/utils';
 import { getCodexMatches } from '@/src/services/contextEngine';
 import type { CodexEntry } from '@/src/types';
@@ -30,6 +31,8 @@ interface ChapterCodexPanelProps {
 
 export function ChapterCodexPanel({ projectId, onResume, editor, chapterId, entries, categories, showingText, onJump, onViewText, onShowDetails }: ChapterCodexPanelProps) {
   const [readingReference, setReadingReference] = useState(false);
+  const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(25);
   const [scan, setScan] = useState<Scan>();
   const [failed, setFailed] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -39,6 +42,7 @@ export function ChapterCodexPanel({ projectId, onResume, editor, chapterId, entr
   const listHeadingRef = useRef<HTMLHeadingElement>(null);
   const restoreDetailsRef = useRef<HTMLButtonElement>(null);
   const visibleEntries = useMemo(() => entries.filter(entry => !entry.hidden), [entries]);
+  const results = useMemo(() => findCodexResults(visibleEntries, query.trim(), false), [visibleEntries, query]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -188,9 +192,12 @@ export function ChapterCodexPanel({ projectId, onResume, editor, chapterId, entr
       {entry ? (
         <>
           <div className={cn('mb-3 space-y-2', showingText && 'max-lg:hidden')}>
-            <button type="button" onClick={backToList} className={cn(smallButton, 'inline-flex items-center gap-1')}>
-              <ArrowLeft size={14} /> Kembali ke daftar
-            </button>
+            <div className="flex flex-wrap justify-between gap-1">
+              <button type="button" onClick={backToList} className={cn(smallButton, 'inline-flex items-center gap-1')}>
+                <ArrowLeft size={14} /> Kembali ke daftar
+              </button>
+              <button type="button" onClick={onResume} className={smallButton}>Kembali menulis</button>
+            </div>
             <h3 ref={detailHeadingRef} tabIndex={-1} className="break-words text-lg font-semibold">{entry.name}</h3>
           </div>
           {showingText && (
@@ -219,36 +226,64 @@ export function ChapterCodexPanel({ projectId, onResume, editor, chapterId, entr
         </>
       ) : (
         <>
-          <button type="button" className={cn(smallButton, 'mb-3')} onClick={() => setReadingReference(true)}>Cari di novel lain</button>
-          {failed && <p role="alert">Penyebutan Codex gagal dipindai.</p>}
-          {!failed && !scan && <p role="status">Memindai penyebutan…</p>}
-          {scan?.occurrences.length === 0 && <p>Belum ada entitas Codex yang terdeteksi di bab ini.</p>}
-          <ul className="space-y-2">
-            {[...byEntity].map(([id, matches]) => (
-              <li key={id} className="rounded-md border border-slate-200 p-2 dark:border-slate-700">
-                <button type="button" className="block text-left font-semibold hover:underline" onClick={() => openDetails(id)}>{entriesById.get(id)?.name}</button>
-                <button type="button" className="text-left text-xs text-slate-600 hover:underline dark:text-slate-300" onClick={() => jumpTo(matches[0])}>
-                  “{matches[0].excerpt}” · {matches.length} penyebutan
-                </button>
-              </li>
-            ))}
-          </ul>
-          {ambiguous.length > 0 && (
-            <div className="mt-4">
-              <h3 className="mb-2 font-semibold">Penyebutan ambigu</h3>
+          <div className="mb-3 flex flex-wrap justify-between gap-1">
+            <button type="button" className={smallButton} onClick={() => setReadingReference(true)}>Cari di novel lain</button>
+            <button type="button" className={smallButton} onClick={onResume}>Kembali menulis</button>
+          </div>
+          <label className="mb-3 block">Cari di Codex novel
+            <input type="search" value={query} placeholder="Nama atau alias" className="mt-1 w-full rounded-md border border-slate-300 bg-transparent p-2 dark:border-slate-600" onChange={event => {
+              setQuery(event.target.value);
+              setLimit(25);
+            }} />
+          </label>
+          {query.trim() ? (
+            <>
+              {!results.length && <p role="status">Entri tidak ditemukan.</p>}
               <ul className="space-y-2">
-                {ambiguous.map(match => (
-                  <li key={match.start} className="rounded-md border border-slate-200 p-2 dark:border-slate-700">
-                    <button type="button" className="font-medium hover:underline" onClick={() => jumpTo(match)}>“{match.excerpt}”</button>
-                    <ul>
-                      {[...match.ids].map(id => (
-                        <li key={id}><button type="button" className="text-left text-xs hover:underline" onClick={() => openDetails(id)}>{entriesById.get(id)?.name}</button></li>
-                      ))}
-                    </ul>
+                {results.slice(0, limit).map(({ id, entry }) => (
+                  <li key={id}>
+                    <button type="button" className="w-full rounded-md border border-slate-200 p-2 text-left hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800" onClick={() => openDetails(id)}>
+                      <span className="block break-words font-semibold">{entry.name}</span>
+                      <span className="line-clamp-2 break-words text-xs">{entry.description}</span>
+                    </button>
                   </li>
                 ))}
               </ul>
-            </div>
+              {results.length > limit && <button type="button" className={smallButton} onClick={() => setLimit(limit + 25)}>Tampilkan lagi</button>}
+            </>
+          ) : (
+            <>
+              {failed && <p role="alert">Penyebutan Codex gagal dipindai.</p>}
+              {!failed && !scan && <p role="status">Memindai penyebutan…</p>}
+              {scan?.occurrences.length === 0 && <p>Belum ada entitas Codex yang terdeteksi di bab ini.</p>}
+              <ul className="space-y-2">
+                {[...byEntity].map(([id, matches]) => (
+                  <li key={id} className="rounded-md border border-slate-200 p-2 dark:border-slate-700">
+                    <button type="button" className="block text-left font-semibold hover:underline" onClick={() => openDetails(id)}>{entriesById.get(id)?.name}</button>
+                    <button type="button" className="text-left text-xs text-slate-600 hover:underline dark:text-slate-300" onClick={() => jumpTo(matches[0])}>
+                      “{matches[0].excerpt}” · {matches.length} penyebutan
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {ambiguous.length > 0 && (
+                <div className="mt-4">
+                  <h3 className="mb-2 font-semibold">Penyebutan ambigu</h3>
+                  <ul className="space-y-2">
+                    {ambiguous.map(match => (
+                      <li key={match.start} className="rounded-md border border-slate-200 p-2 dark:border-slate-700">
+                        <button type="button" className="font-medium hover:underline" onClick={() => jumpTo(match)}>“{match.excerpt}”</button>
+                        <ul>
+                          {[...match.ids].map(id => (
+                            <li key={id}><button type="button" className="text-left text-xs hover:underline" onClick={() => openDetails(id)}>{entriesById.get(id)?.name}</button></li>
+                          ))}
+                        </ul>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </>
           )}
         </>
       )}
