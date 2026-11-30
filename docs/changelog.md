@@ -4,6 +4,13 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ---
 
+## 2026-11-30
+
+- Cadangan Google Drive yang baru mendapat penanda privat. Rotasi otomatis
+  hanya menghapus arsip bertanda. Cadangan dengan pola nama lama tetap bisa
+  dipilih sebagai titik pulih. Sinkronisasi membaca seluruh halaman daftar
+  dan berhenti jika daftar gagal dimuat atau tidak lengkap. [Retensi Drive](backup-format.md#retensi-drive-f20)
+
 ## 2026-11-29
 
 - Diskusi AI memilih konteks Smart Auto saat **Kirim** dan menampilkan teks bab

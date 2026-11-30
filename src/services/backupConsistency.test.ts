@@ -54,7 +54,12 @@ it('F19 concurrent atomic writer cannot mix table generations', async () => {
 it.each(['http', 'network', 'missing-id', 'success', 'prune-failure'])('F20 upload scenario %s retains correct history', async scenario => {
   vi.spyOn(console, 'warn').mockImplementation(() => {}); vi.spyOn(console, 'error').mockImplementation(() => {});
   const calls: string[] = [];
-  const files = Array.from({ length: 20 }, (_, i) => ({ id: `old${i}`, createdTime: new Date(Date.now() - (i + 1) * 1000).toISOString() }));
+  const files = Array.from({ length: 20 }, (_, i) => ({
+    id: `old${i}`,
+    name: `Cadangan ${i}`,
+    createdTime: new Date(Date.now() - (i + 1) * 1000).toISOString(),
+    appProperties: { aetherScribeBackup: 'workspace-v1' },
+  }));
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input);
     if (init?.method === 'DELETE') { calls.push('delete'); if (scenario === 'prune-failure') throw new Error('prune failed'); return new Response(null, { status: 204 }); }

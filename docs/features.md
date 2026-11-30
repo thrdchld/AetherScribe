@@ -589,6 +589,7 @@ Nova Assistant di sidebar editor menyimpan riwayat percakapan per bab di Indexed
 
 - **Data & Cadangan** menampilkan titik pulih terakhir dan aksi unduhan di awal tab. Pemulihan file menampilkan nama file, tanggal arsip, dan jumlah novel setelah validasi. Perlindungan penyimpanan, pemeriksaan relasi, dan cache semantik tersedia di **Pemeliharaan data**.
 - **F19/F20:** Backup penuh/per-proyek dan ekspor manuskrip melakukan flush tervalidasi serta membaca snapshot transaksi readonly. Serialisasi Blob/kompresi di luar transaksi. Drive upload sukses dengan ID mendahului retensi; gagal prune dilaporkan terpisah. Lihat [kontrak backup](backup-format.md).
+- **A03/A05:** Daftar Drive dibaca sampai halaman terakhir sebelum cek konflik dan rotasi. Jika daftar gagal dimuat, sinkronisasi berhenti. Retensi hanya berlaku untuk cadangan bertanda. Arsip dengan pola nama lama yang dikenali tetap tersedia sebagai titik pulih. [Retensi Drive](backup-format.md#retensi-drive-f20)
 - **Deskripsi:** Sistem cadangan berkala ke file terkompresi gzip, retensi kuota otomatis, dan integrasi opsional ke folder Google Drive pribadi via GIS token.
 - **File terkait:** `src/services/backupService.ts`, `src/services/driveBackupService.ts`, `src/lib/backupValidation.ts`, `src/lib/backupIO.ts`, `src/lib/backupLimits.ts`, `src/lib/backupRetention.ts`, `src/hooks/useAutoBackup.tsx`
 - **Tabel DB:** `backups`

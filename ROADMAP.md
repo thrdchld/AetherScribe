@@ -10,13 +10,6 @@ Paket dari audit 30 November 2026 berikut menunggu penjadwalan. Urutan yang disa
 
 ### P1 — Lindungi cadangan, naskah, dan pilihan penulis
 
-#### Cadangan Drive · A03 + A05
-
-Kerjakan daftar arsip, pemeriksaan konflik, dan rotasi dalam satu paket. Uji folder campuran, konflik di halaman lanjutan, dan kegagalan membaca daftar.
-
-- [ ] [A03](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a03) Batasi penghapusan otomatis Drive pada cadangan milik AetherScribe. Uji folder campuran dan pastikan file lain serta arsip lama yang kepemilikannya belum pasti tetap tersimpan.
-- [ ] [A05](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a05) Baca seluruh halaman daftar versi Drive sebelum memeriksa konflik atau menjalankan rotasi. Jika satu halaman gagal, pastikan aplikasi menghentikan unggahan dan penghapusan.
-
 #### Pemilihan provider AI · A02
 
 - [ ] [A02](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a02) Gunakan sumber kredensial yang sama untuk pengaturan dan pemilih AI. Pastikan Groq tetap terpilih dengan kunci sesi dan aplikasi meminta pilihan penulis jika provider hilang.
@@ -46,7 +39,7 @@ Kerjakan daftar arsip, pemeriksaan konflik, dan rotasi dalam satu paket. Uji fol
 
 #### Pemulihan login Drive · A06
 
-- [ ] [A06](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a06) Pulihkan login Drive setelah skrip Google gagal dimuat. Percobaan kedua harus bisa selesai tanpa memuat ulang aplikasi. Lanjutkan uji hingga daftar cadangan dari paket A03 + A05 tampil.
+- [ ] [A06](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a06) Pulihkan login Drive setelah skrip Google gagal dimuat. Percobaan kedua harus bisa selesai tanpa memuat ulang aplikasi. Lanjutkan uji hingga daftar cadangan dari [paket A03 + A05](#cadangan-drive) tampil.
 
 #### Dialog dan pembacaan ekspor · A10 + A09
 
@@ -117,6 +110,15 @@ Uji kegagalan cache dan jaringan dari pemilih model. Pastikan kegagalan katalog 
 <a id="audit-2026-11-09"></a>
 
 ## Pekerjaan selesai
+
+### Cadangan Drive
+
+- [A03](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a03) membatasi rotasi
+  pada arsip bertanda dan mempertahankan berkas lain, termasuk arsip lama tanpa
+  penanda.
+- [A05](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a05) membaca semua
+  halaman sebelum cek konflik, unggah, dan rotasi. Kegagalan satu halaman
+  menghentikan sinkronisasi. [Laporan verifikasi](docs/reports/audits/2026-11-30-cadangan-drive.md)
 
 ### Janji Plot — petunjuk sebelum pengungkapan
 

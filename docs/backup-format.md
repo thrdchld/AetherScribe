@@ -211,7 +211,24 @@ data sintetis yang mewakili versi envelope.
 
 ## Retensi Drive (F20)
 
-Unggah dahulu, pastikan HTTP sukses dan response memuat ID file; baru jalankan retensi. Upload gagal/network error/response tanpa ID tidak menghapus backup lama. Kegagalan prune dicatat terpisah dan ditampilkan sebagai warning pada sinkronisasi manual, tanpa mengubah sukses upload. Verifikasi ini memakai respons Drive, bukan unduh ulang dan pembandingan hash berkas remote.
+Daftar titik pulih dan pemeriksaan konflik memakai daftar yang sama. Aplikasi
+membaca semua halaman sebelum mengambil keputusan. Jika suatu halaman gagal
+atau hasilnya tidak valid atau tidak lengkap, sinkronisasi berhenti sebelum
+mengunggah arsip atau menghapus versi, termasuk ketika pengguna memilih
+melanjutkan setelah konflik. [Drive API files.list](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list)
+
+Unggahan baru memiliki penanda privat `aetherScribeBackup=workspace-v1`
+pada `appProperties`. Arsip tanpa penanda dengan pola nama lama yang lengkap
+`AetherScribe_Backup_<timestamp>.json[.gz]` tetap muncul sebagai titik pulih
+dan ikut diperiksa saat mendeteksi konflik. Berkas lain tetap tersedia di Drive
+dan arsip valid bisa diunduh lalu dipulihkan melalui impor manual.
+[Properti berkas Drive](https://developers.google.com/workspace/drive/api/reference/rest/v3/files)
+
+Rotasi otomatis hanya mempertimbangkan arsip bertanda dan baru dijalankan
+setelah respons unggah berhasil serta memuat ID file. Arsip tanpa penanda
+tetap tersimpan. Kegagalan menghapus versi lama dilaporkan terpisah pada
+sinkronisasi manual, dengan unggahan tetap tercatat berhasil. Konfirmasi
+unggahan memakai respons Drive.
 
 ## Round-trip F10
 

@@ -1,42 +1,76 @@
 import { getAccessToken } from './googleAuth';
-import { db } from '../db';
 import { backupService } from './backupService';
-import { selectBackupsToDelete } from '../lib/backupRetention';
+import { selectBackupsToDelete } from '@/src/lib/backupRetention';
 import { readBackupResponse } from '@/src/lib/backupIO';
 
 const DRIVE_API_URL = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD_API_URL = 'https://www.googleapis.com/upload/drive/v3/files';
 
 const FOLDER_NAME = 'AetherScribe Backups';
+const BACKUP_PROPERTY = 'aetherScribeBackup';
+const BACKUP_PROPERTY_VALUE = 'workspace-v1';
+const LEGACY_BACKUP_NAME = /^AetherScribe_Backup_\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.json(?:\.gz)?$/;
 
-// Metadata satu file cadangan di Drive (untuk daftar Titik Pulih). `size` dikirim
-// Drive sebagai string byte; opsional karena folder Google native tak punya size.
 export interface DriveBackupFile {
   id: string;
   name: string;
   createdTime: string;
-  size?: string;
+  size?: string; // Ukuran byte dari Drive.
 }
 
-// Get or create the AetherScribe folder
-async function getAppFolder(accessToken: string): Promise<string | null> {
-  const query = `name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
-  const res = await fetch(`${DRIVE_API_URL}?q=${encodeURIComponent(query)}&spaces=drive&fields=files(id)`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
-  if (!res.ok) {
+function hasFileId(value: unknown): value is Record<string, unknown> & { id: string } {
+  return isRecord(value) && typeof value.id === 'string' && value.id.trim().length > 0;
+}
+
+async function readDriveListing(accessToken: string, params: URLSearchParams): Promise<unknown[]> {
+  const files: unknown[] = [];
+  const seenTokens = new Set<string>();
+  let nextPageToken: string | undefined;
+
+  do {
+    if (nextPageToken) params.set('pageToken', nextPageToken);
+    const res = await fetch(`${DRIVE_API_URL}?${params}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
     if (res.status === 401) throw new Error('TOKEN_EXPIRED');
-    console.error('Failed to search for app folder', await res.text());
-    return null;
-  }
+    if (!res.ok) throw new Error(`Gagal memuat daftar cadangan Drive: ${res.status}`);
 
-  const data = await res.json();
-  if (data.files && data.files.length > 0) {
-    return data.files[0].id;
-  }
+    const page: unknown = await res.json();
+    if (!isRecord(page) || !Array.isArray(page.files) ||
+        (page.incompleteSearch !== undefined && page.incompleteSearch !== false)) {
+      throw new Error('Daftar cadangan Drive tidak valid atau tidak lengkap.');
+    }
 
-  const createRes = await fetch(DRIVE_API_URL, {
+    const token = page.nextPageToken;
+    if (token !== undefined) {
+      if (typeof token !== 'string' || !token.trim() || seenTokens.has(token)) {
+        throw new Error('Token halaman daftar cadangan Drive tidak valid.');
+      }
+      seenTokens.add(token);
+      nextPageToken = token;
+    } else {
+      nextPageToken = undefined;
+    }
+    for (const file of page.files) files.push(file);
+  } while (nextPageToken);
+
+  return files;
+}
+
+async function getAppFolder(accessToken: string): Promise<string> {
+  const folders = await readDriveListing(accessToken, new URLSearchParams({
+    q: `name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`,
+    spaces: 'drive',
+    fields: 'nextPageToken,incompleteSearch,files(id)',
+  }));
+  if (!folders.every(hasFileId)) throw new Error('Daftar folder cadangan Drive tidak valid.');
+  if (folders.length > 0) return folders[0].id;
+
+  const res = await fetch(DRIVE_API_URL, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -47,55 +81,52 @@ async function getAppFolder(accessToken: string): Promise<string | null> {
       mimeType: 'application/vnd.google-apps.folder',
     }),
   });
-
-  if (!createRes.ok) {
-     if (createRes.status === 401) throw new Error('TOKEN_EXPIRED');
-     console.error('Failed to create app folder', await createRes.text());
-     return null;
-  }
-
-  const createData = await createRes.json();
-  return createData.id;
+  if (res.status === 401) throw new Error('TOKEN_EXPIRED');
+  if (!res.ok) throw new Error(`Gagal membuat folder cadangan Drive: ${res.status}`);
+  const folder: unknown = await res.json();
+  if (!hasFileId(folder)) throw new Error('Drive tidak mengembalikan identitas folder cadangan.');
+  return folder.id;
 }
 
-// Upload a single project backup with Versioning and Compression
+async function readDriveBackups(accessToken: string, folderId: string) {
+  const parent = folderId.replace(/['\\]/g, '\\$&');
+  const rows = await readDriveListing(accessToken, new URLSearchParams({
+    q: `'${parent}' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'`,
+    orderBy: 'createdTime desc',
+    fields: 'nextPageToken,incompleteSearch,files(id,name,createdTime,size,appProperties)',
+  }));
+
+  const backups = new Map<string, { file: DriveBackupFile; timestamp: number; managed: boolean }>();
+  for (const row of rows) {
+    if (!hasFileId(row) || typeof row.name !== 'string' || typeof row.createdTime !== 'string' ||
+        (row.size !== undefined && typeof row.size !== 'string') ||
+        (row.appProperties !== undefined && !isRecord(row.appProperties))) {
+      throw new Error('Metadata berkas dalam daftar cadangan Drive tidak valid.');
+    }
+    const timestamp = Date.parse(row.createdTime);
+    if (!Number.isFinite(timestamp)) throw new Error('Tanggal berkas dalam daftar cadangan Drive tidak valid.');
+
+    const managed = row.appProperties?.[BACKUP_PROPERTY] === BACKUP_PROPERTY_VALUE;
+    // Nama lama membantu menemukan titik pulih. Rotasi hanya berlaku untuk arsip bertanda.
+    if (managed || LEGACY_BACKUP_NAME.test(row.name)) {
+      const file: DriveBackupFile = { id: row.id, name: row.name, createdTime: row.createdTime };
+      if (typeof row.size === 'string') file.size = row.size;
+      backups.set(file.id, { file, timestamp, managed });
+    }
+  }
+  return [...backups.values()].sort((a, b) => b.timestamp - a.timestamp);
+}
+
 export async function syncProjectToDrive(force: boolean = false, onRetentionWarning?: (message: string) => void): Promise<boolean> {
   const accessToken = await getAccessToken();
   if (!accessToken) return false;
 
   const folderId = await getAppFolder(accessToken);
-  if (!folderId) return false;
-
-  // File Versioning: Find existing files to rotate
-  const listQuery = `'${folderId}' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'`;
-  const listRes = await fetch(`${DRIVE_API_URL}?q=${encodeURIComponent(listQuery)}&orderBy=createdTime desc&fields=files(id,name,createdTime)`, {
-    headers: { Authorization: `Bearer ${accessToken}` }
-  });
-  if (!listRes.ok) {
-    if (listRes.status === 401) throw new Error('TOKEN_EXPIRED');
-  }
-  const listData = await listRes.json();
-  const files = listData.files || [];
-
-  // Check for conflicts
-  if (!force && files.length > 0) {
-    const latestRemote = files[0].createdTime;
-    const lastSyncTimeStr = localStorage.getItem('last_drive_sync_time');
-    
-    // If we have a local record of syncing, but remote has a newer file
-    if (lastSyncTimeStr) {
-      const lastSyncTime = new Date(lastSyncTimeStr).getTime();
-      const remoteTime = new Date(latestRemote).getTime();
-      
-      // Give a tiny buffer (e.g. 5 seconds) to avoid timezone/clock drift precision issues if needed, 
-      // but comparing ISO 8601 strings or epoch ms directly is standard.
-      // If remote file is definitively newer than the time we last synced:
-      if (remoteTime > lastSyncTime + 1000) {
-        throw new Error('CONFLICT_DETECTED');
-      }
-    } else {
-       // If we've never synced from this device, but files exist, it's a conflict
-       throw new Error('CONFLICT_DETECTED');
+  const backups = await readDriveBackups(accessToken, folderId);
+  if (!force && backups.length > 0) {
+    const lastSyncTime = Date.parse(localStorage.getItem('last_drive_sync_time') ?? '');
+    if (!Number.isFinite(lastSyncTime) || backups[0].timestamp > lastSyncTime + 1000) {
+      throw new Error('CONFLICT_DETECTED');
     }
   }
 
@@ -113,6 +144,7 @@ export async function syncProjectToDrive(force: boolean = false, onRetentionWarn
     name: fileName,
     mimeType: contentType,
     parents: [folderId],
+    appProperties: { [BACKUP_PROPERTY]: BACKUP_PROPERTY_VALUE },
   };
 
   const boundary = 'foo_bar_baz';
@@ -141,59 +173,47 @@ export async function syncProjectToDrive(force: boolean = false, onRetentionWarn
      return false;
   }
 
-  const uploaded = await uploadRes.json();
-  if (!uploaded || typeof uploaded.id !== 'string' || !uploaded.id) throw new Error('Upload Drive tidak mengembalikan identitas file; retensi dibatalkan.');
+  const uploaded: unknown = await uploadRes.json();
+  if (!hasFileId(uploaded)) throw new Error('Upload Drive tidak mengembalikan identitas file; retensi dibatalkan.');
   // Catat sukses upload sebelum retensi; kegagalan prune tidak mengubah hasil upload.
   try { localStorage.setItem('last_drive_sync_time', new Date().toISOString()); }
   catch (error) { console.warn('Upload berhasil, timestamp lokal tidak dapat disimpan:', error); }
-  // Rotasi berjenjang (#3): perlakukan unggahan yang akan datang sebagai item TERBARU,
-  // lalu hapus file yang jatuh di luar kebijakan retensi (terbaru + harian + mingguan).
+  // Rotasi berjenjang hanya mencakup unggahan baru dan cadangan yang bertanda.
   const candidates = [
-    { id: uploaded.id as string, ts: Date.now() },
-    ...files.filter((f: any) => f.id !== uploaded.id).map((f: any) => ({ id: f.id as string, ts: new Date(f.createdTime).getTime() }))
+    { id: uploaded.id, ts: Date.now() },
+    ...backups.filter(backup => backup.managed && backup.file.id !== uploaded.id)
+      .map(backup => ({ id: backup.file.id, ts: backup.timestamp })),
   ];
   const filesToDelete = selectBackupsToDelete(candidates, c => c.ts).filter(c => c.id !== uploaded.id);
   let retentionFailed = false;
   for (const file of filesToDelete) {
     try {
-    // BK9: cek hasil DELETE; bila gagal, jangan diam — file lama bisa menumpuk
-    const delRes = await fetch(`${DRIVE_API_URL}/${file.id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${accessToken}` }
-    });
-    if (!delRes.ok && delRes.status !== 404) {
+      // BK9: laporkan kegagalan penghapusan agar pengguna tahu file lama masih ada.
+      const delRes = await fetch(`${DRIVE_API_URL}/${encodeURIComponent(file.id)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!delRes.ok && delRes.status !== 404) {
+        retentionFailed = true;
+        console.warn(`Gagal menghapus cadangan Drive lama (${file.id}): ${delRes.status}`, await delRes.text().catch(() => ''));
+      }
+    } catch (error) {
       retentionFailed = true;
-      console.warn(`Gagal menghapus cadangan Drive lama (${file.id}): ${delRes.status}`, await delRes.text().catch(() => ''));
+      console.warn('Upload berhasil, tetapi retensi Drive gagal:', error);
     }
-    } catch (error) { retentionFailed = true; console.warn('Upload berhasil, tetapi retensi Drive gagal:', error); }
   }
   if (retentionFailed) onRetentionWarning?.('Cadangan baru berhasil diunggah, tetapi sebagian cadangan lama gagal dibersihkan.');
 
-  // Update local record of last sync time to avoid conflicts on next sync
   return true;
 }
 
-// Daftar cadangan yang tersimpan di folder Drive, terbaru dulu. Menutup "loop"
-// pemulihan bencana: tanpa ini, satu-satunya cara ambil cadangan Drive adalah
-// mengunduh manual dari drive.google.com lalu impor JSON.
+// Titik pulih Drive. Arsip lama yang dikenali dari nama tetap bisa dipilih.
 export async function listDriveBackups(): Promise<DriveBackupFile[]> {
   const accessToken = await getAccessToken();
   if (!accessToken) throw new Error('TOKEN_EXPIRED');
 
   const folderId = await getAppFolder(accessToken);
-  if (!folderId) return [];
-
-  const listQuery = `'${folderId}' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'`;
-  const res = await fetch(`${DRIVE_API_URL}?q=${encodeURIComponent(listQuery)}&orderBy=createdTime desc&fields=files(id,name,createdTime,size)`, {
-    headers: { Authorization: `Bearer ${accessToken}` }
-  });
-  if (!res.ok) {
-    if (res.status === 401) throw new Error('TOKEN_EXPIRED');
-    console.error('Failed to list drive backups', await res.text().catch(() => ''));
-    throw new Error(`Gagal memuat daftar cadangan Drive: ${res.status}`);
-  }
-  const data = await res.json();
-  return (data.files || []) as DriveBackupFile[];
+  return (await readDriveBackups(accessToken, folderId)).map(backup => backup.file);
 }
 
 // Unduh satu file cadangan dari Drive lalu pulihkan. Deteksi gzip via magic bytes
