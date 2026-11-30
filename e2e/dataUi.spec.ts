@@ -397,7 +397,9 @@ test('Codex scrolls its toolbar away and shows the entire last card at desktop a
     await expect(list.getByRole('button', { name: 'Asisten AI', exact: true })).toBeInViewport({ ratio: 1 });
 
     await page.evaluate(() => {
-      window.dispatchEvent(new CustomEvent('semantic-indexing-progress', { detail: { type: 'embedding_start' } }));
+      window.dispatchEvent(new CustomEvent('semantic-indexing-progress', {
+        detail: { type: 'embedding_start', total: 1, completed: 0 },
+      }));
     });
     const indexing = page.getByRole('status').filter({ hasText: /Indexing Lore|Initializing AI models|Initializing semantic search/ });
     await expect(indexing).toBeInViewport({ ratio: 1 });

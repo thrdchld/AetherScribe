@@ -100,24 +100,28 @@ function getAcInstance(allCodex: CodexEntry[]): AhoCorasick {
 async function getEmbedder() {
   if (embedder) return embedder;
   if (!modelInitPromise) {
+    let isLoading = true;
     modelInitPromise = import('@xenova/transformers').then(({ pipeline, env }) => {
       env.allowLocalModels = false;
       env.backends.onnx.wasm.numThreads = 1;
       return pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', {
-        progress_callback: (info: any) => {
-          self.postMessage({ type: 'PROGRESS', payload: { type: 'model_download', info } });
+        progress_callback: (info: unknown) => {
+          if (isLoading) self.postMessage({ type: 'PROGRESS', payload: { type: 'model_download', info } });
         }
       });
+    }).then(model => {
+      isLoading = false;
+      embedder = model;
+      self.postMessage({ type: 'PROGRESS', payload: { type: 'model_ready' } });
+      return model;
+    }).catch(error => {
+      isLoading = false;
+      modelInitPromise = null;
+      self.postMessage({ type: 'PROGRESS', payload: { type: 'model_error' } });
+      throw error;
     });
   }
-  try {
-    embedder = await modelInitPromise;
-    return embedder;
-  } catch (err) {
-    // Jangan cache promise yang gagal — izinkan percobaan ulang pada panggilan berikutnya. (C2)
-    modelInitPromise = null;
-    throw err;
-  }
+  return modelInitPromise;
 }
 
 function dotProduct(a: Float32Array, b: Float32Array): number {

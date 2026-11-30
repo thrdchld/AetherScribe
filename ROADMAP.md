@@ -14,10 +14,6 @@ Seluruh paket P1 tercatat di [pekerjaan selesai](#pekerjaan-selesai).
 
 ### P2 — Pulihkan alur menulis dan pemulihan saat gagal
 
-#### Navigasi penyebutan Codex di ponsel · A17
-
-- [ ] [A17](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a17) Tempatkan indikator model agar tombol penyebutan Codex tetap bisa diketuk pada layar 390 × 844 saat model memuat atau gagal.
-
 #### Pengaturan ringkasan otomatis · A11
 
 - [ ] [A11 · pengaturan dan privasi](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a11) Jelaskan kapan dan bagian mana dari teks bab yang dikirim. Sediakan kontrol ringkasan latar dan uji bahwa prosesnya menghormati pilihan penulis serta mode lokal. Verifikasi kembali [perlindungan ringkasan manual](#papan-rencana-dan-ringkasan-manual).
@@ -99,6 +95,13 @@ Uji kegagalan cache dan jaringan dari pemilih model. Pastikan kegagalan katalog 
 <a id="audit-2026-11-09"></a>
 
 ## Pekerjaan selesai
+
+### Navigasi penyebutan Codex di ponsel
+
+- [A17](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a17) memberi
+  indikator model ruang di bawah area kerja pada layar sempit. Tombol
+  penyebutan dan detail tetap terjangkau saat model memuat atau gagal.
+  [Laporan verifikasi](docs/reports/audits/2026-11-30-navigasi-penyebutan-codex.md)
 
 ### Ekspor PDF dan EPUB
 

@@ -6,6 +6,8 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-11-30
 
+- Navigasi penyebutan Codex di ponsel tetap bisa diketuk saat model semantik
+  memuat atau gagal. Status model memakai ruang tersendiri di bawah area kerja.
 - Ekspor PDF dan EPUB membangun ulang prosa dari HTML dengan parser non-DOM.
   Format dasar dan teks dipertahankan, sementara gambar, atribut privat,
   dan markup di luar format prosa disaring dari berkas unduhan.

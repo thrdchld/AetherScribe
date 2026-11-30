@@ -223,7 +223,14 @@ test('chapter Codex reads details in the editor and highlights only confirmed me
   await expect(highlights).toHaveCount(0);
 });
 
-test('chapter Codex keeps the text highlighted while reading the manuscript on mobile', async ({ page }) => {
+test('chapter Codex keeps mobile mentions reachable while the model loads or fails', async ({ context, page }) => {
+  const modelRequest = Promise.withResolvers<void>();
+  const failDownload = Promise.withResolvers<void>();
+  await context.route('https://huggingface.co/**', async route => {
+    modelRequest.resolve();
+    await failDownload.promise;
+    await route.abort();
+  });
   await page.evaluate(async () => {
     const path = '/src/db.ts';
     const { db } = await import(path);
@@ -246,13 +253,54 @@ test('chapter Codex keeps the text highlighted while reading the manuscript on m
   await expect(highlights.first()).toHaveAttribute('data-id', 'Nara');
   await expect(highlights.first()).toHaveAttribute('contenteditable', 'false');
   await expect(highlights.first()).toBeInViewport();
-  await page.getByRole('button', { name: 'Penyebutan berikutnya' }).click();
+
+  const next = page.getByRole('button', { name: 'Penyebutan berikutnya' });
+  const previous = page.getByRole('button', { name: 'Penyebutan sebelumnya' });
+  const detail = page.getByRole('button', { name: 'Lihat detail Nara' });
+  const expectStatusBelowNavigation = async (label: string) => {
+    const status = page.getByRole('status').filter({ hasText: label });
+    await expect(status).toBeInViewport({ ratio: 1 });
+    const statusBox = await status.boundingBox();
+    for (const button of [next, previous, detail]) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+      const box = await button.boundingBox();
+      expect(box!.y + box!.height).toBeLessThanOrEqual(statusBox!.y);
+    }
+  };
+
+  try {
+    await page.evaluate(async () => {
+      const path = '/src/services/contextEngine.ts';
+      const { indexManuscript }: typeof import('../src/services/contextEngine') = await import(path);
+      await indexManuscript(1);
+    });
+    await modelRequest.promise;
+    await expectStatusBelowNavigation('Initializing AI models...');
+    await next.click();
+    await expect(page.getByText('2 dari 2 penyebutan')).toBeVisible();
+    await expect.poll(() => highlights.last().evaluate(element => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    })).toBe(true);
+  } finally {
+    failDownload.resolve();
+  }
+
+  await expectStatusBelowNavigation('Failed to load AI models.');
+  await previous.click();
+  await expect(page.getByText('1 dari 2 penyebutan')).toBeVisible();
+  await detail.click();
+  await expect(page.getByText('Penjaga mercusuar.')).toBeVisible();
+
+  await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent('semantic-indexing-progress', { detail: { type: 'model_ready' } }));
+  });
+  await page.getByRole('button', { name: 'Lihat di naskah' }).click();
+  await expectStatusBelowNavigation('Model loaded.');
+  await next.click();
   await expect(page.getByText('2 dari 2 penyebutan')).toBeVisible();
-  await expect.poll(() => highlights.last().evaluate(element => {
-    const { x, y, width, height } = element.getBoundingClientRect();
-    return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
-  })).toBe(true);
-  await page.getByRole('button', { name: 'Lihat detail Nara' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Model loaded.' })).toBeHidden();
+  await detail.click();
   await expect(page.getByText('Penjaga mercusuar.')).toBeVisible();
   await page.getByRole('button', { name: 'Tutup panel editor' }).click();
   await expect(highlights).toHaveCount(0);

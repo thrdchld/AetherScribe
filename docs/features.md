@@ -94,7 +94,9 @@ nama dan alias entri Codex yang terlihat. Klik nama entitas untuk membaca
 deskripsi, alias, dan detailnya langsung di sidebar editor. Semua penyebutan
 yang cocok secara pasti disorot di bab aktif. **Lihat di naskah** dan
 tombol panah berpindah antarpenyebutan. Pada layar sempit, panel meringkas
-ke tepi bawah saat penulis melihat naskah. Kembali ke daftar atau tutup panel
+ke tepi bawah saat penulis melihat naskah. Indikator pemuatan atau kegagalan
+model menempati baris tersendiri di bawah area kerja sehingga tombol panah
+dan detail tetap terjangkau. Kembali ke daftar atau tutup panel
 untuk menghapus sorotan sementara. Alias yang cocok dengan beberapa entri
 tetap tampil di daftar penyebutan ambigu. Cuplikan dalam daftar memilih
 teks sumber. **Cari di Codex novel** mencari nama atau alias di seluruh Codex

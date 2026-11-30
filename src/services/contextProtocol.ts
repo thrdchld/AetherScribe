@@ -42,6 +42,7 @@ export type ContextRequest<K extends ContextTaskType = ContextTaskType> = { [T i
 export type ContextWorkerMessage = ContextRequest | { type: 'CANCEL'; payload: { cancelId: number } } | { type: 'INDEX_MANUSCRIPT'; payload: { projectId: number; chapters: { id: number; content: string }[] } };
 export type ContextProgress =
  | { type: 'model_download'; info: unknown }
+ | { type: 'model_ready' | 'model_error' }
  | { type: 'embedding_start' | 'embedding_progress' | 'manuscript_index_progress'; total: number; completed: number }
  | { type: 'embedding_done' }
  | { type: 'embedding_error' | 'manuscript_index_error'; message: string }
@@ -103,7 +104,7 @@ export function isContextProgress(value: unknown): value is ContextProgress {
   if (!record(value)) return false;
   switch (value.type) {
     case 'model_download': return 'info' in value;
-    case 'embedding_done': return true;
+    case 'model_ready': case 'model_error': case 'embedding_done': return true;
     case 'embedding_error': case 'manuscript_index_error': return text(value.message);
     case 'embedding_start': case 'embedding_progress': case 'manuscript_index_progress': return finite(value.total) && finite(value.completed);
     case 'manuscript_index_start': return finite(value.total) && finite(value.completed) && finite(value.totalChunks);
