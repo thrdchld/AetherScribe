@@ -57,6 +57,94 @@ test.beforeEach(async ({ context, page, baseURL }) => {
   });
 });
 
+async function openOutline(page: Page) {
+  await page.evaluate(() => localStorage.setItem('aether_view_mode', 'outline'));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Papan Rencana' })).toBeVisible();
+}
+
+const readOutlineChapter = (page: Page) => page.evaluate(async () => {
+  const path = '/src/db.ts';
+  const { db }: DbModule = await import(path);
+  return db.chapters.get(1);
+});
+
+test('A01 saves title, POV, word goal and manual summary from the board across reloads', async ({ page }) => {
+  await openOutline(page);
+  const title = page.getByRole('textbox', { name: 'Judul bab', exact: true }).first();
+  const pov = page.getByRole('textbox', { name: 'POV', exact: true }).first();
+  const goal = page.getByRole('textbox', { name: 'Target kata', exact: true }).first();
+  const summary = page.getByRole('textbox', { name: 'Rangkuman bab', exact: true }).first();
+  await title.fill('Pembukaan baru');
+  await pov.fill('Nara');
+  await goal.fill('1200');
+  await summary.fill('Nara membawa surat ke dermaga.');
+  await expect.poll(() => readOutlineChapter(page)).toMatchObject({
+    title: 'Pembukaan baru', pov: 'Nara', wordGoal: 1200, summary: 'Nara membawa surat ke dermaga.',
+    content: '<p>Awal cerita.</p><p>Kutipan asli.</p>', lastModified: 1,
+  });
+  await page.reload();
+  await expect(title).toHaveValue('Pembukaan baru');
+  await expect(pov).toHaveValue('Nara');
+  await expect(goal).toHaveValue('1200');
+  await expect(summary).toHaveValue('Nara membawa surat ke dermaga.');
+
+  for (const invalid of ['-1', '1.5', '9007199254740992']) {
+    await goal.fill(invalid);
+    await expect(goal).toHaveAttribute('aria-invalid', 'true');
+    await expect(goal).toHaveValue(invalid);
+    expect((await readOutlineChapter(page))?.wordGoal).toBe(1200);
+  }
+  await goal.fill('9007199254740991');
+  await expect.poll(async () => (await readOutlineChapter(page))?.wordGoal).toBe(Number.MAX_SAFE_INTEGER);
+  await goal.fill('');
+  await pov.fill('');
+  await summary.fill('');
+  await expect.poll(() => readOutlineChapter(page)).toMatchObject({ wordGoal: 0, pov: '', summary: '' });
+  await page.reload();
+  await expect(pov).toHaveValue('');
+  await expect(goal).toHaveValue('');
+  await expect(summary).toHaveValue('');
+});
+
+test('A01 keeps a failed summary draft editable across board layouts and retries the same draft', async ({ page }) => {
+  await openOutline(page);
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: DbModule = await import(path);
+    const fail = (changes: object) => {
+      if (Object.hasOwn(changes, 'summary')) throw new DOMException('Injected quota failure', 'QuotaExceededError');
+    };
+    db.chapters.hook('updating', fail);
+    Reflect.set(window, 'allowOutlineUpdate', () => db.chapters.hook('updating').unsubscribe(fail));
+  });
+  const summary = page.getByRole('textbox', { name: 'Rangkuman bab', exact: true }).first();
+  const note = 'Draf ini masih bisa disalin.';
+  await summary.fill(note);
+  await expect(page.getByRole('alert').filter({ hasText: 'Draf belum tersimpan' })).toBeVisible();
+  await expect(summary).toHaveValue(note);
+  expect((await readOutlineChapter(page))?.summary).toBeUndefined();
+  await page.getByRole('button', { name: 'Papan', exact: true }).click();
+  await page.getByText(note, { exact: true }).click();
+  await expect(summary).toHaveValue(note);
+
+  await page.evaluate(() => Reflect.get(window, 'allowOutlineUpdate')());
+  await page.getByRole('button', { name: 'Coba simpan lagi' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Draf belum tersimpan' })).toHaveCount(0);
+  await expect.poll(async () => (await readOutlineChapter(page))?.summary).toBe(note);
+  await page.reload();
+  await expect(summary).toHaveValue(note);
+});
+
+test('A01 preserves native drag and drop for outline cards', async ({ page }) => {
+  await openOutline(page);
+  const cards = page.locator('main [draggable="true"]').filter({ has: page.getByRole('textbox', { name: 'Judul bab', exact: true }) });
+  await expect(cards).toHaveCount(2);
+  await cards.first().dragTo(cards.last());
+  await expect.poll(async () => (await readOutlineChapter(page))?.order).toBe(1);
+  await expect(cards.last().getByRole('textbox', { name: 'Judul bab', exact: true })).toHaveValue('Pembukaan');
+});
+
 async function seedCodexFacts(page: Page, mode: 'codex' | 'write') {
   await page.evaluate(async mode => {
     localStorage.setItem('aether_view_mode', mode);

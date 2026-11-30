@@ -29,10 +29,20 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, countWords } from '@/src/lib/utils';
 import { STATUS_COLORS, STATUS_DOTS } from '@/src/lib/constants';
-import { useChapterManagement } from '@/src/features/chapters/hooks/useChapterManagement';
+import {
+  OUTLINE_DRAFT_FIELDS, useChapterManagement, type OutlineDraft, type OutlineField,
+} from '@/src/features/chapters/hooks/useChapterManagement';
 import { useChapterDragAndDrop } from '@/src/features/chapters/hooks/useChapterDragAndDrop';
 import { useNavigation } from '@/src/contexts/NavigationContext';
-import { ChapterAct } from '@/src/types';
+import { chapterIdentity, type ChapterPatch } from '@/src/lib/chapterContracts';
+import type { Chapter, ChapterAct } from '@/src/types';
+
+const outlineFieldLabels: Record<OutlineField, string> = {
+  title: 'Judul bab',
+  pov: 'POV',
+  wordGoal: 'Target kata',
+  summary: 'Rangkuman bab',
+};
 
 const STATUS_LANES: { id: 'outline' | 'draft' | 'edit' | 'polish' | 'done'; label: string; description: string; colorClass: string }[] = [
   { id: 'outline', label: 'Kerangka', description: 'Struktur ide & plot cerita', colorClass: 'border-t-2 border-slate-300 dark:border-slate-700' },
@@ -63,7 +73,7 @@ interface OutlinePanelProps {
 }
 
 export function OutlinePanel({ projectId }: OutlinePanelProps) {
-  const { chapters, deleteConfirmId, updateField, deleteChapter, addChapter } = useChapterManagement(projectId);
+  const { chapters, deleteConfirmId, drafts, saveField, updateMetadata, deleteChapter, addChapter } = useChapterManagement(projectId);
   const { draggedId, handleDragStart, handleDragEnd, handleDragOver, handleDrop } = useChapterDragAndDrop(projectId);
   const { setActiveChapterId, setViewMode } = useNavigation();
 
@@ -120,12 +130,14 @@ export function OutlinePanel({ projectId }: OutlinePanelProps) {
     const draggedChapter = chapters.find(c => c.id === draggedId);
     if (draggedChapter) {
       if (kanbanDimension === 'status') {
-        if (draggedChapter.status !== laneId) {
-          await updateField(draggedId, 'status', laneId);
+        const lane = STATUS_LANES.find(candidate => candidate.id === laneId);
+        if (lane && draggedChapter.status !== lane.id) {
+          await updateMetadata(draggedId, { status: lane.id });
         }
       } else {
-        if ((draggedChapter.act || 'unassigned') !== laneId) {
-          await updateField(draggedId, 'act', laneId);
+        const lane = ACT_LANES.find(candidate => candidate.id === laneId);
+        if (lane && (draggedChapter.act || 'unassigned') !== lane.id) {
+          await updateMetadata(draggedId, { act: lane.id });
         }
       }
     }
@@ -416,7 +428,9 @@ export function OutlinePanel({ projectId }: OutlinePanelProps) {
                     onDragOver={handleDragOver}
                     onDrop={(e, id) => handleDrop(e, id, { adoptStatus: false })}
                     onDragEnd={handleDragEnd}
-                    onUpdateField={updateField}
+                    draft={drafts[chapterIdentity(chapter)]}
+                    onSaveField={saveField}
+                    onUpdateMetadata={updateMetadata}
                     onDelete={deleteChapter}
                     onDirectEdit={() => {
                       setActiveChapterId(chapter.id!);
@@ -503,7 +517,9 @@ export function OutlinePanel({ projectId }: OutlinePanelProps) {
                             onDragOver={handleDragOver}
                             onDrop={handleDrop}
                             onDragEnd={handleDragEnd}
-                            onUpdateField={updateField}
+                            draft={drafts[chapterIdentity(chapter)]}
+                            onSaveField={saveField}
+                            onUpdateMetadata={updateMetadata}
                             onDelete={deleteChapter}
                             onDirectEdit={() => {
                               setActiveChapterId(chapter.id!);
@@ -553,7 +569,7 @@ function EmptyState({ view, onAdd }: { view: string, onAdd: () => void }) {
 
 /* COMPONENT: CHAPTER CARD */
 interface ChapterCardProps {
-  chapter: any;
+  chapter: Chapter;
   index: number;
   isCompactView?: boolean;
   draggedId: number | null;
@@ -563,7 +579,9 @@ interface ChapterCardProps {
   onDragOver: (e: React.DragEvent) => void;
   onDrop: (e: React.DragEvent, targetId: number) => void;
   onDragEnd: (e: React.DragEvent) => void;
-  onUpdateField: (id: number, field: string, value: any) => void;
+  draft?: OutlineDraft;
+  onSaveField: (id: number, field: OutlineField, value: string) => Promise<void>;
+  onUpdateMetadata: (id: number, patch: Pick<ChapterPatch, 'status' | 'act'>) => Promise<void>;
   onDelete: (id: number) => void;
   onDirectEdit: () => void;
 }
@@ -579,12 +597,21 @@ function ChapterCard({
   onDragOver,
   onDrop,
   onDragEnd,
-  onUpdateField,
+  draft,
+  onSaveField,
+  onUpdateMetadata,
   onDelete,
   onDirectEdit
 }: ChapterCardProps) {
+  const chapterId = chapterIdentity(chapter);
+  const summary = draft?.summary?.value ?? chapter.summary ?? '';
+  const errors = OUTLINE_DRAFT_FIELDS.flatMap(field => {
+    const edit = draft?.[field];
+    return edit?.error ? [{ field, edit }] : [];
+  });
   const wordCount = useMemo(() => countWords(chapter.content || ''), [chapter.content]);
-  const progressPercent = chapter.wordGoal ? Math.min(100, Math.round((wordCount / chapter.wordGoal) * 100)) : 0;
+  const wordGoal = chapter.wordGoal ?? 0;
+  const progressPercent = wordGoal ? Math.min(100, Math.round((wordCount / wordGoal) * 100)) : 0;
 
   // Local Collapsed override state
   const [localExpanded, setLocalExpanded] = useState<boolean | null>(null);
@@ -601,10 +628,10 @@ function ChapterCard({
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ delay: Math.min(6, index) * 0.04 }}
       draggable
-      onDragStart={(e: any) => onDragStart(e, chapter.id!)}
+      onDragStartCapture={e => onDragStart(e, chapterId)}
       onDragOver={onDragOver}
-      onDrop={(e: any) => onDrop(e, chapter.id!)}
-      onDragEnd={onDragEnd as any}
+      onDrop={e => onDrop(e, chapterId)}
+      onDragEndCapture={onDragEnd}
       className={cn(
         "group bg-white dark:bg-slate-950 border rounded-xl shadow-sm hover:shadow-md transition-all flex flex-col relative overflow-hidden",
         isCurrentDragged 
@@ -625,8 +652,10 @@ function ChapterCard({
           </div>
           <input 
             className="font-bold text-slate-950 dark:text-slate-100 focus:outline-none border border-transparent focus:border-indigo-400 focus:bg-indigo-50/50 dark:focus:bg-indigo-950/30 hover:border-slate-200 dark:hover:border-slate-800 bg-transparent px-2 py-1 rounded truncate w-full text-sm font-serif transition-colors"
-            value={chapter.title}
-            onChange={(e) => onUpdateField(chapter.id!, 'title', e.target.value)}
+            value={draft?.title?.value ?? chapter.title}
+            onChange={e => void onSaveField(chapterId, 'title', e.target.value)}
+            aria-label={outlineFieldLabels.title}
+            aria-invalid={!!draft?.title?.error}
             onPointerDown={(e) => e.stopPropagation()}
             onKeyDown={(e) => e.stopPropagation()}
             placeholder="Judul Bab..."
@@ -645,7 +674,10 @@ function ChapterCard({
         <div className="relative">
           <select 
             value={chapter.status || 'outline'}
-            onChange={(e) => onUpdateField(chapter.id!, 'status', e.target.value)}
+            onChange={e => {
+              const selection = STATUS_LANES.find(lane => lane.id === e.target.value);
+              if (selection) void onUpdateMetadata(chapterId, { status: selection.id });
+            }}
             className={cn(
               "text-[10px] uppercase font-bold tracking-wider pl-2.5 pr-6 py-1 rounded-md outline-none border hover:shadow-sm cursor-pointer select-none transition-all appearance-none",
               STATUS_COLORS[chapter.status || 'outline'],
@@ -665,7 +697,10 @@ function ChapterCard({
         <div className="relative">
           <select 
             value={chapter.act || 'unassigned'}
-            onChange={(e) => onUpdateField(chapter.id!, 'act', e.target.value)}
+            onChange={e => {
+              const selection = ACT_LANES.find(lane => lane.id === e.target.value);
+              if (selection) void onUpdateMetadata(chapterId, { act: selection.id });
+            }}
             className={cn(
               "text-[10px] uppercase font-bold tracking-wider pl-2.5 pr-6 py-1 rounded-md outline-none border hover:shadow-sm cursor-pointer select-none transition-all appearance-none",
               "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300",
@@ -687,8 +722,10 @@ function ChapterCard({
           <input 
             className="bg-transparent text-[10px] font-bold text-slate-700 dark:text-slate-400 focus:outline-none w-full placeholder:text-slate-400 dark:placeholder:text-slate-600 uppercase tracking-widest truncate"
             placeholder="POV"
-            value={chapter.pov || ''}
-            onChange={(e) => onUpdateField(chapter.id!, 'pov', e.target.value)}
+            aria-label={outlineFieldLabels.pov}
+            aria-invalid={!!draft?.pov?.error}
+            value={draft?.pov?.value ?? chapter.pov ?? ''}
+            onChange={e => void onSaveField(chapterId, 'pov', e.target.value)}
           />
         </div>
 
@@ -716,9 +753,11 @@ function ChapterCard({
           <input 
             className="bg-transparent text-[10px] font-bold text-slate-700 dark:text-slate-400 focus:outline-none w-full placeholder:text-slate-400 dark:placeholder:text-slate-600 font-mono"
             placeholder="TARGET"
-            type="number"
-            value={chapter.wordGoal || ''}
-            onChange={(e) => onUpdateField(chapter.id!, 'wordGoal', parseInt(e.target.value) || 0)}
+            inputMode="numeric"
+            aria-label={outlineFieldLabels.wordGoal}
+            aria-invalid={!!draft?.wordGoal?.error}
+            value={draft?.wordGoal?.value ?? (wordGoal ? String(wordGoal) : '')}
+            onChange={e => void onSaveField(chapterId, 'wordGoal', e.target.value)}
           />
         </div>
       </div>
@@ -750,8 +789,10 @@ function ChapterCard({
               <textarea 
                 className="w-full text-[13px] text-slate-700 dark:text-slate-300 bg-slate-50/80 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-800/80 rounded-lg p-2.5 resize-none focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-100 transition-all font-serif italic min-h-[96px] max-h-[160px] leading-relaxed shadow-inner"
                 placeholder="Rincian peristiwa narasi di bab ini..."
-                value={chapter.summary || ''}
-                onChange={(e) => onUpdateField(chapter.id!, 'summary', e.target.value)}
+                aria-label={outlineFieldLabels.summary}
+                aria-invalid={!!draft?.summary?.error}
+                value={summary}
+                onChange={e => void onSaveField(chapterId, 'summary', e.target.value)}
               />
             </motion.div>
           ) : (
@@ -760,18 +801,29 @@ function ChapterCard({
               className="group/summary bg-slate-50/50 hover:bg-slate-100/50 dark:bg-slate-900/30 dark:hover:bg-slate-900/60 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 rounded-lg p-2.5 cursor-pointer transition-all"
             >
               <span className="text-[12px] text-slate-500 dark:text-slate-400 font-serif italic line-clamp-2 group-hover/summary:text-slate-700 dark:group-hover/summary:text-slate-300 select-none">
-                {chapter.summary || "Klik untuk menambahkan ringkasan plot bab..."}
+                {summary || "Klik untuk menambahkan ringkasan plot bab..."}
               </span>
             </div>
           )}
         </AnimatePresence>
       </div>
 
+      {errors.map(({ field, edit }) => (
+        <div key={field} className="space-y-1 rounded-md bg-rose-50 px-2 py-1.5 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+          <p role="alert">{outlineFieldLabels[field]} · {edit.error}</p>
+          {edit.retryable && (
+            <button type="button" className="font-semibold underline" onClick={() => void onSaveField(chapterId, field, edit.value)}>
+              Coba simpan lagi
+            </button>
+          )}
+        </div>
+      ))}
+
       {/* FOOTER: CARD ACTIONS (EDIT SHORTCUT & DELETE BUTTON) */}
       <div className="flex items-center justify-between border-t border-slate-100 dark:border-slate-800/80 pt-3 mt-auto">
         {/* Word goal progress indicator tiny bar */}
         <div className="flex-1 min-w-0 pr-4">
-          {chapter.wordGoal > 0 ? (
+          {wordGoal > 0 ? (
             <div className="space-y-1.5">
               <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 dark:text-slate-400 select-none uppercase tracking-wide font-mono">
                 <span>Target: {progressPercent}%</span>

@@ -228,6 +228,7 @@ export interface Chapter {
   projectId: number;
   title: string;
   summary?: string;
+  /** Waktu simpan manual atau revisi konten sumber untuk ringkasan AI bertanda hash. */
   summaryUpdatedAt?: number;
   /** SHA-256 konten sumber ringkasan; field inert, ikut backup/impor. */
   summarySourceHash?: string;

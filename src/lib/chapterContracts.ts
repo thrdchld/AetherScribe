@@ -3,7 +3,15 @@ import { requestId } from '@/src/lib/dataContracts';
 import { chapterFromRecord } from './chapterRecord';
 export type PersistedChapter = Chapter & { id: number };
 export type ChapterCreateInput = Omit<Chapter, 'id'> & { id?: never; listMetadata?: never };
-export type ChapterPatch = Partial<Pick<Chapter, 'title' | 'status' | 'act' | 'tension'>>;
+export const CHAPTER_PATCH_FIELDS = ['title', 'status', 'act', 'tension', 'pov', 'wordGoal', 'summary'] satisfies (keyof Chapter)[];
+export type ChapterPatch = Partial<Pick<Chapter, (typeof CHAPTER_PATCH_FIELDS)[number]>>;
+
+export function hasManualChapterSummary(chapter: Chapter): boolean {
+  const hasAIProvenance = /^[a-f0-9]{64}$/.test(chapter.summarySourceHash ?? '');
+  // Pembaruan manual menyimpan waktu meskipun penulis mengosongkan ringkasan.
+  return !hasAIProvenance && chapter.summary !== undefined &&
+    (chapter.summary !== '' || chapter.summaryUpdatedAt !== undefined);
+}
 /** A JSON backup carries the original ID for relation remapping. */
 export type ChapterExportRecord = PersistedChapter & { listMetadata?: never };
 

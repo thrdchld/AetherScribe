@@ -6,6 +6,9 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-11-30
 
+- Papan Rencana menyimpan POV, target kata, dan ringkasan. Draf yang gagal
+  disimpan tetap bisa disunting dan dicoba lagi. Ringkasan manual, termasuk
+  yang sengaja dikosongkan, terlindung dari pembaruan otomatis.
 - Diskusi AI, Nova, Snippet, dan Lokakarya mengikuti pilihan penyedia penulis
   dengan kunci sesi, persisten, atau server lokal. Jika akses hilang, aplikasi
   meminta penulis memilih penyedia atau memulihkan akses sebelum mengirim.

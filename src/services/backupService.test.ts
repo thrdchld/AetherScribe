@@ -8,7 +8,8 @@ import { readBackupFile, readBackupResponse, readBoundedStream } from '@/src/lib
 import { dataUrlToBlob } from '@/src/lib/blobCodec';
 import { BACKUP_TABLES, TABLE_CATALOG, type BackupTableName } from '@/src/lib/tableCatalog';
 import { dexieChapterStorage } from '@/src/adapters/dexieChapterStorage';
-import { changeChapters, restoreChapterSnapshot } from './chapterOperations';
+import { changeChapters, restoreChapterSnapshot, updateChapter } from './chapterOperations';
+import { hasManualChapterSummary } from '@/src/lib/chapterContracts';
 import { addCodexEntry, updateCodexEntry } from './codexOperations';
 import { deleteCodexEntry, deleteProjectData } from './entityDeletion';
 import { readPortableBackup } from '@/src/lib/portableBackup';
@@ -17,6 +18,15 @@ import { saveNovelNote } from './novelNotes';
 
 const image = 'data:image/png;base64,iVBORw0KGgo=';
 const otherImage = 'data:image/png;base64,iVBORw0KGgox';
+
+it('keeps outline metadata and an explicitly cleared summary through a project backup round trip', async () => {
+  await updateChapter(1, { pov: 'Nara', wordGoal: 1500, summary: '' });
+  const archived = await backupService.collectProjectData(1);
+  const { projectId } = await backupService.importProjectData(archived);
+  const restored = await db.chapters.where('projectId').equals(projectId).first();
+  expect(restored).toMatchObject({ pov: 'Nara', wordGoal: 1500, summary: '', summaryUpdatedAt: expect.any(Number) });
+  expect(restored && hasManualChapterSummary(restored)).toBe(true);
+});
 
 it('preserves shared notes through backup, remaps their chapters, and detaches deleted chapters', async () => {
   const second = (await changeChapters(1, 'add'))!;

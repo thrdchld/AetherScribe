@@ -83,13 +83,14 @@ relasi tetap perlu divalidasi dan dipetakan ulang bila ikut impor.
   - `projectId` | `number` | Tidak | - | FK ke `projects.id`
   - `title` | `string` | Tidak | - | Judul bab
   - `summary` | `string` | Ya | `undefined` | Ringkasan isi bab (dihasilkan AI/manual)
-  - `summaryUpdatedAt` | `number` | Ya | `undefined` | Timestamp pembaharuan ringkasan
+  - `summaryUpdatedAt` | `number` | Ya | `undefined` | Waktu simpan manual, atau revisi sumber untuk ringkasan otomatis
+  - `summarySourceHash` | `string` | Ya | `undefined` | SHA-256 sumber ringkasan otomatis. Simpan manual menghapus hash, termasuk saat ringkasan dikosongkan.
   - `content` | `string` | Tidak | `""` | Teks isi naskah bab (HTML TipTap)
   - `order` | `number` | Tidak | `0` | Urutan bab dalam novel
   - `lastModified` | `number` | Tidak | `Date.now()` | Timestamp terakhir diedit
   - `status` | `'outline'|'draft'|'edit'|'polish'|'done'` | Ya | `'draft'` | Status siklus hidup bab
   - `pov` | `string` | Ya | `undefined` | Tokoh sudut pandang utama (Point of View)
-  - `wordGoal` | `number` | Ya | `undefined` | Target jumlah kata untuk bab ini
+  - `wordGoal` | `number` | Ya | `undefined` | Target kata per bab. Papan Rencana menyimpan bilangan bulat aman nonnegatif, dengan 0 untuk target kosong.
   - `tension` | `1|2|3|4|5` | Ya | `undefined` | Field inert: tingkat tensi dramatik (1=tenang, 5=klimaks)
   - `act` | `'act-1'|'act-2a'|'act-2b'|'act-3'|'unassigned'` | Ya | `undefined` | Field inert: babak naratif bab
 - **Relasi:** FK `projectId` -> `projects.id`

@@ -117,7 +117,7 @@ export function MainView() {
           {viewMode === 'outline' && projectId && (
             <ViewContainer key="outline" className="z-20">
               <Suspense fallback={<LoadingFallback />}>
-                <OutlinePanel projectId={projectId} />
+                <OutlinePanel key={projectId} projectId={projectId} />
               </Suspense>
             </ViewContainer>
           )}

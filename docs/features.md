@@ -52,6 +52,10 @@ Referensi fitur AetherScribe, file implementasi, tabel database, dan kontrak tek
   kemunculan lewat `plotPromises.ts`.
 
 ## Manajemen Bab & Papan Babak (Kanban Act)
+- **A01:** Judul, POV, target kata, dan ringkasan disimpan saat diedit di
+  Papan Rencana. Target menerima bilangan bulat aman dan kolom kosong
+  menghapus target. Saat simpan gagal, draf tetap dapat disunting dan
+  disalin di Papan Rencana, termasuk setelah berpindah antara Grid dan Papan.
 - **F11:** Penghapusan pada ChapterList dan papan outline memakai service domain yang sama. Snapshot/indeks bab ikut dihapus; timeline, chat dan janji plot tetap ada dengan tautan bab dilepas. Urutan sisa bab tetap dinormalisasi atomik. Penghapusan peta, Codex, dan proyek juga memakai `entityDeletion.ts`; kebijakan retensi/unlink lengkap ada di [database](database.md).
 - **Perbaikan F06:** ChapterList memakai tipe metadata tanpa content. Duplikasi melakukan flush editor sebelum membaca entitas lengkap dari DB, menyalin HTML/metadata ke ID baru dan menempatkannya sesudah sumber. Operasi daftar memakai `chapterOperations.ts`: urutan awal order lalu ID, dinormalisasi 0..N-1 dalam transaksi pada tambah/hapus/duplikasi/perpindahan. Kegagalan transaksi rollback; kegagalan flush membatalkan duplikasi dan ditampilkan melalui toast. Relasi/snapshot/chat bab tidak ikut digandakan; cleanup referensi saat delete ditangani service F11.
 - **Deskripsi:** Pengorganisasian bab naskah dengan drag-and-drop reordering, penetapan status draf, target kata per bab, dan visualisasi babak naratif (Act I, II-A, II-B, III).
@@ -655,7 +659,17 @@ Izin langsung dipersist lewat useAISettings dan dibaca ulang sebelum setiap disp
 
 ## Ringkasan Otomatis dan Metrik AI (F29/F13)
 
-Ringkasan otomatis menyimpan summarySourceHash (SHA-256 seluruh HTML sumber) dan summaryUpdatedAt memakai lastModified versi sumber, bukan waktu request selesai. Setelah respons AI, transaksi chapters memeriksa content, lastModified, projectId dan nilai summary/timestamp yang dibaca sebelum request. Bab berubah, dihapus, atau ringkasannya diedit manual saat request berlangsung membuat hasil dibuang. Request bersamaan untuk bab yang sama ditahan inFlight. Tidak ada loop retry otomatis saat mengetik; pemicu perpindahan bab berikutnya dapat merangkum ulang. Ringkasan legacy tanpa hash diverifikasi ulang melalui regenerasi saat memenuhi syarat; batas input prompt 15.000 karakter tetap berlaku.
+Ringkasan otomatis menyimpan `summarySourceHash` (SHA-256 seluruh HTML sumber)
+dan mencatat revisi sumber di `summaryUpdatedAt`. Ringkasan manual menghapus
+hash dan mencatat waktu simpan, termasuk saat penulis mengosongkannya.
+Ringkasan lama berisi teks tanpa hash yang valid dipertahankan sebagai
+ringkasan manual. Bab dengan ringkasan manual dilewati sebelum panggilan AI.
+Setelah respons, transaksi `chapters` memeriksa kepemilikan ringkasan lagi
+serta mencocokkan proyek, konten, revisi, dan metadata ringkasan dari awal
+permintaan. Bab yang berubah atau dihapus membuat hasil dibuang.
+Permintaan bersamaan untuk bab yang sama ditahan oleh `inFlight`. Perpindahan
+bab berikutnya dapat memperbarui ringkasan AI bertanda hash. Batas input
+prompt tetap 15.000 karakter.
 
 F13: temperature 0 dipertahankan pada payload Claude, Gemini, dan OpenAI-compatible; hanya null/undefined memakai default 0,7. Usage Claude digabung oleh parser SSE dari message_start hingga message_stop; perhitungan prompt menjumlah input + cache-read + cache-creation, dan angka token nol tidak diganti estimasi. Pemeriksaan parameter ini tidak menggantikan batas model/provider; belum memakai provider nyata.
 

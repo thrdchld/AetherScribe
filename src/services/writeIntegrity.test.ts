@@ -49,6 +49,22 @@ it('accepts one of two concurrent chapter edits based on the same saved content'
   expect((await db.chapters.get(1))?.content).toBe(edits[winner]);
 });
 
+it('A01 saves outline metadata without changing the manuscript revision and rejects invalid word goals', async () => {
+  await updateChapter(1, { title: 'Bab baru', pov: 'Nara', wordGoal: 1200, summary: 'Nara membuka gerbang.' });
+  expect(await db.chapters.get(1)).toMatchObject({
+    title: 'Bab baru', pov: 'Nara', wordGoal: 1200, summary: 'Nara membuka gerbang.',
+    content: '<p>Naskah asli</p>', lastModified: 1,
+  });
+  for (const wordGoal of [-1, 1.5, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    await expect(updateChapter(1, { wordGoal, pov: 'Perubahan lain' })).rejects.toThrow();
+  }
+  expect(await db.chapters.get(1)).toMatchObject({ pov: 'Nara', wordGoal: 1200 });
+  await updateChapter(1, { pov: '', wordGoal: Number.MAX_SAFE_INTEGER });
+  expect(await db.chapters.get(1)).toMatchObject({ pov: '', wordGoal: Number.MAX_SAFE_INTEGER });
+  await updateChapter(1, { wordGoal: 0 });
+  expect((await db.chapters.get(1))?.wordGoal).toBe(0);
+});
+
 it('assigns distinct content revisions to a save and a snapshot restore even when the device clock is behind', async () => {
   const original = '<p>Naskah asli</p>';
   const priorRevision = Date.now() + 60_000;

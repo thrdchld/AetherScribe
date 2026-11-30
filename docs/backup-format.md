@@ -137,7 +137,10 @@ Teks naskah, isi pesan, judul, dan slug kategori dipertahankan sebagai string.
 
 `timestamp`, `createdAt`, `updatedAt`, `lastOpened`, `lastModified`,
 `lastMessageAt`, dan waktu pesan memakai milidetik sejak epoch Unix.
-`summaryUpdatedAt` menyimpan `lastModified` sumber ringkasan.
+`summaryUpdatedAt` menyimpan `lastModified` sumber untuk ringkasan otomatis
+bertanda `summarySourceHash`. Ringkasan manual menyimpan waktu simpan dan
+menghapus hash. Arsip mempertahankan waktu simpan ini ketika ringkasan
+sengaja dikosongkan, sehingga perlindungannya tetap berlaku setelah impor.
 `dailyLog` memakai kunci tanggal lokal `YYYY-MM-DD`. Tanggal dunia fiksi
 memakai objek `WorldDate` dengan `era` (indeks mulai 0), `year`, `month`,
 dan `day` (mulai 1). `eventDate` lama tetap berupa label bebas.

@@ -1,4 +1,5 @@
 import { readChapter } from '@/src/services/chapterQueries';
+import { hasManualChapterSummary } from '@/src/lib/chapterContracts';
 import { useEffect, useRef } from 'react';
 import { useNavigation } from '@/src/contexts/NavigationContext';
 import { saveGeneratedSummary } from '@/src/services/chapterOperations';
@@ -65,13 +66,10 @@ export async function summarizeChapterBackground(chapterId: number) {
   inFlight.add(chapterId);
   try {
     const chapter = await readChapter(chapterId);
-    if (!chapter || !chapter.content || chapter.content.trim().length < 50) {
-      return; // Too short to summarize
-    }
+    if (!chapter?.content || hasManualChapterSummary(chapter) || chapter.content.trim().length < 50) return;
 
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(chapter.content));
     const sourceHash = Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, '0')).join('');
-    // Legacy summaries without a source hash are revalidated by regeneration.
     if (chapter.summarySourceHash === sourceHash && chapter.summaryUpdatedAt !== undefined && chapter.summaryUpdatedAt >= chapter.lastModified) {
       return; // Already up to date
     }

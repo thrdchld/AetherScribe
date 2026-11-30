@@ -189,8 +189,9 @@ Untuk menjaga antarmuka penulisan tetap mulus (60 FPS) tanpa terblokir (*zero UI
 - Kutipan balasan yang dibawa ke Lokakarya ikut dalam prompt pengguna saat
   mengirim pesan dan melakukan regenerasi. Kutipan tetap utuh saat konteks
   draf diringkas dan berada di luar instruksi sistem serta cache lore.
-- Saat menyimpan ringkasan otomatis, pakai hash isi sumber dan commit
-  bersyarat di transaksi. Pertahankan nilai nol yang valid pada pengaturan
+- Lewati ringkasan manual sebelum meminta ringkasan otomatis. Saat menyimpan
+  hasil otomatis, pakai hash isi sumber dan periksa kembali status manual
+  dalam transaksi. Pertahankan nilai nol yang valid pada pengaturan
   suhu dan metrik usage. [Ringkasan dan metrik](features.md#ringkasan-otomatis-dan-metrik-ai-f29f13)
 
 ### Kontrak panel pengaturan

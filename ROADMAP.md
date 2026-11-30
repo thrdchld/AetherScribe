@@ -10,11 +10,6 @@ Paket dari audit 30 November 2026 berikut menunggu penjadwalan. Urutan yang disa
 
 ### P1 — Lindungi cadangan, naskah, dan pilihan penulis
 
-#### Papan Rencana · A01 + perlindungan ringkasan manual dari A11
-
-- [ ] [A01](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a01) Perbaiki penyimpanan POV, target kata, dan ringkasan di Papan Rencana. Ketiganya harus bertahan setelah muat ulang, dan draf tetap tersedia jika simpan gagal.
-- [ ] [A11 · perlindungan ringkasan manual](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a11) Kerjakan bersama A01. Pastikan ringkasan manual yang sudah tersimpan tetap utuh, termasuk saat hasil ringkasan otomatis tiba belakangan.
-
 #### Ekspor PDF dan EPUB · A04
 
 - [ ] [A04](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a04) Batasi markup dari arsip impor saat membuat PDF dan EPUB. Uji bahwa elemen di luar format prosa disaring dan format tulisan yang didukung tetap utuh.
@@ -27,7 +22,7 @@ Paket dari audit 30 November 2026 berikut menunggu penjadwalan. Urutan yang disa
 
 #### Pengaturan ringkasan otomatis · A11
 
-- [ ] [A11 · pengaturan dan privasi](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a11) Jelaskan kapan dan bagian mana dari teks bab yang dikirim. Sediakan kontrol ringkasan latar dan uji bahwa prosesnya menghormati pilihan penulis serta mode lokal. Verifikasi kembali perlindungan ringkasan manual dari paket A01.
+- [ ] [A11 · pengaturan dan privasi](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a11) Jelaskan kapan dan bagian mana dari teks bab yang dikirim. Sediakan kontrol ringkasan latar dan uji bahwa prosesnya menghormati pilihan penulis serta mode lokal. Verifikasi kembali [perlindungan ringkasan manual](#papan-rencana-dan-ringkasan-manual).
 
 #### Pemulihan saat membuka proyek atau bab · A07
 
@@ -106,6 +101,16 @@ Uji kegagalan cache dan jaringan dari pemilih model. Pastikan kegagalan katalog 
 <a id="audit-2026-11-09"></a>
 
 ## Pekerjaan selesai
+
+### Papan Rencana dan ringkasan manual
+
+- [A01](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a01) menyimpan POV,
+  target kata, dan ringkasan setelah pengeditan. Draf tetap tersedia di
+  Papan Rencana jika simpan gagal.
+- [A11 · perlindungan ringkasan manual](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a11)
+  melindungi ringkasan penulis, termasuk ringkasan lama tanpa hash dan
+  ringkasan yang sengaja dikosongkan, dari hasil AI yang tiba terlambat.
+  [Laporan verifikasi](docs/reports/audits/2026-11-30-papan-rencana.md)
 
 ### Pemilihan provider AI
 

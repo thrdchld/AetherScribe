@@ -1,4 +1,7 @@
-import { ChapterContentConflictError, chapterCreateInput, type ChapterCreateInput, type ChapterPatch } from '@/src/lib/chapterContracts';
+import {
+  CHAPTER_PATCH_FIELDS, ChapterContentConflictError, chapterCreateInput, hasManualChapterSummary,
+  type ChapterCreateInput, type ChapterPatch,
+} from '@/src/lib/chapterContracts';
 import type { ChapterStorage, ChapterTransactions } from '@/src/lib/chapterStorage';
 import { assertWriteId } from '@/src/lib/dataContracts';
 import { flushActiveEditor, getActiveEditorChapterId, reloadActiveEditor } from '@/src/features/editor/editorBridge';
@@ -27,8 +30,14 @@ export function createChapterOperations(storage: ChapterStorage, onDelete: (ids:
   return {
     async updateChapter(id: number, changes: ChapterPatch) {
       assertWriteId(id, 'ID bab');
-      validateWriteFields('chapters', changes, 'patch', ['title', 'status', 'act', 'tension']);
-      const affected = await storage.patchChapter(id, changes);
+      validateWriteFields('chapters', changes, 'patch', CHAPTER_PATCH_FIELDS);
+      if (changes.wordGoal !== undefined && !Number.isSafeInteger(changes.wordGoal)) {
+        throw new Error('Target kata harus berupa bilangan bulat yang valid.');
+      }
+      const patch = Object.hasOwn(changes, 'summary')
+        ? { ...changes, summary: changes.summary ?? '', summaryUpdatedAt: Date.now(), summarySourceHash: undefined }
+        : changes;
+      const affected = await storage.patchChapter(id, patch);
       if (affected !== 1) throw new Error('Bab tidak ditemukan.');
       return affected;
     },
@@ -71,9 +80,9 @@ export function createChapterOperations(storage: ChapterStorage, onDelete: (ids:
       validateWriteFields('chapters', patch, 'patch');
       await storage.transact('edit', async repository => {
         const fresh = await repository.readChapter(id);
-        if (!fresh || fresh.projectId !== chapter.projectId || fresh.content !== chapter.content ||
+        if (!fresh || hasManualChapterSummary(fresh) || fresh.projectId !== chapter.projectId || fresh.content !== chapter.content ||
           fresh.lastModified !== chapter.lastModified || fresh.summary !== chapter.summary ||
-          fresh.summaryUpdatedAt !== chapter.summaryUpdatedAt) return;
+          fresh.summaryUpdatedAt !== chapter.summaryUpdatedAt || fresh.summarySourceHash !== chapter.summarySourceHash) return;
         await repository.patchChapter(id, patch);
       });
     },
