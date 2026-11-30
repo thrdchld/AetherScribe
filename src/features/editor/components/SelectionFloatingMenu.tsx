@@ -96,7 +96,10 @@ export function SelectionFloatingMenu({
   const { 
     availableProviders, 
     selectedProvider, 
-    setSelectedProvider 
+    setSelectedProvider,
+    providerNotice,
+    providerReady,
+    canUseSelectedProvider
   } = useAvailableProviders();
   const selectionRangeRef = React.useRef<Range | null>(null);
   const menuRef = React.useRef<HTMLDivElement>(null);
@@ -272,12 +275,17 @@ export function SelectionFloatingMenu({
     };
   }, []);
 
+  const requestAiAction = (action: string, prompt?: string, mode?: SnippetMode) => {
+    if (!canUseSelectedProvider()) return false;
+    onAiAction(action, selectedProvider, prompt, mode);
+    return true;
+  };
+
   const handleCustomSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (isAiProcessing) return;
     const prompt = customPromptText.trim();
-    onAiAction(prompt ? 'Custom prompt' : 'Tulis ulang', selectedProvider, prompt);
-    setIsCustomOpen(false);
+    if (requestAiAction(prompt ? 'Custom prompt' : 'Tulis ulang', prompt)) setIsCustomOpen(false);
   };
 
   const copyFeedback = async () => {
@@ -608,13 +616,14 @@ export function SelectionFloatingMenu({
                          <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Asisten Editor AI</span>
                        </div>
                        
-                       {availableProviders.length > 1 && (
+                       {(availableProviders.length > 1 || (!providerReady && availableProviders.length > 0)) && (
                         <div className="flex gap-1 bg-slate-200/50 dark:bg-slate-800 min-w-min p-0.5 rounded-full">
                           {availableProviders.map(p => (
                             <button
                               key={p}
                               onClick={() => setSelectedProvider(p)}
                               title={`Gunakan provider ${p}`}
+                              aria-pressed={selectedProvider === p}
                               className={cn(
                                 "w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold transition-all uppercase",
                                 selectedProvider === p 
@@ -628,6 +637,8 @@ export function SelectionFloatingMenu({
                         </div>
                        )}
                     </div>
+
+                    {providerNotice && <p role="status" className="bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{providerNotice}</p>}
 
                     {!hasLengthWarning ? (
                       <div className="flex flex-col max-h-[300px]">
@@ -645,13 +656,15 @@ export function SelectionFloatingMenu({
                             <div className="flex gap-2">
                               <button
                                 type="submit"
+                                disabled={!providerReady}
                                 className="min-h-9 px-3 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                               >
                                 Tulis ulang
                               </button>
                               <button
                                 type="button"
-                                onClick={() => onAiAction('Beri masukan', selectedProvider, customPromptText.trim(), 'feedback')}
+                                disabled={!providerReady}
+                                onClick={() => requestAiAction('Beri masukan', customPromptText.trim(), 'feedback')}
                                 className="min-h-9 px-3 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300"
                               >
                                 Beri masukan
@@ -671,7 +684,8 @@ export function SelectionFloatingMenu({
                                    {builtInActions.map((action) => (
                                      <button
                                         key={action.id}
-                                        onClick={() => onAiAction(action.id, selectedProvider)}
+                                        disabled={!providerReady}
+                                        onClick={() => requestAiAction(action.id)}
                                         className="w-full text-left flex items-center gap-2.5 px-2 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/80 rounded-lg transition-colors group"
                                      >
                                         <div className="bg-indigo-50 dark:bg-indigo-500/10 p-1.5 rounded-md text-indigo-500 dark:text-indigo-400">
@@ -698,7 +712,8 @@ export function SelectionFloatingMenu({
                                     return (
                                     <button
                                       key={action.id || action.prompt}
-                                      onClick={() => onAiAction(action.prompt, selectedProvider)}
+                                      disabled={!providerReady}
+                                      onClick={() => requestAiAction(action.prompt)}
                                       className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors shrink-0 max-w-full"
                                     >
                                       <ActionIcon size={12} className="shrink-0" />

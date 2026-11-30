@@ -720,6 +720,54 @@ async function selectSnippetParagraph(page: Page) {
   });
 }
 
+test('A02 sends Snippet to the saved provider and requires a choice after key removal', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('aether_view_mode', 'write');
+    localStorage.setItem('ai_local_only', 'false');
+    localStorage.setItem('ai_key_storage', 'persistent');
+    localStorage.setItem('ai_key_groq', btoa('synthetic-persistent-key'));
+    localStorage.setItem('ai_provider', 'groq');
+  });
+  await page.route('**/api/ai/providers', route => route.fulfill({ json: { providers: ['openai'] } }));
+  const requests: string[] = [];
+  await page.route('**/api/ai/proxy', route => {
+    requests.push(route.request().postDataJSON().provider);
+    const frame = { choices: [{ delta: { content: 'Masukan simulasi.' }, finish_reason: 'stop' }] };
+    return route.fulfill({ contentType: 'text/event-stream', body: `data: ${JSON.stringify(frame)}\n\n` });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Tampilkan/Sembunyikan Sidebar' }).click();
+  await expect(editor(page).locator('p').nth(1)).toHaveText('Kutipan asli.');
+  const menu = page.locator('#selection-floating-menu');
+  const openMenu = async () => {
+    await selectSnippetParagraph(page);
+    const toggle = menu.getByRole('button', { name: 'Buka menu Asisten AI' });
+    await expect(toggle).toBeVisible();
+    if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+  };
+  const feedback = menu.getByRole('button', { name: 'Beri masukan' });
+  await openMenu();
+  await expect(menu.getByTitle('Gunakan provider groq')).toHaveAttribute('aria-pressed', 'true');
+  await feedback.click();
+  await expect(menu.getByText('Masukan simulasi.')).toBeVisible();
+  expect(requests).toEqual(['groq']);
+  await menu.getByRole('button', { name: 'Tutup', exact: true }).click();
+  await expect(menu.getByText('Masukan untuk kutipan')).toBeHidden();
+
+  await page.evaluate(() => {
+    localStorage.removeItem('ai_key_groq');
+    window.dispatchEvent(new Event('storage'));
+  });
+  await openMenu();
+  await expect(menu.getByText('Penyedia pilihan tidak tersedia.', { exact: false })).toBeVisible();
+  await expect(feedback).toBeDisabled();
+  await menu.getByTitle('Gunakan provider openai').click();
+  await feedback.click();
+  await expect(menu.getByText('Masukan simulasi.')).toBeVisible();
+  expect(requests).toEqual(['groq', 'openai']);
+  await expect(editor(page).locator('p').nth(1)).toHaveText('Kutipan asli.');
+});
+
 test('Snippet mengunci aksi saat stream dan meminta konfirmasi sasaran baru', async ({ page }) => {
   await setupSnippet(page);
   await page.goto('/');

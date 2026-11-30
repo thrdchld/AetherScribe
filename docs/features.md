@@ -646,6 +646,11 @@ Facade meneruskan onRetry untuk chat/rewrite, termasuk fallback. Consumer mengos
 
 Pengaturan AI menyediakan mode hanya lokal (ai_local_only) dan daftar izin fallback (ai_fallback_providers). Default fallback lintas-provider kosong, termasuk instalasi lama yang sudah menyimpan key cloud. Provider utama cloud yang dipilih eksplisit tetap dapat dipakai saat mode lokal mati. Ollama gagal tidak berpindah ke cloud kecuali target dicentang dan memiliki key. Mode lokal menolak semua inferensi cloud termasuk override per aksi dan pemanggilan langsung callProxy; pilih Ollama sebagai provider utama. Daftar izin tetap tersimpan tetapi tidak aktif selama mode lokal menyala.
 
+Diskusi AI, Nova, Snippet, dan Lokakarya Codex memakai penyedia yang dipilih
+penulis. Kunci sesi, kunci persisten, atau konfigurasi kunci di server lokal
+membuat penyedia cloud tersedia selama mode lokal mati. Jika akses hilang,
+pulihkan kunci atau pilih penyedia dari pilihan yang tersedia untuk melanjutkan.
+
 Izin langsung dipersist lewat useAISettings dan dibaca ulang sebelum setiap dispatch/retry; pencabutan selama retry memblokir request berikutnya. Storage tidak tersedia atau nilai local-only rusak bersifat fail-closed. Request yang sudah dikirim tidak dapat ditarik kembali. Indikator global menampilkan tujuan request inferensi terakhir (lokal/cloud); error karena kebijakan tidak dihitung sebagai kegagalan koneksi provider. Ini mengatur inferensi yang membawa naskah, bukan download model lokal, daftar model, Drive, atau autentikasi layanan. Pemilihan provider adalah pilihan pengguna; tidak ada perpindahan default utama secara otomatis.
 
 ## Ringkasan Otomatis dan Metrik AI (F29/F13)

@@ -1,49 +1,86 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { KEY_PROVIDERS, readCredentials, type KeyProvider } from '@/src/services/ai/credentialStore';
+import { readProviderPolicy } from '@/src/services/ai/providerPolicy';
 
-const PROVIDERS = ['google', 'claude', 'groq', 'openrouter', 'huggingface', 'openai', 'ollama'];
+let discovery: Promise<KeyProvider[]> | undefined;
+
+function discoverServerProviders() {
+  discovery ??= (async () => {
+    const response = await fetch('/api/ai/providers', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw new Error('Daftar penyedia dari server tidak tersedia.');
+    const result: { providers?: unknown } = await response.json();
+    const names = result?.providers;
+    if (!Array.isArray(names)) throw new Error('Daftar penyedia dari server tidak valid.');
+    return KEY_PROVIDERS.filter(provider => names.includes(provider));
+  })().finally(() => { discovery = undefined; });
+  return discovery;
+}
+
+function readSelection() {
+  return localStorage.getItem('ai_provider') || 'google';
+}
+
+function listAvailable(serverProviders: readonly KeyProvider[]) {
+  const localOnly = readProviderPolicy().localOnly;
+  const keys = readCredentials();
+  const providers: string[] = localOnly
+    ? []
+    : KEY_PROVIDERS.filter(provider => keys[provider].trim() || serverProviders.includes(provider));
+  if (localStorage.getItem('ollama_enabled') === 'true') providers.push('ollama');
+  return providers;
+}
 
 export function useAvailableProviders() {
-  const [availableProviders, setAvailableProviders] = useState<string[]>(['google']);
-  const [selectedProvider, setSelectedProvider] = useState<string>(() => 
-    localStorage.getItem('ai_provider') || 'google'
-  );
+  const [selectedProvider, setSelection] = useState(readSelection);
+  const [serverProviders, setServerProviders] = useState<KeyProvider[]>([]);
+  const [availableProviders, setAvailable] = useState(() => listAvailable([]));
+  const [checkingServer, setCheckingServer] = useState(true);
 
   useEffect(() => {
-    const checkProviders = () => {
-      const active = PROVIDERS.filter(p => {
-        // For Google, we check if there's a system-level key or a user-provided key
-        if (p === 'google' && (process.env as any).HAS_GEMINI_KEY) return true;
-        
-        if (p === 'ollama') return localStorage.getItem('ollama_enabled') === 'true';
+    const refresh = () => {
+      setSelection(readSelection());
+      setAvailable(listAvailable(serverProviders));
+    };
+    refresh();
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
+  }, [serverProviders]);
 
-        const key = localStorage.getItem(`ai_key_${p}`);
-        return !!key;
-      });
-      
-      const finalActive = active.length > 0 ? active : ['google'];
-      setAvailableProviders(finalActive);
-      
-      // If current selected provider is not in the active list, fall back to the first available
-      if (!finalActive.includes(selectedProvider)) {
-        setSelectedProvider(finalActive[0]);
+  useEffect(() => {
+    let active = true;
+    const refreshServer = async () => {
+      try {
+        const providers = await discoverServerProviders();
+        if (active) setServerProviders(providers);
+      } catch {
+        if (active) setServerProviders([]);
+      } finally {
+        if (active) setCheckingServer(false);
       }
     };
+    void refreshServer();
+    window.addEventListener('focus', refreshServer);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshServer);
+    };
+  }, []);
 
-    checkProviders();
-    
-    // Listen for storage changes in case settings are updated in another tab/component
-    window.addEventListener('storage', checkProviders);
-    return () => window.removeEventListener('storage', checkProviders);
-  }, [selectedProvider]);
+  const canUseSelectedProvider = useCallback(() =>
+    selectedProvider === readSelection() && listAvailable(serverProviders).includes(selectedProvider),
+  [selectedProvider, serverProviders]);
+  const providerReady = availableProviders.includes(selectedProvider);
+  const providerNotice = providerReady ? '' : checkingServer
+    ? 'Memeriksa penyedia AI…'
+    : availableProviders.length > 0
+      ? 'Penyedia pilihan tidak tersedia. Pilih penyedia AI untuk melanjutkan.'
+      : 'Belum ada penyedia AI yang siap. Tambahkan kunci API atau aktifkan Ollama di Pengaturan.';
 
-  const updateSelectedProvider = (provider: string) => {
-    setSelectedProvider(provider);
+  const setSelectedProvider = (provider: string) => {
+    if (!listAvailable(serverProviders).includes(provider)) return;
     localStorage.setItem('ai_provider', provider);
+    window.dispatchEvent(new Event('storage'));
   };
 
-  return {
-    availableProviders,
-    selectedProvider,
-    setSelectedProvider: updateSelectedProvider
-  };
+  return { availableProviders, selectedProvider, setSelectedProvider, providerReady, providerNotice, canUseSelectedProvider };
 }

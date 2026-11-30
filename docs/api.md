@@ -17,10 +17,17 @@ JSON wajib berupa objek; provider harus dikenal, body inferensi bukan array, mod
 
 Verifikasi memakai fixture/mocked upstream dan HTTP loopback terisolasi; tidak menggunakan key/provider nyata. F21 menyatukan konfigurasi PORT startup dan allowlist; smoke production menguji API dengan upstream mock tanpa key/provider nyata.
 
+### GET /api/ai/providers
+
+Daftar penyedia cloud yang memiliki kunci pada server saat ini. Contoh
+respons `{"providers":["groq","openai"]}`. Respons memakai
+`Cache-Control: no-store` dan hanya memuat nama penyedia. Endpoint ini tunduk
+pada batas proxy lokal dan membaca konfigurasi tanpa menghubungi provider.
+
 ### POST /api/ai/proxy
 - **Deskripsi:** Titik masuk utama untuk semua inferensi AI (Google Gemini, Anthropic Claude, Groq, OpenRouter, OpenAI, Hugging Face, Ollama). Mendukung respons JSON standar dan streaming Server-Sent Events (SSE).
-- **File Handler:** `server.ts:26-156`
-- **Autentikasi:** Mengutamakan header `x-api-key` dari klien browser (BYOK). Jika kosong, menggunakan fallback API key dari variabel lingkungan server.
+- **File Handler:** `server.ts`
+- **Autentikasi:** Mengutamakan header `x-api-key` dari klien browser (BYOK). Jika kosong, gunakan kunci dari environment server. Inferensi cloud tanpa kedua sumber kunci menerima HTTP 401 sebelum server menghubungi provider.
 - **Header:**
   - `Content-Type`: `application/json`
   - `x-api-key` *(opsional)*: Kunci API klien untuk provider terkait

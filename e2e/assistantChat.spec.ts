@@ -10,6 +10,71 @@ declare global {
   }
 }
 
+test('A02 keeps the session provider in Diskusi AI and Lokakarya until the writer chooses again', async ({ context, page, baseURL }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+  await page.route('**/api/ai/providers', route => route.fulfill({ json: { providers: ['openai'] } }));
+  const requests: Array<{ provider: string; key: string | undefined }> = [];
+  const quote = 'Surat biru diam di atas meja.';
+  await page.route('**/api/ai/proxy', route => {
+    requests.push({ provider: route.request().postDataJSON().provider, key: route.request().headers()['x-api-key'] });
+    const frame = { choices: [{ delta: { content: quote }, finish_reason: 'stop' }] };
+    return route.fulfill({ contentType: 'text/event-stream', body: `data: ${JSON.stringify(frame)}\n\n` });
+  });
+  await page.route('**/__seed_a02', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+  await page.goto('/__seed_a02');
+  await page.evaluate(async () => {
+    localStorage.setItem('aether_view_mode', 'brainstorm');
+    localStorage.setItem('ai_key_storage', 'session');
+    localStorage.setItem('ai_provider', 'groq');
+    sessionStorage.setItem('ai_key_groq', 'synthetic-session-key');
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    await db.projects.add({ id: 1, name: 'Novel A02', description: '', createdAt: 1, lastOpened: 1 });
+    await db.chatSessions.add({ projectId: 1, title: 'Sesi A02', kind: 'studio', lastMessageAt: 2, messages: [] });
+  });
+  await page.goto('/');
+  await page.getByText('Sesi A02', { exact: true }).click();
+  const chooser = page.getByTitle('Pilih provider AI');
+  await expect(chooser).toHaveText('Groq');
+  const draft = page.getByPlaceholder('Sampaikan ide liar Anda di sini...');
+  const send = page.getByRole('button', { name: 'Kirim Ide' });
+  await draft.fill('Apa isi surat itu?');
+  await send.click();
+  const reply = page.locator('.markdown-body p').filter({ hasText: quote });
+  await expect(reply).toBeVisible();
+  await reply.evaluate(element => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+  });
+  await page.getByRole('button', { name: 'Bawa ke Lokakarya' }).click();
+  await page.getByPlaceholder('Diskusikan entitas ini dengan AI...').fill('Kembangkan benda ini.');
+  await page.getByRole('button', { name: 'Kirim pesan' }).click();
+  await expect.poll(() => requests).toEqual([
+    { provider: 'groq', key: 'synthetic-session-key' },
+    { provider: 'groq', key: 'synthetic-session-key' },
+  ]);
+  await page.getByRole('button', { name: 'Kembali', exact: true }).click();
+
+  await draft.fill('Draf setelah kunci dihapus.');
+  await page.evaluate(() => {
+    sessionStorage.removeItem('ai_key_groq');
+    window.dispatchEvent(new Event('storage'));
+  });
+  await expect(page.getByText('Penyedia pilihan tidak tersedia.', { exact: false })).toBeVisible();
+  await expect(chooser).toHaveText('Groq');
+  await expect(send).toBeDisabled();
+  await draft.press('Enter');
+  await expect(draft).toHaveValue('Draf setelah kunci dihapus.');
+  expect(requests).toHaveLength(2);
+  await chooser.click();
+  await page.getByRole('button', { name: 'Openai', exact: true }).click();
+  await send.click();
+  await expect.poll(() => requests[2]).toEqual({ provider: 'openai', key: undefined });
+});
+
 test('Diskusi AI sends the response instructions for the active conversation mode', async ({ context, page, baseURL }) => {
   const cases: { title: string; mode?: SessionMode; question: string; instructions: string[] }[] = [
     {

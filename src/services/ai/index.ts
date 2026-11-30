@@ -283,7 +283,8 @@ export interface EnrichedEntity {
  */
 export async function enrichEntities(
   items: { name: string; excerpts: string }[],
-  bibleRules: StoryBibleRule[]
+  bibleRules: StoryBibleRule[],
+  providerOverride?: string
 ): Promise<EnrichedEntity[]> {
   if (!items || items.length === 0) return [];
   const maxTokens = Math.min(4000, Math.max(600, items.length * 220 + 400));
@@ -292,6 +293,7 @@ export async function enrichEntities(
   const res = await executeAIAction({
     abortKey: 'extract',
     actionType: 'extract',
+    providerOverride,
     buildPrompts: async ({ useCaching, settings }) => {
       const { cachedContext, contextBlock } = await resolveContextBuilder(
         useCaching, settings.contextDepth, bibleRules, [], []

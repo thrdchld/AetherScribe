@@ -10,10 +10,6 @@ Paket dari audit 30 November 2026 berikut menunggu penjadwalan. Urutan yang disa
 
 ### P1 — Lindungi cadangan, naskah, dan pilihan penulis
 
-#### Pemilihan provider AI · A02
-
-- [ ] [A02](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a02) Gunakan sumber kredensial yang sama untuk pengaturan dan pemilih AI. Pastikan Groq tetap terpilih dengan kunci sesi dan aplikasi meminta pilihan penulis jika provider hilang.
-
 #### Papan Rencana · A01 + perlindungan ringkasan manual dari A11
 
 - [ ] [A01](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a01) Perbaiki penyimpanan POV, target kata, dan ringkasan di Papan Rencana. Ketiganya harus bertahan setelah muat ulang, dan draf tetap tersedia jika simpan gagal.
@@ -110,6 +106,13 @@ Uji kegagalan cache dan jaringan dari pemilih model. Pastikan kegagalan katalog 
 <a id="audit-2026-11-09"></a>
 
 ## Pekerjaan selesai
+
+### Pemilihan provider AI
+
+- [A02](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a02) menyatukan
+  pembacaan kunci Pengaturan dan pemilih AI. Pilihan penulis tetap tersimpan
+  saat akses hilang. Pengiriman baru menunggu pilihan atau pemulihan akses.
+  [Laporan verifikasi](docs/reports/audits/2026-11-30-pemilihan-provider-ai.md)
 
 ### Cadangan Drive
 

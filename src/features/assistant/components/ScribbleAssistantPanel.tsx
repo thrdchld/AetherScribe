@@ -50,6 +50,8 @@ export function ScribbleAssistantPanel({
     availableProviders,
     selectedProvider,
     setSelectedProvider,
+    providerNotice,
+    providerReady,
     messages,
     isLoading,
     input,
@@ -111,7 +113,7 @@ export function ScribbleAssistantPanel({
             <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200 tracking-tight">Nova Assistant</h3>
           </div>
           
-          {availableProviders.length > 1 && (
+          {(availableProviders.length > 1 || (!providerReady && availableProviders.length > 0)) && (
             <div className="flex bg-slate-200/50 dark:bg-slate-700/50 p-0.5 rounded-lg ml-2">
               {availableProviders.map(p => (
                 <button
@@ -148,6 +150,8 @@ export function ScribbleAssistantPanel({
           </button>
         </div>
       </div>
+
+      {providerNotice && <p role="status" className="bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{providerNotice}</p>}
 
       {showOutputSettings && sessionId && (
         <ChatOutputControl key={sessionId} id={sessionId} value={outputLimit} provider={selectedProvider}
@@ -334,7 +338,7 @@ export function ScribbleAssistantPanel({
           ) : (
             <button
               onClick={() => handleSend()}
-              disabled={!input.trim()}
+              disabled={!input.trim() || !providerReady}
               aria-label="Kirim pesan"
               className="absolute right-2 bottom-2 p-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:bg-slate-400 transition-all shadow-sm active:scale-95"
             >

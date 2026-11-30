@@ -58,10 +58,14 @@ export function useAISettings() {
     const refresh = () => {
       setPolicy(readProviderPolicy());
       setInlineConsistencyAI(localStorage.getItem('ai_inline_consistency') === 'true');
+      const provider = localStorage.getItem('ai_provider') || 'google';
+      setDraft(current => current.provider === saved.provider && current.provider !== provider
+        ? { ...current, provider } : current);
+      setSaved(current => current.provider === provider ? current : { ...current, provider });
     };
     window.addEventListener('storage', refresh);
     return () => window.removeEventListener('storage', refresh);
-  }, []);
+  }, [saved.provider]);
 
   const update = <Key extends keyof AISettingsDraft>(key: Key, value: AISettingsDraft[Key]) => {
     setDraft(current => ({ ...current, [key]: value }));

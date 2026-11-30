@@ -1,5 +1,6 @@
 import type { AIRenderParams } from './types';
 import { getSettings } from './settings';
+import { KEY_PROVIDERS, readCredential } from './credentialStore';
 import { callProxy, getLightModelForProvider } from './proxy';
 import { readProviderPolicy, enforceProviderPolicy } from './providerPolicy';
 import { ErrorService } from '@/src/services/errorService';
@@ -32,6 +33,11 @@ const breaker = new CircuitBreaker(CIRCUIT_OPEN_THRESHOLD, CIRCUIT_RESET_TIME);
 
 const wait = (ms: number) => new Promise(res => setTimeout(res, ms));
 
+function liveCredential(provider: string) {
+  const keyProvider = KEY_PROVIDERS.find(value => value === provider);
+  return keyProvider ? readCredential(keyProvider) : '';
+}
+
 async function callAIWithBackoff(
   params: AIRenderParams,
   provider: string,
@@ -46,7 +52,6 @@ async function callAIWithBackoff(
   if (!params.model && params.actionType && LIGHT_TASK_ACTIONS.has(params.actionType)) {
     model = getLightModelForProvider(provider) || model;
   }
-  const apiKey = settings.keys[provider as keyof typeof settings.keys];
   let receivedText = false;
   const onChunk = params.preservePartialOnError && params.onChunk
     ? (chunk: string) => {
@@ -66,7 +71,7 @@ async function callAIWithBackoff(
 
     try {
       enforceProviderPolicy(provider, isFallback);
-      const result = await callProxy(provider, { ...params, model, onChunk }, apiKey);
+      const result = await callProxy(provider, { ...params, model, onChunk }, liveCredential(provider));
 
       breaker.recordSuccess(provider);
       return result;
@@ -77,12 +82,16 @@ async function callAIWithBackoff(
         throw error;
       }
 
-      if (error.code === 'PROVIDER_POLICY') throw new AIError(error.message, error.code, provider);
+      if (error.code === 'PROVIDER_POLICY' || error.code === 'INVALID_KEY') {
+        breaker.clearHalfOpen(provider);
+        if (receivedText && error.code === 'INVALID_KEY') throw new AIError('Respons terputus sebelum selesai.', 'INTERRUPTED', provider);
+        throw new AIError(error.message, error.code, provider);
+      }
       breaker.recordFailure(provider);
       if (receivedText) throw new AIError('Respons terputus sebelum selesai.', 'INTERRUPTED', provider);
 
-      // Kunci salah / kuota habis: percuma diulang, lempar segera agar user tahu.
-      if (error.code === 'INVALID_KEY' || error.code === 'QUOTA_EXCEEDED' || error.code === 'PROVIDER_POLICY') {
+      // Kuota habis perlu ditangani pengguna.
+      if (error.code === 'QUOTA_EXCEEDED') {
         throw new AIError(error.message, error.code, provider);
       }
 
@@ -121,7 +130,7 @@ export async function callAI(params: AIRenderParams): Promise<string> {
       const candidates = selectFallbackProviders(
         FALLBACK_ORDER,
         provider,
-        (p) => readProviderPolicy().allowedFallbacks.includes(p) && !!settings.keys[p as keyof typeof settings.keys],
+        (p) => readProviderPolicy().allowedFallbacks.includes(p) && !!liveCredential(p),
       );
       for (const fallback of candidates) {
         try {

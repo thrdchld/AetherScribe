@@ -8,6 +8,7 @@ Gunakan [referensi aplikasi](../README.md) untuk perilaku saat ini dan
 
 | Periode | Laporan |
 | --- | --- |
+| Pemilihan provider AI 30 November 2026 | [Verifikasi pilihan penyedia dan kredensial](audits/2026-11-30-pemilihan-provider-ai.md) |
 | Cadangan Drive 30 November 2026 | [Verifikasi kepemilikan arsip, halaman daftar, dan retensi](audits/2026-11-30-cadangan-drive.md) |
 | Diskusi AI 29 November 2026 | [Verifikasi ketepatan konteks dan pemulihan percakapan](audits/2026-11-29-diskusi-ai-konteks-dan-pemulihan.md) |
 | Diskusi AI 29 November 2026 | [Verifikasi jawaban sesuai mode percakapan](audits/2026-11-29-diskusi-ai-mode-percakapan.md) |

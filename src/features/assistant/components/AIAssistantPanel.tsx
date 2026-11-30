@@ -23,7 +23,7 @@ import { AssistantInputArea } from '@/src/features/assistant/components/Assistan
 export function AIAssistantPanel({ isVisible }: { isVisible: boolean }) {
   const { projectId } = useProject();
   const { activeChapterId } = useNavigation();
-  const { availableProviders, selectedProvider, setSelectedProvider } = useAvailableProviders();
+  const { availableProviders, selectedProvider, setSelectedProvider, providerNotice, providerReady, canUseSelectedProvider } = useAvailableProviders();
 
   const [activeSessionId, setActiveSessionId] = useState<number | null>(null);
   const loadedSession = useLiveQuery(() =>
@@ -146,25 +146,28 @@ export function AIAssistantPanel({ isVisible }: { isVisible: boolean }) {
               onSelectProvider={setSelectedProvider}
             />
 
+            {providerNotice && <p role="status" className="bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{providerNotice}</p>}
+
             <AssistantMessageList
               messages={messages}
               isLoading={isLoading}
               retryStatus={retryStatus}
               waitingForReply={waitingForReply}
               onSelectPrompt={(prompt) => setInput(prompt)}
-              onContinue={handleContinue}
-              onRegenerate={handleRegenerate}
-              onRetry={handleRegenerate}
+              onContinue={index => { if (canUseSelectedProvider()) void handleContinue(index); }}
+              onRegenerate={() => { if (canUseSelectedProvider()) void handleRegenerate(); }}
+              onRetry={() => { if (canUseSelectedProvider()) void handleRegenerate(); }}
             />
 
             <AssistantInputArea
               isVisible={isVisible}
               activeSessionId={activeSessionId}
               isReady={!!activeSession && (!attachedCodexIds.length || codexEntries !== undefined)}
+              providerReady={providerReady}
               input={input}
               setInput={setInput}
               isLoading={isLoading}
-              handleSend={handleSend}
+              handleSend={() => { if (canUseSelectedProvider()) void handleSend(); }}
               onStop={stop}
               provider={selectedProvider}
               messages={messages}

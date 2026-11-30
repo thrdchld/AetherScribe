@@ -39,7 +39,10 @@ export function useScribbleAssistantPanel({
   const { 
     availableProviders, 
     selectedProvider, 
-    setSelectedProvider 
+    setSelectedProvider,
+    providerNotice,
+    providerReady,
+    canUseSelectedProvider
   } = useAvailableProviders();
 
   const sessionKey = JSON.stringify([projectId, chapterId]);
@@ -258,7 +261,7 @@ export function useScribbleAssistantPanel({
 
   const handleSend = async (textToProcess?: string) => {
     const textToSend = textToProcess || input;
-    if (!sessionId || !textToSend.trim() || isLoading) return;
+    if (!sessionId || !textToSend.trim() || isLoading || !canUseSelectedProvider()) return;
 
     if (!textToProcess) setInput('');
 
@@ -270,7 +273,7 @@ export function useScribbleAssistantPanel({
   };
 
   const handleContinue = async (index: number) => {
-    if (!sessionId || isLoading) return;
+    if (!sessionId || isLoading || !canUseSelectedProvider()) return;
     try {
       await continueReply(index, computeFocusedContext());
     } catch (error) {
@@ -279,7 +282,7 @@ export function useScribbleAssistantPanel({
   };
 
   const handleRegenerate = async () => {
-    if (!sessionId || isLoading) return;
+    if (!sessionId || isLoading || !canUseSelectedProvider()) return;
     try {
       await regenerate(computeFocusedContext());
     } catch (err: any) {
@@ -295,6 +298,8 @@ export function useScribbleAssistantPanel({
     availableProviders,
     selectedProvider,
     setSelectedProvider,
+    providerNotice,
+    providerReady,
     messages: sessionId ? messages : [],
     isLoading,
     input,

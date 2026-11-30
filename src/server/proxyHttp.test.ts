@@ -7,13 +7,13 @@ let server: Server;
 beforeAll(async () => { server = createProxyApp().listen(0, '127.0.0.1'); await new Promise<void>(resolve => server.once('listening', resolve)); });
 afterAll(async () => { await new Promise<void>(resolve => server.close(() => resolve())); });
 
-function postJson(path: string, body: unknown, host: string, apiKey?: string) {
+function requestJson(path: string, body: unknown, host: string, apiKey?: string, method = 'POST') {
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('HTTP test server is unavailable');
   const headers: Record<string, string> = { host, 'content-type': 'application/json' };
   if (apiKey) headers['x-api-key'] = apiKey;
   return new Promise<{ status: number; body: string; cacheControl?: string }>((resolve, reject) => {
-    const req = request({ hostname: '127.0.0.1', port: address.port, path, method: 'POST', headers }, res => {
+    const req = request({ hostname: '127.0.0.1', port: address.port, path, method, headers }, res => {
       let data = '';
       res.on('data', chunk => data += chunk);
       res.on('end', () => resolve({ status: res.statusCode!, body: data, cacheControl: res.headers['cache-control'] }));
@@ -22,6 +22,8 @@ function postJson(path: string, body: unknown, host: string, apiKey?: string) {
     req.end(JSON.stringify(body));
   });
 }
+
+const postJson = requestJson;
 
 it.each([
   ['/api/ai/proxy', { provider: 'google', body: { model: 42 } }, 'localhost:3000', 400],
@@ -77,6 +79,41 @@ it('loads the OpenRouter account catalog with the form key or server key', async
       ['https://openrouter.ai/api/v1/models/user?output_modalities=text', { Authorization: 'Bearer synthetic-server-key' }],
       ['https://openrouter.ai/api/v1/models/user?output_modalities=text', { Authorization: 'Bearer synthetic-form-key' }],
     ]);
+  } finally {
+    upstream.mockRestore();
+    vi.unstubAllEnvs();
+  }
+});
+
+it('advertises configured providers at runtime without returning credentials', async () => {
+  const pairs = [
+    ['google', 'GEMINI_API_KEY'], ['groq', 'GROQ_API_KEY'], ['openrouter', 'OPENROUTER_API_KEY'],
+    ['claude', 'CLAUDE_API_KEY'], ['huggingface', 'HUGGINGFACE_API_KEY'], ['openai', 'OPENAI_API_KEY'],
+  ] as const;
+  for (const [, key] of pairs) vi.stubEnv(key, ' ');
+  vi.stubEnv('HF_API_KEY', '');
+  const list = (host = 'localhost:3000') => requestJson('/api/ai/providers', undefined, host, undefined, 'GET');
+  const upstream = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ choices: [] }));
+  try {
+    const empty = await list();
+    expect(empty.status).toBe(200);
+    expect(empty.cacheControl).toBe('no-store');
+    expect(JSON.parse(empty.body)).toEqual({ providers: [] });
+    for (const [, key] of pairs) vi.stubEnv(key, 'configured-server-key');
+    const configured = await list();
+    expect(JSON.parse(configured.body)).toEqual({ providers: pairs.map(([provider]) => provider) });
+    expect(configured.body).not.toContain('configured-server-key');
+    expect((await list('attacker.test:3000')).status).toBe(403);
+    expect(upstream).not.toHaveBeenCalled();
+
+    vi.stubEnv('GROQ_API_KEY', '');
+    const request = { provider: 'groq', body: { model: 'example-model', messages: [] } };
+    expect((await postJson('/api/ai/proxy', request, 'localhost:3000')).status).toBe(401);
+    expect(upstream).not.toHaveBeenCalled();
+    vi.stubEnv('GROQ_API_KEY', 'configured-server-key');
+    expect((await postJson('/api/ai/proxy', request, 'localhost:3000')).status).toBe(200);
+    expect(upstream).toHaveBeenCalledWith('https://api.groq.com/openai/v1/chat/completions',
+      expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer configured-server-key' }) }));
   } finally {
     upstream.mockRestore();
     vi.unstubAllEnvs();

@@ -4,6 +4,22 @@ import fs from "fs";
 import type { RequestHandler } from "express";
 import { runtimePort } from "./src/server/runtimeConfig";
 import { createProxyBoundary, validateProxyRequest } from "./src/server/proxyBoundary";
+import { CLOUD_PROVIDERS } from "./src/services/ai/providerPolicy";
+
+const providerKeyNames: Record<(typeof CLOUD_PROVIDERS)[number], string[]> = {
+  google: ['GEMINI_API_KEY'],
+  groq: ['GROQ_API_KEY'],
+  openrouter: ['OPENROUTER_API_KEY'],
+  claude: ['CLAUDE_API_KEY'],
+  huggingface: ['HF_API_KEY', 'HUGGINGFACE_API_KEY'],
+  openai: ['OPENAI_API_KEY'],
+};
+
+function serverProviderKey(provider: string) {
+  const cloudProvider = CLOUD_PROVIDERS.find(value => value === provider);
+  if (!cloudProvider) return '';
+  return providerKeyNames[cloudProvider].map(name => process.env[name]?.trim()).find(Boolean) ?? '';
+}
 
 // SV10: pola penanganan error yang sama dipakai di tiga endpoint → satu helper.
 // Menghormati SV3: bila header sudah terkirim (stream SSE) jangan tulis status lagi.
@@ -22,6 +38,10 @@ export function createProxyApp(port = 3000) {
   // Body bisa besar pada mode caching (full Story Bible + Codex di system prompt).
   // Default Express 100kb akan menolak (413), jadi limit dinaikkan.
   app.use('/api', createProxyBoundary(port));
+  app.get('/api/ai/providers', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ providers: CLOUD_PROVIDERS.filter(provider => serverProviderKey(provider)) });
+  });
   app.use(express.json({ limit: '25mb' }));
 
   app.use('/api', validateProxyRequest);
@@ -43,11 +63,14 @@ export function createProxyApp(port = 3000) {
       return res.status(400).json({ error: "Permintaan tidak valid: 'provider' dan 'body' wajib ada." });
     }
 
-    const clientApiKey = (req.headers['x-api-key'] as string) || '';
+    const clientApiKey = req.get('x-api-key')?.trim();
     const isStream = !!body.stream;
     
     // Resolve API Key (prioritize client-provided API keys)
-    let apiKey = '';
+    const apiKey = clientApiKey || serverProviderKey(provider);
+    if (provider !== 'ollama' && !apiKey) {
+      return res.status(401).json({ error: 'Kredensial penyedia AI tidak tersedia. Pilih penyedia atau atur kunci API di Pengaturan.' });
+    }
     let url = '';
     const headers: Record<string, string> = {
       'Content-Type': 'application/json'
@@ -55,17 +78,14 @@ export function createProxyApp(port = 3000) {
 
     switch (provider) {
       case 'groq':
-        apiKey = clientApiKey || process.env.GROQ_API_KEY || '';
         url = 'https://api.groq.com/openai/v1/chat/completions';
         if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
         break;
       case 'openai':
-        apiKey = clientApiKey || process.env.OPENAI_API_KEY || '';
         url = 'https://api.openai.com/v1/chat/completions';
         if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
         break;
       case 'openrouter':
-        apiKey = clientApiKey || process.env.OPENROUTER_API_KEY || '';
         url = 'https://openrouter.ai/api/v1/chat/completions';
         if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
         headers['HTTP-Referer'] = 'http://localhost:3000';
@@ -73,12 +93,10 @@ export function createProxyApp(port = 3000) {
         break;
       case 'huggingface':
         // Router HF: endpoint OpenAI-compatible terpadu (Inference Providers).
-        apiKey = clientApiKey || process.env.HF_API_KEY || process.env.HUGGINGFACE_API_KEY || '';
         url = 'https://router.huggingface.co/v1/chat/completions';
         if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
         break;
       case 'claude':
-        apiKey = clientApiKey || process.env.CLAUDE_API_KEY || '';
         url = 'https://api.anthropic.com/v1/messages';
         if (apiKey) headers['x-api-key'] = apiKey;
         headers['anthropic-version'] = '2023-06-01';
@@ -86,7 +104,6 @@ export function createProxyApp(port = 3000) {
         headers['anthropic-beta'] = 'prompt-caching-2024-07-31,extended-cache-ttl-2025-04-11';
         break;
       case 'google':
-        apiKey = clientApiKey || process.env.GEMINI_API_KEY || '';
         // Ensure model name is correctly formatted for the URL
         const modelName = body.model || 'gemini-2.5-flash';
         const sanitizedModel = modelName.includes('/') ? modelName : `models/${modelName}`;
@@ -105,9 +122,6 @@ export function createProxyApp(port = 3000) {
       default:
         return res.status(400).json({ error: "Unsupported provider" });
     }
-
-    // If API key is still missing, check if it was sent in the request (obfuscated or directly)
-    // For now, we prioritize server-side keys.
 
     try {
       const response = await fetch(url, {

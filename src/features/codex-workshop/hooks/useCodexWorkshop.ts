@@ -96,7 +96,7 @@ export function useCodexWorkshop(projectId: number) {
   const chapters = useProjectChapters(projectId);
   const { categories } = useCodexCategories(projectId);
 
-  const { availableProviders, selectedProvider, setSelectedProvider } = useAvailableProviders();
+  const { availableProviders, selectedProvider, setSelectedProvider, providerReady, providerNotice, canUseSelectedProvider } = useAvailableProviders();
 
   // Sesi chat Lokakarya yang dipersist. Kunci resume: per-entri (edit) atau per-seed (create).
   const [sessionId, setSessionId] = useState<number | null>(null);
@@ -268,16 +268,21 @@ export function useCodexWorkshop(projectId: number) {
 
   // onError sudah memunculkan toast; telan rejection agar tak jadi unhandled promise.
   const sendMessage = useCallback(
-    (text: string) => { void chat.sendMessage(text, draftContext()).catch(() => {}); },
-    [chat, draftContext]
+    (text: string) => {
+      if (!canUseSelectedProvider()) return false;
+      void chat.sendMessage(text, draftContext()).catch(() => {});
+      return true;
+    },
+    [canUseSelectedProvider, chat, draftContext]
   );
   const regenerate = useCallback(
-    () => { void chat.regenerate(draftContext()).catch(() => {}); },
-    [chat, draftContext]
+    () => { if (canUseSelectedProvider()) void chat.regenerate(draftContext()).catch(() => {}); },
+    [canUseSelectedProvider, chat, draftContext]
   );
 
   // Panen seluruh diskusi (di luar pesan pembuka) menjadi field entri via enrichEntities.
   const harvestFromDiscussion = useCallback(async () => {
+    if (!canUseSelectedProvider()) { toast.error(providerNotice); return; }
     const name = draftRef.current.name?.trim();
     if (!name) {
       toast.error('Isi Nama entri terlebih dahulu sebelum menarik dari diskusi.');
@@ -296,7 +301,7 @@ export function useCodexWorkshop(projectId: number) {
 
     setIsHarvesting(true);
     try {
-      const [enriched] = await enrichEntities([{ name, excerpts: transcript }], bibleRules || []);
+      const [enriched] = await enrichEntities([{ name, excerpts: transcript }], bibleRules || [], selectedProvider);
       if (!enriched) {
         toast.error('AI tidak menghasilkan ringkasan entitas. Coba perjelas diskusinya.');
         return;
@@ -313,7 +318,7 @@ export function useCodexWorkshop(projectId: number) {
     } finally {
       setIsHarvesting(false);
     }
-  }, [chat.messages, bibleRules, toast]);
+  }, [canUseSelectedProvider, providerNotice, selectedProvider, chat.messages, bibleRules, toast]);
 
   const trimmedName = draft.name?.trim().toLowerCase() ?? '';
   const isDuplicateName =
@@ -389,6 +394,7 @@ export function useCodexWorkshop(projectId: number) {
 
   // Audit lapis 1: entri (draf saat ini) vs lore terstruktur. Temuan ditempel ke chat.
   const auditEntry = useCallback(async () => {
+    if (!canUseSelectedProvider()) { toast.error(providerNotice); return; }
     const name = draftRef.current.name?.trim();
     const description = draftRef.current.description?.trim();
     if (!name || !description) {
@@ -415,10 +421,11 @@ export function useCodexWorkshop(projectId: number) {
     } finally {
       setIsAuditing(false);
     }
-  }, [entries, bibleRules, relationships, selectedProvider, appendAuditMessage, toast]);
+  }, [canUseSelectedProvider, providerNotice, entries, bibleRules, relationships, selectedProvider, appendAuditMessage, toast]);
 
   // Audit lapis 2: entri vs cuplikan prosa bab tempat entitas (nama + alias) muncul.
   const auditDeep = useCallback(async () => {
+    if (!canUseSelectedProvider()) { toast.error(providerNotice); return; }
     const name = draftRef.current.name?.trim();
     const description = draftRef.current.description?.trim();
     if (!name || !description) {
@@ -456,7 +463,7 @@ export function useCodexWorkshop(projectId: number) {
     } finally {
       setIsAuditingDeep(false);
     }
-  }, [chapters, entries, bibleRules, relationships, selectedProvider, appendAuditMessage, toast]);
+  }, [canUseSelectedProvider, providerNotice, chapters, entries, bibleRules, relationships, selectedProvider, appendAuditMessage, toast]);
 
   return {
     // data
@@ -480,6 +487,8 @@ export function useCodexWorkshop(projectId: number) {
     availableProviders,
     selectedProvider,
     setSelectedProvider,
+    providerReady,
+    providerNotice,
     // aksi
     isHarvesting,
     harvestFromDiscussion,

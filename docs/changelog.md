@@ -6,6 +6,9 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-11-30
 
+- Diskusi AI, Nova, Snippet, dan Lokakarya mengikuti pilihan penyedia penulis
+  dengan kunci sesi, persisten, atau server lokal. Jika akses hilang, aplikasi
+  meminta penulis memilih penyedia atau memulihkan akses sebelum mengirim.
 - Cadangan Google Drive yang baru mendapat penanda privat. Rotasi otomatis
   hanya menghapus arsip bertanda. Cadangan dengan pola nama lama tetap bisa
   dipilih sebagai titik pulih. Sinkronisasi membaca seluruh halaman daftar

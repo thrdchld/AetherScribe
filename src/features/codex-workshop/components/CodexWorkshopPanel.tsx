@@ -55,8 +55,7 @@ export function CodexWorkshopPanel({ projectId }: CodexWorkshopPanelProps) {
 
   const send = () => {
     if (!input.trim() || ws.isLoading || !ws.isSessionReady) return;
-    ws.sendMessage(input.trim());
-    setInput('');
+    if (ws.sendMessage(input.trim())) setInput('');
   };
 
   return (
@@ -81,12 +80,13 @@ export function CodexWorkshopPanel({ projectId }: CodexWorkshopPanelProps) {
           </div>
         </div>
 
-        {ws.availableProviders.length > 1 && (
+        {(ws.availableProviders.length > 1 || (!ws.providerReady && ws.availableProviders.length > 0)) && (
           <div className="flex bg-slate-200/50 dark:bg-slate-700/50 p-0.5 rounded-lg">
             {ws.availableProviders.map((p) => (
               <button
                 key={p}
                 onClick={() => ws.setSelectedProvider(p)}
+                aria-pressed={ws.selectedProvider === p}
                 className={cn(
                   'px-2 py-0.5 text-[9px] font-bold rounded-md transition-all uppercase',
                   ws.selectedProvider === p
@@ -100,6 +100,8 @@ export function CodexWorkshopPanel({ projectId }: CodexWorkshopPanelProps) {
           </div>
         )}
       </div>
+
+      {ws.providerNotice && <p role="status" className="bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{ws.providerNotice}</p>}
 
       <div role="group" aria-label="Tampilan Lokakarya" className="flex shrink-0 border-b border-slate-200 dark:border-slate-800 md:hidden">
         {(['chat', 'draft'] as const).map((pane) => (
@@ -205,7 +207,7 @@ export function CodexWorkshopPanel({ projectId }: CodexWorkshopPanelProps) {
               ) : (
                 <button
                   onClick={send}
-                  disabled={!input.trim() || !ws.isSessionReady}
+                  disabled={!input.trim() || !ws.isSessionReady || !ws.providerReady}
                   aria-label="Kirim pesan"
                   className="absolute right-2 bottom-2 p-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:bg-slate-400 transition-all shadow-sm active:scale-95"
                 >

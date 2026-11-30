@@ -223,6 +223,13 @@ laporkan kegagalan storage sebelum menampilkan sukses. Clear membersihkan
 penyimpanan sesi, penyimpanan browser, dan isian tab aktif.
 [Privasi kredensial dan diagnostik](#boundary-kredensial-dan-diagnostik-f27)
 
+Pemilih AI memakai kunci browser dari `credentialStore`, status penyedia
+yang dikembalikan server lokal, serta preferensi Ollama dan mode lokal.
+Penyimpanan pengaturan, penghapusan kunci, dan pilihan penyedia memicu
+pembaruan di tab yang aktif. Pilihan yang kehilangan akses tetap tersimpan
+sampai penulis memilih penyedia atau memulihkan akses. Dispatch membaca
+ulang kunci browser setiap percobaan. [Status penyedia server](api.md#get-apiaiproviders)
+
 ---
 
 ## 5. Daftar Environment Variables

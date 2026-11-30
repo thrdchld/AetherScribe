@@ -16,6 +16,7 @@ interface AssistantInputAreaProps {
   isVisible: boolean;
   activeSessionId: number;
   isReady: boolean;
+  providerReady: boolean;
   input: string;
   setInput: React.Dispatch<React.SetStateAction<string>>;
   isLoading: boolean;
@@ -48,6 +49,7 @@ export function AssistantInputArea({
   isVisible,
   activeSessionId,
   isReady,
+  providerReady,
   input,
   setInput,
   isLoading,
@@ -483,7 +485,7 @@ export function AssistantInputArea({
             ) : (
               <button
                 onClick={handleSend}
-                disabled={!isReady || (!input.trim() && !attachedCodexEntries.length)}
+                disabled={!isReady || !providerReady || (!input.trim() && !attachedCodexEntries.length)}
                 className="ml-auto shrink-0 px-3 py-1.5 text-sm bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 disabled:bg-slate-400 transition-all flex items-center gap-2"
               >
                 Kirim Ide <Send size={16} />
