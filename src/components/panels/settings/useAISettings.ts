@@ -4,6 +4,7 @@ import {
   type CredentialMode, type ProviderKeys,
 } from '@/src/services/ai/credentialStore';
 import { readProviderPolicy } from '@/src/services/ai/providerPolicy';
+import { AUTO_SUMMARY_KEY, readAutoSummaryEnabled } from '@/src/lib/autoSummarySettings';
 import type { ContextDepth } from '@/src/types';
 import { DEFAULT_MAX_CACHED_LORE_CHARS, DEFAULT_CLAUDE_CACHE_TTL, DEFAULT_REWRITE_TEMPERATURE, type ClaudeCacheTtl } from '@/src/lib/aiTuning';
 
@@ -50,6 +51,7 @@ export function useAISettings() {
   const [saved, setSaved] = useState(readDraft);
   const [draft, setDraft] = useState(saved);
   const [policy, setPolicy] = useState(readProviderPolicy);
+  const [autoSummaryEnabled, setAutoSummaryEnabledState] = useState(readAutoSummaryEnabled);
   const [inlineConsistencyAI, setInlineConsistencyAI] = useState(() => localStorage.getItem('ai_inline_consistency') === 'true');
   const [isSaved, setIsSaved] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -57,6 +59,7 @@ export function useAISettings() {
   useEffect(() => {
     const refresh = () => {
       setPolicy(readProviderPolicy());
+      setAutoSummaryEnabledState(readAutoSummaryEnabled());
       setInlineConsistencyAI(localStorage.getItem('ai_inline_consistency') === 'true');
       const provider = localStorage.getItem('ai_provider') || 'google';
       setDraft(current => current.provider === saved.provider && current.provider !== provider
@@ -134,6 +137,8 @@ export function useAISettings() {
   return {
     ...draft,
     ...policy,
+    autoSummaryEnabled,
+    setAutoSummaryEnabled: (value: boolean) => applyImmediately(AUTO_SUMMARY_KEY, String(value)),
     setLocalOnly: (value: boolean) => applyImmediately('ai_local_only', String(value)),
     setAllowedFallbacks: (value: string[]) => applyImmediately('ai_fallback_providers', JSON.stringify(value)),
     setProvider: (value: string) => update('provider', value),

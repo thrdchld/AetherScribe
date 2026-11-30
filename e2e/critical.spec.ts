@@ -686,6 +686,90 @@ test('light task models use the selected provider catalog and preserve saved cho
   expect(await page.evaluate(() => localStorage.getItem('ai_light_model_openrouter'))).toBe('test/account-model');
 });
 
+test('A11 background summaries require consent and follow local mode', async ({ page }) => {
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    await db.chapters.update(1, { content: '<p>Awal naskah rahasia.</p>'.repeat(800) + '<p>Penutup rahasia.</p>' });
+    await db.chapters.add({ id: 2, projectId: 1, title: 'Bab berikutnya', content: '<p>Naskah kedua cukup panjang untuk diperiksa secara otomatis.</p>',
+      order: 1, lastModified: 1, summary: 'Ringkasan penulis', summaryUpdatedAt: 1 });
+    localStorage.setItem('ai_key_storage', 'session');
+    sessionStorage.setItem('ai_key_google', 'synthetic-google');
+  });
+  await page.reload();
+  await page.evaluate(() => localStorage.setItem('ai_local_only', 'false'));
+  await page.clock.install();
+
+  const requests: Array<{ provider: string; ollamaBaseUrl?: string; body: { messages?: { role: string; content: string }[] } }> = [];
+  await page.route('**/api/ai/ollama-models', route => route.fulfill({ json: { models: [] } }));
+  await page.route('**/api/ai/proxy', route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: { choices: [{ message: { content: 'Ringkasan dari Ollama' } }] } });
+  });
+
+  const openChapter = async (title: string) => {
+    await page.locator('aside').getByRole('button', { name: 'Menulis', exact: true }).click();
+    await page.locator('aside').getByText(title, { exact: true }).click();
+    await expect(page.getByRole('textbox', { name: 'Judul bab' })).toHaveValue(title);
+  };
+  const openSettings = () => page.getByRole('button', { name: 'Pengaturan Aplikasi' }).click();
+  const consent = page.getByRole('checkbox', { name: 'Ringkasan bab otomatis' });
+  const delay = () => page.clock.fastForward(8_100);
+
+  await openSettings();
+  await expect(consent).not.toBeChecked();
+  await expect(consent).toHaveAccessibleDescription(/8 detik.*15\.000 karakter awal/);
+  await openChapter('Bab berikutnya');
+  await delay();
+  expect(requests).toHaveLength(0);
+
+  await openSettings();
+  await consent.check();
+  await page.getByRole('checkbox', { name: 'Hanya AI lokal (Ollama)' }).check();
+  await openChapter('F24 Chapter');
+  await openChapter('Bab berikutnya');
+  await delay();
+  expect(requests).toHaveLength(0);
+
+  await openSettings();
+  await page.getByRole('button', { name: 'Pilih Ollama' }).click();
+  await page.getByRole('checkbox', { name: 'Aktifkan Ollama' }).check();
+  await page.getByRole('button', { name: 'Simpan Pengaturan AI' }).click();
+  await expect(page.getByText('Pengaturan AI tersimpan.')).toBeVisible();
+  await page.reload();
+  await expect(consent).toBeChecked();
+
+  await openChapter('F24 Chapter');
+  await openChapter('Bab berikutnya');
+  await openSettings();
+  await consent.uncheck();
+  await consent.check();
+  await delay();
+  expect(requests).toHaveLength(0);
+
+  await openChapter('F24 Chapter');
+  await openChapter('Bab berikutnya');
+  await delay();
+  await expect.poll(() => requests.length).toBe(1);
+  expect(requests[0]).toMatchObject({ provider: 'ollama', ollamaBaseUrl: 'http://localhost:11434' });
+  const prompt = requests[0].body.messages?.find(message => message.role === 'user')?.content;
+  expect(prompt).toContain('Bagian awal bab:');
+  expect(prompt).toContain('Awal naskah rahasia.');
+  expect(prompt).not.toContain('Penutup rahasia.');
+  await expect.poll(() => page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    return (await db.chapters.get(1))?.summary;
+  })).toBe('Ringkasan dari Ollama');
+
+  await page.getByRole('navigation', { name: /Sub-navigasi/ }).getByRole('button', { name: 'Outline', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('aether_view_mode'))).toBe('outline');
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'Rangkuman bab' }).first()).toHaveValue('Ringkasan dari Ollama');
+  await expect(page.getByRole('textbox', { name: 'Rangkuman bab' }).last()).toHaveValue('Ringkasan penulis');
+  await expect(page.getByText('Ringkasan otomatis dari bagian awal bab')).toBeVisible();
+});
+
 test('AI settings keep the draft across tabs and apply local privacy immediately', async ({ page }) => {
   const tested: Array<{ provider: string; model: string; ollamaBaseUrl: string }> = [];
   await page.route('**/api/ai/ollama-models', route => route.fulfill({ json: { models: [{ name: 'llama3.2:latest' }] } }));

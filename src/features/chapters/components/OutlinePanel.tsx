@@ -34,7 +34,8 @@ import {
 } from '@/src/features/chapters/hooks/useChapterManagement';
 import { useChapterDragAndDrop } from '@/src/features/chapters/hooks/useChapterDragAndDrop';
 import { useNavigation } from '@/src/contexts/NavigationContext';
-import { chapterIdentity, type ChapterPatch } from '@/src/lib/chapterContracts';
+import { chapterIdentity, hasGeneratedChapterSummary, type ChapterPatch } from '@/src/lib/chapterContracts';
+import { AUTO_SUMMARY_INPUT_LIMIT } from '@/src/lib/autoSummarySettings';
 import type { Chapter, ChapterAct } from '@/src/types';
 
 const outlineFieldLabels: Record<OutlineField, string> = {
@@ -605,6 +606,8 @@ function ChapterCard({
 }: ChapterCardProps) {
   const chapterId = chapterIdentity(chapter);
   const summary = draft?.summary?.value ?? chapter.summary ?? '';
+  const generatedSummary = !draft?.summary && !!summary && hasGeneratedChapterSummary(chapter);
+  const partialSummary = chapter.summaryUpdatedAt === chapter.lastModified && (chapter.content?.length ?? 0) > AUTO_SUMMARY_INPUT_LIMIT;
   const errors = OUTLINE_DRAFT_FIELDS.flatMap(field => {
     const edit = draft?.[field];
     return edit?.error ? [{ field, edit }] : [];
@@ -776,6 +779,11 @@ function ChapterCard({
             {showSummary ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
           </button>
         </div>
+        {generatedSummary && (
+          <p className="mb-2 text-xs text-slate-600 dark:text-slate-400">
+            {partialSummary ? 'Ringkasan otomatis dari bagian awal bab' : 'Ringkasan otomatis'}
+          </p>
+        )}
 
         <AnimatePresence mode="wait">
           {showSummary ? (

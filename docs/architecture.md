@@ -202,8 +202,9 @@ terkait dan pusatkan baca/tulis pengaturan AI di `useAISettings.ts`. Gunakan
 
 Shell Pengaturan menyimpan draf selama pengguna berpindah antara Konfigurasi AI
 dan Data & Cadangan. Tombol **Simpan Pengaturan AI** muncul ketika draf berubah.
-Mode lokal, izin penyedia cadangan, dan konsistensi otomatis tetap berlaku
-langsung. Kartu **Penyedia utama** merangkum pilihan bawaan, koneksi, dan model.
+Mode lokal, izin penyedia cadangan, ringkasan bab otomatis, dan konsistensi
+otomatis berlaku langsung. Kartu **Penyedia utama** merangkum pilihan bawaan,
+koneksi, dan model.
 Uji koneksi memakai model utama dan alamat Ollama dari form ketika tersedia.
 Uji Ollama memeriksa katalog model lebih dulu dan menampilkan keadaan alamat
 ditolak, layanan tidak terjangkau, atau katalog kosong sebelum menguji model.

@@ -73,14 +73,14 @@ export function createChapterOperations(storage: ChapterStorage, onDelete: (ids:
       });
     },
 
-    async saveGeneratedSummary(chapter: Chapter, summary: string, sourceHash: string) {
+    async saveGeneratedSummary(chapter: Chapter, summary: string, sourceHash: string, signal?: AbortSignal) {
       const id = chapter.id;
       assertWriteId(id, 'ID bab');
       const patch = { summary, summaryUpdatedAt: chapter.lastModified, summarySourceHash: sourceHash };
       validateWriteFields('chapters', patch, 'patch');
       await storage.transact('edit', async repository => {
         const fresh = await repository.readChapter(id);
-        if (!fresh || hasManualChapterSummary(fresh) || fresh.projectId !== chapter.projectId || fresh.content !== chapter.content ||
+        if (signal?.aborted || !fresh || hasManualChapterSummary(fresh) || fresh.projectId !== chapter.projectId || fresh.content !== chapter.content ||
           fresh.lastModified !== chapter.lastModified || fresh.summary !== chapter.summary ||
           fresh.summaryUpdatedAt !== chapter.summaryUpdatedAt || fresh.summarySourceHash !== chapter.summarySourceHash) return;
         await repository.patchChapter(id, patch);

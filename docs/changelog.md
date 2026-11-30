@@ -6,6 +6,9 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-11-30
 
+- Ringkasan bab otomatis memerlukan izin di Konfigurasi AI. Pengaturan
+  menjelaskan kapan bagian awal bab dikirim. Mode lokal hanya mengizinkan
+  Ollama, dan Papan Rencana menandai ringkasan parsial.
 - Navigasi penyebutan Codex di ponsel tetap bisa diketuk saat model semantik
   memuat atau gagal. Status model memakai ruang tersendiri di bawah area kerja.
 - Ekspor PDF dan EPUB membangun ulang prosa dari HTML dengan parser non-DOM.

@@ -669,6 +669,19 @@ Izin langsung dipersist lewat useAISettings dan dibaca ulang sebelum setiap disp
 
 ## Ringkasan Otomatis dan Metrik AI (F29/F13)
 
+**Pengaturan → Konfigurasi AI → Preferensi → Ringkasan bab otomatis**
+nonaktif secara bawaan dan berlaku langsung untuk browser ini. Setelah
+penulis meninggalkan bab selama delapan detik, proses dapat mengirim hingga
+15.000 karakter awal HTML bab. Kembali ke bab sebelum itu membatalkan timer.
+Bab dengan HTML kurang dari 50 karakter, ringkasan manual, atau ringkasan
+otomatis yang masih sesuai sumber dilewati. Papan Rencana menandai ringkasan
+otomatis dan menyebut bagian awal untuk ringkasan versi terkini yang terpotong.
+
+Daemon memakai penyedia utama dari pengaturan, tanpa penyedia cadangan.
+Cloud memerlukan kunci browser. Dalam mode lokal, Ollama harus dipilih dan
+diaktifkan. Mematikan ringkasan membatalkan antrean dan membatalkan permintaan
+di browser. Permintaan yang sudah diterima penyedia dapat berlanjut di sana.
+
 Ringkasan otomatis menyimpan `summarySourceHash` (SHA-256 seluruh HTML sumber)
 dan mencatat revisi sumber di `summaryUpdatedAt`. Ringkasan manual menghapus
 hash dan mencatat waktu simpan, termasuk saat penulis mengosongkannya.
@@ -678,8 +691,7 @@ Setelah respons, transaksi `chapters` memeriksa kepemilikan ringkasan lagi
 serta mencocokkan proyek, konten, revisi, dan metadata ringkasan dari awal
 permintaan. Bab yang berubah atau dihapus membuat hasil dibuang.
 Permintaan bersamaan untuk bab yang sama ditahan oleh `inFlight`. Perpindahan
-bab berikutnya dapat memperbarui ringkasan AI bertanda hash. Batas input
-prompt tetap 15.000 karakter.
+bab berikutnya dapat memperbarui ringkasan AI bertanda hash.
 
 F13: temperature 0 dipertahankan pada payload Claude, Gemini, dan OpenAI-compatible; hanya null/undefined memakai default 0,7. Usage Claude digabung oleh parser SSE dari message_start hingga message_stop; perhitungan prompt menjumlah input + cache-read + cache-creation, dan angka token nol tidak diganti estimasi. Pemeriksaan parameter ini tidak menggantikan batas model/provider; belum memakai provider nyata.
 

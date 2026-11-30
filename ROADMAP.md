@@ -14,10 +14,6 @@ Seluruh paket P1 tercatat di [pekerjaan selesai](#pekerjaan-selesai).
 
 ### P2 — Pulihkan alur menulis dan pemulihan saat gagal
 
-#### Pengaturan ringkasan otomatis · A11
-
-- [ ] [A11 · pengaturan dan privasi](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a11) Jelaskan kapan dan bagian mana dari teks bab yang dikirim. Sediakan kontrol ringkasan latar dan uji bahwa prosesnya menghormati pilihan penulis serta mode lokal. Verifikasi kembali [perlindungan ringkasan manual](#papan-rencana-dan-ringkasan-manual).
-
 #### Pemulihan saat membuka proyek atau bab · A07
 
 - [ ] [A07](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a07) Tampilkan kegagalan membuka proyek atau bab beserta tindakan coba lagi. Uji bahwa penulis bisa keluar dari keadaan memuat dan membuka kembali bab.
@@ -95,6 +91,14 @@ Uji kegagalan cache dan jaringan dari pemilih model. Pastikan kegagalan katalog 
 <a id="audit-2026-11-09"></a>
 
 ## Pekerjaan selesai
+
+### Pengaturan ringkasan otomatis
+
+- [A11 · pengaturan dan privasi](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a11)
+  menambahkan izin di Konfigurasi AI, menjelaskan bagian bab yang dikirim,
+  dan membatasi pengiriman pada penyedia utama yang diizinkan. Papan Rencana
+  menunjukkan ringkasan dari bagian awal bab.
+  [Laporan verifikasi](docs/reports/audits/2026-11-30-ringkasan-otomatis.md)
 
 ### Navigasi penyebutan Codex di ponsel
 

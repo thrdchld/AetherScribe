@@ -6,10 +6,13 @@ export type ChapterCreateInput = Omit<Chapter, 'id'> & { id?: never; listMetadat
 export const CHAPTER_PATCH_FIELDS = ['title', 'status', 'act', 'tension', 'pov', 'wordGoal', 'summary'] satisfies (keyof Chapter)[];
 export type ChapterPatch = Partial<Pick<Chapter, (typeof CHAPTER_PATCH_FIELDS)[number]>>;
 
+export function hasGeneratedChapterSummary(chapter: Chapter): boolean {
+  return /^[a-f0-9]{64}$/.test(chapter.summarySourceHash ?? '');
+}
+
 export function hasManualChapterSummary(chapter: Chapter): boolean {
-  const hasAIProvenance = /^[a-f0-9]{64}$/.test(chapter.summarySourceHash ?? '');
   // Pembaruan manual menyimpan waktu meskipun penulis mengosongkan ringkasan.
-  return !hasAIProvenance && chapter.summary !== undefined &&
+  return !hasGeneratedChapterSummary(chapter) && chapter.summary !== undefined &&
     (chapter.summary !== '' || chapter.summaryUpdatedAt !== undefined);
 }
 /** A JSON backup carries the original ID for relation remapping. */
