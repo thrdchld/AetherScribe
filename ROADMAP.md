@@ -6,9 +6,79 @@
 
 ## Prioritas implementasi
 
-### P2 — Penyempurnaan alur kerja
+Paket dari audit 30 November 2026 berikut menunggu penjadwalan. Urutan yang disarankan mengikuti P1 → P2 → P3 dan urutan paket di tiap bagian. Tautan tiap tugas memuat bukti, estimasi, dan skenario uji. Penyempurnaan P2 dari putaran sebelumnya tercatat di [pekerjaan selesai](#pekerjaan-selesai).
 
-Seluruh butir P2 selesai. Lihat [hasil verifikasi](#pekerjaan-selesai).
+### P1 — Lindungi cadangan, naskah, dan pilihan penulis
+
+#### Cadangan Drive · A03 + A05
+
+Kerjakan daftar arsip, pemeriksaan konflik, dan rotasi dalam satu paket. Uji folder campuran, konflik di halaman lanjutan, dan kegagalan membaca daftar.
+
+- [ ] [A03](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a03) Batasi penghapusan otomatis Drive pada cadangan milik AetherScribe. Uji folder campuran dan pastikan file lain serta arsip lama yang kepemilikannya belum pasti tetap tersimpan.
+- [ ] [A05](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a05) Baca seluruh halaman daftar versi Drive sebelum memeriksa konflik atau menjalankan rotasi. Jika satu halaman gagal, pastikan aplikasi menghentikan unggahan dan penghapusan.
+
+#### Pemilihan provider AI · A02
+
+- [ ] [A02](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a02) Gunakan sumber kredensial yang sama untuk pengaturan dan pemilih AI. Pastikan Groq tetap terpilih dengan kunci sesi dan aplikasi meminta pilihan penulis jika provider hilang.
+
+#### Papan Rencana · A01 + perlindungan ringkasan manual dari A11
+
+- [ ] [A01](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a01) Perbaiki penyimpanan POV, target kata, dan ringkasan di Papan Rencana. Ketiganya harus bertahan setelah muat ulang, dan draf tetap tersedia jika simpan gagal.
+- [ ] [A11 · perlindungan ringkasan manual](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a11) Kerjakan bersama A01. Pastikan ringkasan manual yang sudah tersimpan tetap utuh, termasuk saat hasil ringkasan otomatis tiba belakangan.
+
+#### Ekspor PDF dan EPUB · A04
+
+- [ ] [A04](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a04) Batasi markup dari arsip impor saat membuat PDF dan EPUB. Uji bahwa elemen di luar format prosa disaring dan format tulisan yang didukung tetap utuh.
+
+### P2 — Pulihkan alur menulis dan pemulihan saat gagal
+
+#### Navigasi penyebutan Codex di ponsel · A17
+
+- [ ] [A17](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a17) Tempatkan indikator model agar tombol penyebutan Codex tetap bisa diketuk pada layar 390 × 844 saat model memuat atau gagal.
+
+#### Pengaturan ringkasan otomatis · A11
+
+- [ ] [A11 · pengaturan dan privasi](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a11) Jelaskan kapan dan bagian mana dari teks bab yang dikirim. Sediakan kontrol ringkasan latar dan uji bahwa prosesnya menghormati pilihan penulis serta mode lokal. Verifikasi kembali perlindungan ringkasan manual dari paket A01.
+
+#### Pemulihan saat membuka proyek atau bab · A07
+
+- [ ] [A07](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a07) Tampilkan kegagalan membuka proyek atau bab beserta tindakan coba lagi. Uji bahwa penulis bisa keluar dari keadaan memuat dan membuka kembali bab.
+
+#### Pemulihan login Drive · A06
+
+- [ ] [A06](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a06) Pulihkan login Drive setelah skrip Google gagal dimuat. Percobaan kedua harus bisa selesai tanpa memuat ulang aplikasi. Lanjutkan uji hingga daftar cadangan dari paket A03 + A05 tampil.
+
+#### Dialog dan pembacaan ekspor · A10 + A09
+
+Gunakan kembali naskah uji A04 untuk memeriksa alur dari membuka dialog dan memilih bab sampai mengunduh hasil.
+
+- [ ] [A10](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a10) Jaga fokus keyboard di dialog ekspor dan pemilih proyek. Uji Tab, Shift+Tab, serta pengembalian fokus ke pemicu saat dialog ditutup.
+- [ ] [A09](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a09) Batasi pembacaan ekspor pada proyek dan bab terpilih. Verifikasi edit terakhir ikut diekspor dan hasil empat format tetap sesuai.
+
+#### Pratinjau ganti lintas bab · A08
+
+- [ ] [A08](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a08) Ukur respons pratinjau ganti lintas bab pada naskah berformat kompleks. Jika penguraian menghambat interaksi, pindahkan pekerjaan berat ke worker dan bandingkan waktu serta hasil kecocokan.
+
+### P3 — Perbaikan terarah dan pemeliharaan bersyarat
+
+#### Ketahanan katalog model · A12 + A15
+
+Uji kegagalan cache dan jaringan dari pemilih model. Pastikan kegagalan katalog tetap menghormati pilihan provider yang diperbaiki di A02.
+
+- [ ] [A12](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a12) Tangani cache katalog OpenRouter yang rusak. Saat offline, pemilih harus tetap menampilkan keadaan yang dapat dipahami tanpa gagal mengurai JSON.
+- [ ] [A15](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a15) Tambahkan batas waktu dan pembatalan pada katalog model cloud. Uji upstream lambat dan klien terputus, serta periksa pesan error yang tampil.
+
+#### Dokumentasi skema · A16
+
+- [ ] [A16](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a16) Selaraskan jumlah tabel pada panduan database dengan katalog aktif. Verifikasi seluruh 22 tabel pada skema yang diaudit.
+
+#### Pengukuran bundle dan cache PWA · A14
+
+- [ ] [A14](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a14) Telusuri pemakaian paket langsung dan ukur kontribusinya pada bundle serta cache PWA. Ubah dependensi hanya bila manfaat terukur dan uji startup offline tetap lulus.
+
+#### Pemeliharaan UI saat subalur berubah · A13
+
+- [ ] [A13](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a13) Saat subalur Atlas, Story Bible, atau Kalender Dunia perlu diubah, pisahkan tanggung jawab yang sulit diuji. Pertahankan perilaku subalur dengan tes terarah.
 
 ## Verifikasi terbuka
 
