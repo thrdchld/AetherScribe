@@ -126,13 +126,23 @@ try {
       } finally { worker.terminate(); }
     }, `/assets/${backupWorker}`);
     assert.deepEqual(backupResult, { same: true, checksum: true, imageMode: 'references' });
-    await page.getByTitle('Ekspor Proyek', { exact: true }).click();
-    await page.getByRole('heading', { name: 'Ekspor Naskah' }).waitFor();
-    const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Buat Ekspor MD', exact: true }).click();
-    const file = await download;
-    assert.ok(file.suggestedFilename().endsWith('.md'));
-    report.offline = { controlledReload: true, nativeWorkerTokens: workerResult, backupWorker: backupResult, lazyExportDownload: file.suggestedFilename() };
+    const downloads = {};
+    const exportHeading = page.getByRole('heading', { name: 'Ekspor Naskah' });
+    for (const [label, extension] of [['Markdown', 'md'], ['PDF', 'pdf'], ['EPUB', 'epub']]) {
+      await page.getByTitle('Ekspor Proyek', { exact: true }).click();
+      await exportHeading.waitFor();
+      await page.getByRole('button', { name: label, exact: true }).click();
+      const download = page.waitForEvent('download');
+      await page.getByRole('button', { name: `Buat Ekspor ${extension.toUpperCase()}`, exact: true }).click();
+      const file = await download;
+      assert.ok(file.suggestedFilename().endsWith(`.${extension}`));
+      downloads[extension] = file.suggestedFilename();
+      await exportHeading.waitFor({ state: 'hidden' });
+    }
+    report.offline = {
+      controlledReload: true, nativeWorkerTokens: workerResult, backupWorker: backupResult,
+      lazyExportDownload: downloads.md, manuscriptDownloads: downloads,
+    };
     await context.close();
   }
   if (output) {

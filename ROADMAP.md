@@ -10,9 +10,7 @@ Paket dari audit 30 November 2026 berikut menunggu penjadwalan. Urutan yang disa
 
 ### P1 — Lindungi cadangan, naskah, dan pilihan penulis
 
-#### Ekspor PDF dan EPUB · A04
-
-- [ ] [A04](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a04) Batasi markup dari arsip impor saat membuat PDF dan EPUB. Uji bahwa elemen di luar format prosa disaring dan format tulisan yang didukung tetap utuh.
+Seluruh paket P1 tercatat di [pekerjaan selesai](#pekerjaan-selesai).
 
 ### P2 — Pulihkan alur menulis dan pemulihan saat gagal
 
@@ -34,7 +32,7 @@ Paket dari audit 30 November 2026 berikut menunggu penjadwalan. Urutan yang disa
 
 #### Dialog dan pembacaan ekspor · A10 + A09
 
-Gunakan kembali naskah uji A04 untuk memeriksa alur dari membuka dialog dan memilih bab sampai mengunduh hasil.
+Gunakan kembali [naskah uji A04](#ekspor-pdf-dan-epub) untuk memeriksa alur dari membuka dialog dan memilih bab sampai mengunduh hasil.
 
 - [ ] [A10](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a10) Jaga fokus keyboard di dialog ekspor dan pemilih proyek. Uji Tab, Shift+Tab, serta pengembalian fokus ke pemicu saat dialog ditutup.
 - [ ] [A09](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a09) Batasi pembacaan ekspor pada proyek dan bab terpilih. Verifikasi edit terakhir ikut diekspor dan hasil empat format tetap sesuai.
@@ -101,6 +99,12 @@ Uji kegagalan cache dan jaringan dari pemilih model. Pastikan kegagalan katalog 
 <a id="audit-2026-11-09"></a>
 
 ## Pekerjaan selesai
+
+### Ekspor PDF dan EPUB
+
+- [A04](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a04) membangun
+  ulang isi PDF dan EPUB dari prosa yang diizinkan. Format dasar tetap
+  terbawa dan HTML asli disimpan utuh. [Laporan verifikasi](docs/reports/audits/2026-11-30-ekspor-pdf-epub.md)
 
 ### Papan Rencana dan ringkasan manual
 

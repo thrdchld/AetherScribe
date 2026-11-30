@@ -6,6 +6,9 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-11-30
 
+- Ekspor PDF dan EPUB membangun ulang prosa dari HTML dengan parser non-DOM.
+  Format dasar dan teks dipertahankan, sementara gambar, atribut privat,
+  dan markup di luar format prosa disaring dari berkas unduhan.
 - Papan Rencana menyimpan POV, target kata, dan ringkasan. Draf yang gagal
   disimpan tetap bisa disunting dan dicoba lagi. Ringkasan manual, termasuk
   yang sengaja dikosongkan, terlindung dari pembaruan otomatis.

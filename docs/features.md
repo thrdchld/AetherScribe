@@ -573,10 +573,18 @@ Nova Assistant di sidebar editor menyimpan riwayat percakapan per bab di Indexed
 
 ## Ekspor Manuskrip Multi-Format
 - **Deskripsi:** Pengekspor naskah novel ke format EPUB (XHTML standar), DOCX (hierarki dokumen rapi), PDF, dan Markdown utuh.
-- **File terkait:** `src/components/modals/ExportManager.tsx`, `src/lib/epub.ts`, `src/lib/zip.ts`
+- **File terkait:** `src/components/modals/ExportManager.tsx`, `src/lib/exportProse.ts`, `src/lib/manuscriptPdf.ts`, `src/lib/epub.ts`
 - **Tabel DB:** `chapters`, `projects`, `codex`
 - **Endpoint:** Tidak ada (lokal di browser)
-- **Catatan:** Ekspor naskah tebal menggunakan `yieldToUI()` berkala tiap 8 bab agar browser tidak hang. Gambar dinamis dibersihkan sebelum kompilasi EPUB.
+- **A04:** PDF dan EPUB membaca HTML sebagai data melalui `parse5` dan
+  membangun ulang keluaran dari elemen prosa yang diizinkan. Format dasar
+  seperti tajuk, paragraf, tebal, miring, daftar, kutipan, dan pindah baris
+  dipertahankan. EPUB juga menyimpan perataan teks yang didukung dan tautan
+  web absolut HTTP atau HTTPS. Tautan lain dipertahankan sebagai teks.
+  Gambar, kontrol, media, markup nonprosa, dan atribut catatan revisi
+  disaring. HTML naskah di penyimpanan tetap tersedia dalam bentuk asli.
+- **Catatan:** PDF dan DOCX memberi waktu kembali ke browser berkala tiap
+  delapan bab selama perakitan. Cakupan karakter PDF mengikuti font yang tersedia.
 
 ---
 
@@ -726,8 +734,9 @@ lama yang tidak tersimpan. Tidak ada migrasi data novel.
 
 ## Pemuatan Awal dan Offline (F22)
 
-Dialog ekspor memuat kode PDF/DOCX ketika dibuka; editor tidak perlu memuatnya di
-awal. Registry ikon menu aksi berdiri sendiri sehingga panel Snippet tetap lazy.
+Dialog ekspor memuat kode DOCX ketika dibuka. Renderer PDF, EPUB, dan parser
+prosa bersama dimuat saat penulis memilih dan membuat ekspor terkait.
+Registry ikon menu aksi berdiri sendiri sehingga panel Snippet tetap lazy.
 Worker konteks memuat transformers ketika fitur embedding memerlukannya; tugas
 token/eksak tidak mengimpor runtime model. Tokenizer tetap ada di entry worker.
 

@@ -7,7 +7,6 @@ import { readBackupSnapshot } from '@/src/services/backupSnapshot';
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { jsPDF } from 'jspdf';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } from 'docx';
 import { saveAs } from 'file-saver';
 import { FileDown, FileText, Globe, Loader2, CheckCircle2, X, FileEdit, BookOpen, CheckSquare, Square } from 'lucide-react';
@@ -15,7 +14,6 @@ import { motion } from 'motion/react';
 import { Project, Chapter } from '@/src/types';
 import { htmlToMarkdown, stripRevisionComments } from '@/src/lib/editorUtils';
 import { countWords } from '@/src/lib/utils';
-import { buildEpub } from '@/src/lib/epub';
 
 interface ExportManagerProps {
   projectId: number;
@@ -25,40 +23,6 @@ interface ExportManagerProps {
 
 type ExportFormat = 'md' | 'pdf' | 'docx' | 'epub';
 type ExportStatus = 'idle' | 'processing' | 'success';
-
-interface Run { text: string; bold: boolean; italic: boolean; }
-
-// ── Helper konversi konten ─────────────────────────────────────────────────────
-
-/** Pecah elemen blok menjadi run bergaya (tebal/miring) untuk render PDF. */
-function extractRuns(el: Element): Run[] {
-  const runs: Run[] = [];
-  const walk = (node: Node, bold: boolean, italic: boolean) => {
-    if (node.nodeType === Node.TEXT_NODE) {
-      const t = node.textContent || '';
-      if (t) runs.push({ text: t, bold, italic });
-    } else if (node.nodeType === Node.ELEMENT_NODE) {
-      const e = node as HTMLElement;
-      const b = bold || e.tagName === 'STRONG' || e.tagName === 'B';
-      const i = italic || e.tagName === 'EM' || e.tagName === 'I';
-      e.childNodes.forEach(c => walk(c, b, i));
-    }
-  };
-  el.childNodes.forEach(c => walk(c, false, false));
-  return runs;
-}
-
-/** Konversi HTML bab → badan XHTML well-formed (untuk EPUB). */
-function htmlToXhtmlBody(html: string): string {
-  const doc = new DOMParser().parseFromString(html || '', 'text/html');
-  // Hapus elemen <img> karena EPUB butuh gambar terdaftar di manifest;
-  // tanpa ekstensi sinkron, tag ini akan membuat EPUB invalid.
-  doc.querySelectorAll('img').forEach(img => img.remove());
-  const serialized = new XMLSerializer().serializeToString(doc.body);
-  // Buang pembungkus <body ...> ... </body> → sisakan isi (XHTML, tag void self-closing).
-  const inner = serialized.replace(/^<body[^>]*>/, '').replace(/<\/body>\s*$/, '').trim();
-  return inner || '<p></p>';
-}
 
 function makeUuid(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
@@ -124,80 +88,10 @@ export function ExportManager({ projectId, project, onClose }: ExportManagerProp
   };
 
   const exportPDF = async (list: Chapter[], exportProject = project) => {
-    const doc = new jsPDF();
-    const pageHeight = doc.internal.pageSize.height;
-    const pageWidth = doc.internal.pageSize.width;
-    const margin = 25.4; // 1 inci
-    const innerWidth = pageWidth - margin * 2;
-    const lineHeight = 7;
-    let y = margin;
-
-    doc.setFont('times', 'normal');
-
-    // Halaman judul sederhana
-    doc.setFontSize(24);
-    doc.text(exportProject?.name || 'Manuscript', pageWidth / 2, y + 40, { align: 'center' });
-    doc.setFontSize(14);
-    doc.text('A Novel Manuscript', pageWidth / 2, y + 55, { align: 'center' });
-    doc.addPage();
-    y = margin;
-
-    const styleFor = (b: boolean, i: boolean) => (b && i ? 'bolditalic' : b ? 'bold' : i ? 'italic' : 'normal');
-
-    // Render paragraf dengan run bergaya (mempertahankan tebal/miring inline).
-    const renderRuns = (runs: Run[]) => {
-      let x = margin;
-      doc.setFontSize(11);
-      runs.forEach(run => {
-        doc.setFont('times', styleFor(run.bold, run.italic));
-        const tokens = run.text.split(/(\s+)/);
-        for (const token of tokens) {
-          if (!token) continue;
-          const w = doc.getTextWidth(token);
-          if (token.trim() === '') {
-            x += w; // spasi: cukup majukan kursor
-            continue;
-          }
-          if (x + w > margin + innerWidth) {
-            x = margin;
-            y += lineHeight;
-            if (y > pageHeight - margin) { doc.addPage(); y = margin; }
-          }
-          doc.text(token, x, y);
-          x += w;
-        }
-      });
-      y += lineHeight + 4; // jarak antar paragraf
-    };
-
-    for (let index = 0; index < list.length; index++) {
-      const ch = list[index];
-      if (y > pageHeight - 40) { doc.addPage(); y = margin; }
-
-      doc.setFontSize(18);
-      doc.setFont('times', 'bold');
-      doc.text(ch.title || `Chapter ${index + 1}`, margin, y);
-      y += 12;
-
-      const tempDiv = document.createElement('div');
-      tempDiv.innerHTML = ch.content || '';
-      const blocks = Array.from(tempDiv.querySelectorAll('p, h1, h2, h3, h4, h5, h6'));
-      const nodes = blocks.length > 0 ? blocks : [tempDiv];
-
-      nodes.forEach((node) => {
-        const runs = extractRuns(node);
-        if (runs.length === 0) return;
-        if (y > pageHeight - margin) { doc.addPage(); y = margin; }
-        renderRuns(runs);
-      });
-
-      y += 10; // jarak antar bab
-      // Yield tiap beberapa bab: getTextWidth per-token mahal → tanpa ini UI beku
-      // multi-detik pada naskah 100+ bab (spinner pun tak sempat tampil).
-      if ((index & 7) === 7) await yieldToUI();
-    }
-
-    doc.save(`${exportProject?.name || 'Manuscript'}.pdf`);
+    const { buildManuscriptPdf } = await import('@/src/lib/manuscriptPdf');
+    const title = exportProject?.name || 'Manuscript';
+    const doc = await buildManuscriptPdf(title, list);
+    doc.save(`${title}.pdf`);
   };
 
   const htmlToDocxElements = (html: string): Paragraph[] => {
@@ -317,14 +211,15 @@ export function ExportManager({ projectId, project, onClose }: ExportManagerProp
     saveAs(buffer, `${exportProject?.name || 'Manuscript'}.docx`);
   };
 
-  const exportEpub = (list: Chapter[], exportProject = project) => {
+  const exportEpub = async (list: Chapter[], exportProject = project) => {
+    const { buildEpub } = await import('@/src/lib/epub');
     const bytes = buildEpub({
       title: exportProject?.name || 'Manuscript',
       identifier: makeUuid(),
       language: 'id',
       chapters: list.map((ch, i) => ({
         title: ch.title || `Bab ${i + 1}`,
-        xhtmlBody: htmlToXhtmlBody(ch.content || ''),
+        html: ch.content || '',
       })),
     });
     saveAs(new Blob([bytes], { type: 'application/epub+zip' }), `${exportProject?.name || 'Manuscript'}.epub`);
@@ -338,16 +233,17 @@ export function ExportManager({ projectId, project, onClose }: ExportManagerProp
       // sinkron (jsPDF/DOMParser) memblokir main thread — kalau tidak, spinner tak
       // pernah tampil & UI beku pada naskah besar.
       await yieldToUI();
-      // Lepas mark catatan revisi dari konten sebelum konversi format apa pun agar
-      // catatan pribadi penulis tidak ikut terbawa ke berkas hasil ekspor.
       const snapshot = await readBackupSnapshot(projectId);
       const freshChapters = snapshot.chapters.filter(c => selectedIds.has(c.id)).sort((a, b) => a.order - b.order || a.id - b.id);
-      const cleaned = freshChapters.map(c => ({ ...c, content: stripRevisionComments(c.content || '') }));
+      // PDF dan EPUB menangani HTML sumber sendiri lewat parser prosa non-DOM.
+      const cleaned = format === 'md' || format === 'docx'
+        ? freshChapters.map(c => ({ ...c, content: stripRevisionComments(c.content || '') }))
+        : freshChapters;
       switch (format) {
         case 'md': exportMarkdown(cleaned, snapshot.projects[0]); break;
         case 'pdf': await exportPDF(cleaned, snapshot.projects[0]); break;
         case 'docx': await exportDocx(cleaned, snapshot.projects[0]); break;
-        case 'epub': exportEpub(cleaned, snapshot.projects[0]); break;
+        case 'epub': await exportEpub(cleaned, snapshot.projects[0]); break;
       }
       setStatus('success');
       setTimeout(() => { setStatus('idle'); onClose(); }, 2000);

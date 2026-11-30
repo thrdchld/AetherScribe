@@ -8,6 +8,7 @@ Gunakan [referensi aplikasi](../README.md) untuk perilaku saat ini dan
 
 | Periode | Laporan |
 | --- | --- |
+| Ekspor naskah 30 November 2026 | [Verifikasi prosa hasil unduh PDF dan EPUB](audits/2026-11-30-ekspor-pdf-epub.md) |
 | Papan Rencana 30 November 2026 | [Verifikasi simpan metadata dan perlindungan ringkasan manual](audits/2026-11-30-papan-rencana.md) |
 | Pemilihan provider AI 30 November 2026 | [Verifikasi pilihan penyedia dan kredensial](audits/2026-11-30-pemilihan-provider-ai.md) |
 | Cadangan Drive 30 November 2026 | [Verifikasi kepemilikan arsip, halaman daftar, dan retensi](audits/2026-11-30-cadangan-drive.md) |

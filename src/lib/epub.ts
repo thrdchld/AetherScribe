@@ -1,18 +1,17 @@
 /**
  * Perakit EPUB 2 minimal (kompatibel luas) di atas penulis ZIP lokal (`zip.ts`).
  *
- * Pembentukan XML bersifat MURNI (string) sehingga dapat diuji di Node; satu-satunya
- * bagian yang butuh DOM (konversi HTML bab → badan XHTML well-formed) dilakukan pemanggil
- * di sisi browser dan dikirim lewat `EpubChapter.xhtmlBody`.
+ * HTML sumber dikonversi menjadi XHTML prosa saat menulis setiap bab.
  */
 
 import { createZip, ZipEntry } from './zip';
+import { escapeXml, readExportProse, writeProseXhtml } from './exportProse';
 
 export interface EpubChapter {
   /** Judul bab (dipakai di <h1>, nav, dan label NCX). */
   title: string;
-  /** Badan XHTML well-formed (tanpa <body>), hasil konversi konten HTML bab. */
-  xhtmlBody: string;
+  /** HTML sumber dari naskah. */
+  html: string;
 }
 
 export interface EpubOptions {
@@ -26,15 +25,6 @@ export interface EpubOptions {
 interface ChapterFile extends EpubChapter {
   id: string;
   file: string;
-}
-
-export function escapeXml(input: string): string {
-  return input
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
 }
 
 export function buildContainerXml(): string {
@@ -98,7 +88,8 @@ ${navPoints}
 </ncx>`;
 }
 
-export function buildChapterXhtml(title: string, xhtmlBody: string): string {
+export function buildChapterXhtml(title: string, html: string): string {
+  const xhtmlBody = writeProseXhtml(readExportProse(html)).trim() || '<p></p>';
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml">
@@ -131,7 +122,7 @@ export function buildEpub(opts: EpubOptions): Uint8Array {
   for (const c of chapters) {
     entries.push({
       name: `OEBPS/${c.file}`,
-      data: enc.encode(buildChapterXhtml(c.title, c.xhtmlBody)),
+      data: enc.encode(buildChapterXhtml(c.title, c.html)),
     });
   }
 
