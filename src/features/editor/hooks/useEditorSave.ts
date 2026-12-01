@@ -82,12 +82,13 @@ export function useEditorSave({ chapterId, chapter, editor }: UseEditorSaveProps
 
   useEffect(() => {
     draft.mounted = true;
+    setSaveStatus('');
     return () => {
       draft.mounted = false;
       clearTimeout(draft.statusTimer);
       if (draft.saveTimer !== undefined) saveInBackground();
     };
-  }, [draft, saveInBackground]);
+  }, [draft, saveInBackground, setSaveStatus]);
 
   useEffect(() => {
     if (!editor) return;

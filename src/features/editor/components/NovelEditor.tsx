@@ -24,7 +24,6 @@ import { history } from '@tiptap/pm/history';
 import { Selection } from '@tiptap/pm/state';
 import { SelectionFloatingMenu } from '@/src/features/editor/components/SelectionFloatingMenu';
 import { QuickPromiseModal, QuickPromiseSeed } from '@/src/features/consistency/components/QuickPromiseModal';
-import { EditorPanelProvider } from '@/src/contexts/EditorPanelContext';
 import { useProjectData } from '@/src/hooks/useProjectData';
 import { useToast } from '@/src/hooks/useToast';
 import { useGlobalEvents } from '@/src/hooks/useGlobalEvents';
@@ -39,6 +38,8 @@ import { EditorHeader } from '@/src/features/editor/components/EditorHeader';
 import { NovelFooter } from '@/src/features/editor/components/NovelFooter';
 import { EditorLayout } from '@/src/features/editor/components/EditorLayout';
 import { EditorToolbar } from '@/src/features/editor/components/EditorToolbar';
+import { useChapterPlanPoints } from '@/src/hooks/useChapterQueries';
+import { ChapterPlan } from '@/src/features/chapters/components/ChapterPlan';
 import { NovelPanels } from '@/src/features/editor/components/NovelPanels';
 import { EditorActivityRail } from '@/src/features/editor/components/EditorActivityRail';
 import { OpenFailure } from '@/src/components/common/OpenFailure';
@@ -151,9 +152,7 @@ function NovelEditorSession({ chapterId, projectId, chapter, initialContent, ret
 
   if (!chapter || !editor) return null;
   return (
-    <EditorPanelProvider>
-      <NovelEditorInner chapterId={chapterId} projectId={projectId} chapter={chapter} editor={editor} bindings={bindings} />
-    </EditorPanelProvider>
+    <NovelEditorInner chapterId={chapterId} projectId={projectId} chapter={chapter} editor={editor} bindings={bindings} />
   );
 }
 
@@ -162,6 +161,7 @@ function NovelEditorInner({ chapterId, projectId, chapter, editor, bindings }: N
   editor: Editor;
   bindings: RefObject<EditorBindings | null>;
 }) {
+  const planPoints = useChapterPlanPoints(chapterId);
   const [isTypewriterMode, setIsTypewriterMode] = useState(false);
   const [zoomLevel, setZoomLevel] = useState<number>(() => {
     const saved = localStorage.getItem('editor_zoom');
@@ -397,6 +397,7 @@ function NovelEditorInner({ chapterId, projectId, chapter, editor, bindings }: N
       isFocusMode={isFocusMode}
       containerRef={containerRef}
       header={<EditorHeader title={title} onTitleChange={handleTitleChange} />}
+      plan={planPoints?.length ? <ChapterPlan key={chapterId} chapterId={chapterId} points={planPoints} inEditor /> : null}
       toolbar={<EditorToolbar editor={editor} />}
       footer={
         <NovelFooter 
@@ -416,6 +417,7 @@ function NovelEditorInner({ chapterId, projectId, chapter, editor, bindings }: N
           projectId={projectId}
           chapterId={chapterId}
           editor={editor}
+          planPoints={planPoints}
           codexEntries={codexEntries || []}
           codexCategories={categories}
           bibleRules={bibleRules || []}

@@ -6,6 +6,7 @@
 import React from 'react';
 import { MessageSquareText, History, Gauge, ListTree, StickyNote, BookOpen } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
+import { useDesktopEditor } from '@/src/features/editor/hooks/useDesktopEditor';
 import { useEditorPanel } from '@/src/contexts/EditorPanelContext';
 
 type PanelId = 'outline' | 'comments' | 'chapterCodex' | 'assistant' | 'snapshots' | 'insights';
@@ -25,20 +26,26 @@ const ITEMS: { id: PanelId; icon: React.ElementType; label: string }[] = [
  * footer, sehingga lebih mudah diperluas saat panel bertambah.
  */
 export function EditorActivityRail() {
-  const { activePanel, setActivePanel } = useEditorPanel();
-  const toggle = (panel: PanelId) => setActivePanel(activePanel === panel ? 'none' : panel);
+  const desktop = useDesktopEditor();
+  const { activePanel, setActivePanel, outlineTab, setOutlineTab } = useEditorPanel();
+  const selectedPanel = !desktop && activePanel === 'outline' && outlineTab === 'plan' ? 'none' : activePanel;
+  function toggle(panel: PanelId) {
+    if (panel === 'outline' && !desktop) setOutlineTab('headings');
+    setActivePanel(selectedPanel === panel ? 'none' : panel);
+  }
 
   return (
     <div className="flex flex-col items-center gap-1 w-12 shrink-0 border-l border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 py-3">
       {ITEMS.map(({ id, icon: Icon, label }) => {
-        const active = activePanel === id;
+        const active = selectedPanel === id;
+        const name = id === 'outline' && desktop ? 'Rencana dan Judul Bagian' : label;
         return (
           <button
             key={id}
             type="button"
             onClick={() => toggle(id)}
-            title={label}
-            aria-label={label}
+            title={name}
+            aria-label={name}
             aria-pressed={active}
             className={cn(
               "relative p-2.5 rounded-lg transition-colors",

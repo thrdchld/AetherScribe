@@ -92,7 +92,7 @@ export function ChapterOutline({ editor, projectId, chapterId, onResume }: Chapt
       <header className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50">
         <h2 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest flex items-center gap-2">
           <ListTree size={14} />
-          Kerangka Bab
+          Judul Bagian
         </h2>
         {headings.length > 0 && (
           <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 bg-slate-200/50 dark:bg-slate-800 px-2 py-0.5 rounded-full">

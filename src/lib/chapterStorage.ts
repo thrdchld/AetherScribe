@@ -15,7 +15,7 @@ export interface ChapterReader {
 }
 
 export type ChapterChanges = ChapterPatch & Partial<Pick<Chapter,
-  'content' | 'lastModified' | 'order' | 'summaryUpdatedAt' | 'summarySourceHash'
+  'planPoints' | 'content' | 'lastModified' | 'order' | 'summaryUpdatedAt' | 'summarySourceHash'
 >>;
 
 type ChapterEdits = Pick<ChapterReader, 'readChapter' | 'readProjectChapters'> & {

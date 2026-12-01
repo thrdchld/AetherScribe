@@ -3,6 +3,7 @@ import { createChapterOperations } from './chapterMutations';
 import { notifyDeletedChapters } from './entityDeletion';
 
 export const {
+  saveChapterPlan,
   updateChapter,
   saveChapterContent,
   moveChapter,

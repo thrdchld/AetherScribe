@@ -23,7 +23,7 @@ export function ChapterReference({ projectId, chapterId, schema, onBack, onResum
   return (
     <section aria-label="Intip bab lain" className="flex min-h-0 flex-1 flex-col p-4 text-sm">
       <div className="mb-3 flex flex-wrap justify-between gap-1">
-        <button type="button" className={buttonClass} onClick={onBack}>Kembali ke Kerangka Bab</button>
+        <button type="button" className={buttonClass} onClick={onBack}>Kembali ke Judul Bagian</button>
         <button type="button" className={buttonClass} onClick={onResume}>Kembali menulis</button>
       </div>
       {selectedId === undefined ? (

@@ -20,7 +20,7 @@ describe('F05 editor persistence', () => {
   let html: string;
   let editor: Editor;
   const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <EditorPanelContext.Provider value={{ activePanel: 'none', setActivePanel: vi.fn(), saveStatus: '', setSaveStatus: status }}>
+    <EditorPanelContext.Provider value={{ activePanel: 'none', outlineTab: 'plan', setOutlineTab: vi.fn(), setActivePanel: vi.fn(), saveStatus: '', setSaveStatus: status }}>
       {children}
     </EditorPanelContext.Provider>
   );

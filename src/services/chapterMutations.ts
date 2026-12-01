@@ -28,6 +28,20 @@ async function resequence(repository: ChapterTransactions['edit'], rows: Chapter
 
 export function createChapterOperations(storage: ChapterStorage, onDelete: (ids: number[]) => void) {
   return {
+    async saveChapterPlan(id: number, previous: string[], planPoints: string[]) {
+      assertWriteId(id, 'ID bab');
+      validateWriteFields('chapters', { planPoints }, 'patch');
+      await storage.transact('edit', async repository => {
+        const chapter = await repository.readChapter(id);
+        if (!chapter) throw new Error(chapterNotInProject);
+        const current = chapter.planPoints ?? [];
+        if (current.length !== previous.length || current.some((text, index) => text !== previous[index])) {
+          throw new Error('Rencana sudah berubah. Salin draf Anda lalu buka kembali rencana terbaru.');
+        }
+        await repository.patchChapter(id, { planPoints });
+      });
+    },
+
     async updateChapter(id: number, changes: ChapterPatch) {
       assertWriteId(id, 'ID bab');
       validateWriteFields('chapters', changes, 'patch', CHAPTER_PATCH_FIELDS);

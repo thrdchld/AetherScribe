@@ -3,6 +3,8 @@
 Ekspor menggunakan **format v13**. Versi ini independen dari skema IndexedDB
 **v39**. Konstanta versi berada di `src/lib/backupFormat.ts`.
 
+Urutan kejadian di `chapters[].planPoints` ikut dalam backup dan impor proyek sebagai daftar teks opsional.
+
 Versi 13 menyimpan draf Diskusi AI dan memetakan ulang ID lampiran Codex
 ketika proyek diimpor. Cadangan lama yang tidak memiliki draf tetap terbaca.
 

@@ -229,7 +229,8 @@ for (const width of [1280, 390]) {
     await page.getByRole('button', { name: 'Cari catatan novel' }).click();
     await resume();
 
-    await page.getByRole('button', { name: 'Kerangka Bab', exact: true }).click();
+    await page.getByRole('button', { name: width === 390 ? 'Kerangka Bab' : 'Rencana dan Judul Bagian', exact: true }).click();
+    if (width !== 390) await page.getByRole('button', { name: 'Judul Bagian', exact: true }).click();
     await page.getByRole('button', { name: 'Intip bab lain' }).click();
     const chapter = page.getByRole('region', { name: 'Intip bab lain' });
     await chapter.getByRole('button', { name: 'Bab sebelumnya · Pembukaan' }).click();
@@ -992,5 +993,61 @@ for (const width of [1280, 390]) {
     await menu.getByRole('button', { name: 'Tutup', exact: true }).click();
     await expect(menu.getByText('Masukan untuk kutipan')).toBeHidden();
     await expect(original).toHaveText('Kutipan asli.');
+  });
+}
+
+for (const width of [1280, 390]) {
+  test(`rencana bab dari Outline mengikuti naskah aktif pada lebar ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openOutline(page);
+    if (width === 390) await dismissMobileSidebar(page);
+    const plan = page.getByRole('region', { name: 'Rencana Bab' }).first();
+    await plan.getByRole('button', { name: 'Rencana Bab' }).click();
+    await plan.getByRole('button', { name: 'Susun rencana' }).click();
+    await plan.getByRole('textbox').fill('Surat tiba.\nRaka pergi.');
+    await plan.getByRole('button', { name: 'Simpan rencana' }).click();
+    await plan.getByRole('button', { name: 'Naikkan poin 2' }).click();
+    await expect(plan.getByRole('listitem').first()).toHaveText('Raka pergi.');
+    await page.getByRole('button', { name: 'Tulis', exact: true }).first().click();
+    await expect(editor(page)).toBeVisible();
+    await expect(plan.getByRole('listitem').first()).toHaveText('Raka pergi.');
+    await plan.getByRole('button', { name: 'Ubah rencana' }).click();
+    await plan.getByRole('textbox').fill('Mira menunggu.');
+    await plan.getByRole('button', { name: 'Simpan rencana' }).click();
+    await expect(plan.getByRole('listitem')).toHaveText(['Mira menunggu.']);
+    await page.reload();
+    const rail = page.getByRole('button', { name: 'Rencana dan Judul Bagian', exact: true });
+    if (width !== 390) await rail.click();
+    await expect(plan.getByRole('listitem')).toHaveText(['Mira menunggu.']);
+    await expect(editor(page)).toContainText('Awal cerita.');
+    if (width === 390) await dismissMobileSidebar(page);
+    const board = await plan.boundingBox();
+    const prose = await editor(page).boundingBox();
+    if (!board || !prose) throw new Error('Papan dan naskah harus terlihat bersama.');
+    if (width === 390) expect(board.y + board.height).toBeLessThanOrEqual(prose.y);
+    else expect(board.x).toBeGreaterThanOrEqual(prose.x + prose.width);
+    if (width === 390) {
+      await plan.getByRole('button', { name: /Rencana Bab/ }).click();
+      await expect(plan.getByRole('list')).toBeHidden();
+    } else {
+      await page.getByRole('button', { name: 'Judul Bagian', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Intip bab lain' })).toBeVisible();
+      await page.getByRole('button', { name: 'Rencana', exact: true }).click();
+      await expect(plan.getByRole('listitem')).toHaveText(['Mira menunggu.']);
+      await rail.click();
+      await expect(plan).toBeHidden();
+      await page.getByRole('button', { name: 'Codex di Bab Ini', exact: true }).click();
+    }
+    if (width === 390) await page.getByRole('button', { name: 'Tampilkan/Sembunyikan Sidebar' }).click();
+    await page.getByRole('complementary').getByText('Bab Dermaga', { exact: true }).click();
+    await expect(editor(page)).toContainText('Gelombang reda.');
+    await expect(plan).toHaveCount(0);
+    if (width !== 390) {
+      await expect(page.getByRole('button', { name: 'Codex di Bab Ini', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await rail.click();
+      await expect(plan.getByRole('button', { name: 'Susun rencana' })).toBeVisible();
+      await page.getByRole('complementary').getByText('Pembukaan', { exact: true }).click();
+      await expect(plan.getByRole('listitem')).toHaveText(['Mira menunggu.']);
+    }
   });
 }

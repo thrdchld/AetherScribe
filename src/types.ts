@@ -224,6 +224,7 @@ export interface ChatSession {
 export type TensionLevel = 1 | 2 | 3 | 4 | 5;
 
 export interface Chapter {
+  planPoints?: string[];
   id?: number;
   projectId: number;
   title: string;

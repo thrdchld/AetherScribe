@@ -1,3 +1,4 @@
+import { EditorPanelProvider } from '@/src/contexts/EditorPanelContext';
 import { AIProviderIndicator } from '@/src/components/common/AIProviderIndicator';
 /**
  * @license
@@ -126,7 +127,7 @@ export default function App() {
         
         <div className="flex-1 min-w-0 flex flex-col relative bg-background z-10 w-full overflow-hidden">
           {!isFocusMode && <Header />}
-          <MainView />
+          <EditorPanelProvider key={projectId}><MainView /></EditorPanelProvider>
         </div>
       </div>
 

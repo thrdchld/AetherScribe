@@ -56,6 +56,7 @@ Referensi fitur AetherScribe, file implementasi, tabel database, dan kontrak tek
   kemunculan lewat `plotPromises.ts`.
 
 ## Manajemen Bab & Papan Babak (Kanban Act)
+- **Rencana Bab.** Susun satu kejadian per baris pada kartu Outline, simpan, lalu gunakan panah untuk mengubah urutan. Di desktop, Tulis membuka tab Rencana pada sidebar Rencana dan Judul Bagian jika bab memiliki poin. Tab Judul Bagian menampilkan heading dan akses Intip bab lain. Pilihan panel dan tab mengikuti penulis saat berganti bab. Daftar yang sama dapat dilipat dan disunting sambil menulis. Di ponsel rencana muncul di atas naskah.
 - **A01:** Judul, POV, target kata, dan ringkasan disimpan saat diedit di
   Papan Rencana. Target menerima bilangan bulat aman dan kolom kosong
   menghapus target. Saat simpan gagal, draf tetap dapat disunting dan
@@ -113,7 +114,7 @@ sumber, dengan nilai terkini sebagai acuan awal. **Kembali menulis** menutup
 panel dan mengembalikan fokus ke posisi edit. Membaca referensi tidak menyalin
 entri atau menambahkannya ke konteks AI novel aktif.
 
-Di **Kerangka Bab**, **Intip bab lain** memberi akses cepat ke bab sebelumnya
+Pada desktop, tab **Judul Bagian** memuat navigasi heading. Di ponsel, ikon **Kerangka Bab** membukanya langsung. **Intip bab lain** memberi akses cepat ke bab sebelumnya
 menurut urutan naskah dan menyediakan pencarian judul bab. Bab terpilih
 ditampilkan sebagai teks baca-saja dengan jeda baris dan paragraf. Aksi
 **Kembali menulis** dari ketiga alur referensi menutup panel dan mengembalikan

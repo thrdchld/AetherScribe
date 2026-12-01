@@ -6,6 +6,8 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-12-01
 
+- Outline dan editor berbagi Rencana Bab. Penulis dapat menyusun urutan kejadian sebelum mulai menulis dan membacanya kembali di sidebar kanan bersama tab Judul Bagian pada desktop atau di atas naskah pada ponsel.
+
 - Nama dan panah studio di sidebar membuka submenu. Perpindahan panel terjadi
   saat memilih item submenu, dan studio yang sedang aktif tetap ditandai.
 - Kalender Dunia memakai aturan rentang inklusif yang sama untuk total

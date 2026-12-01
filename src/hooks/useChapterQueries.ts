@@ -43,6 +43,8 @@ function useChapterQuery<T>(
 }
 
 const chapter = (read: ChapterReader, id: number) => read.readChapter(id);
+const planPoints = async (read: ChapterReader, id: number) => (await read.readChapter(id))?.planPoints ?? [];
+export const useChapterPlanPoints = (id: number) => useChapterQuery(id, planPoints);
 const projectChapters = (read: ChapterReader, id: number) => read.readProjectChapters(id);
 const manuscriptChapters = (read: ChapterReader, id: number) => read.readProjectChapters(id, 'manuscript');
 const chapterList = (read: ChapterReader, id: number) => read.readChapterList(id);

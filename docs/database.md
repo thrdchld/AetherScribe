@@ -79,6 +79,7 @@ Daftar ini mencakup tabel yang terdaftar dalam [katalog dan kebijakan data](#kat
 ---
 
 ### chapters
+- `planPoints` menyimpan urutan kejadian sebagai daftar teks opsional tanpa indeks. Bab lama mulai dengan daftar kosong. Simpan memeriksa daftar sebelumnya di dalam transaksi untuk mendeteksi konflik.
 - **Fungsi tabel:** Menyimpan naskah bab novel, ringkasan, urutan, POV, tensi, dan status pengerjaan.
 - **Kolom:**
   - `id` | `number` | Ya (auto-increment) | auto | Primary key (`++id`)

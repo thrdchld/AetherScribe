@@ -33,10 +33,14 @@ import {
   OUTLINE_DRAFT_FIELDS, useChapterManagement, type OutlineDraft, type OutlineField,
 } from '@/src/features/chapters/hooks/useChapterManagement';
 import { useChapterDragAndDrop } from '@/src/features/chapters/hooks/useChapterDragAndDrop';
+import { desktopEditorQuery } from '@/src/features/editor/hooks/useDesktopEditor';
+import { useEditorPanel } from '@/src/contexts/EditorPanelContext';
 import { useNavigation } from '@/src/contexts/NavigationContext';
 import { chapterIdentity, hasGeneratedChapterSummary, type ChapterPatch } from '@/src/lib/chapterContracts';
 import { AUTO_SUMMARY_INPUT_LIMIT } from '@/src/lib/autoSummarySettings';
 import type { Chapter, ChapterAct } from '@/src/types';
+
+import { ChapterPlan } from '@/src/features/chapters/components/ChapterPlan';
 
 const outlineFieldLabels: Record<OutlineField, string> = {
   title: 'Judul bab',
@@ -77,6 +81,16 @@ export function OutlinePanel({ projectId }: OutlinePanelProps) {
   const { chapters, deleteConfirmId, drafts, saveField, updateMetadata, deleteChapter, addChapter } = useChapterManagement(projectId);
   const { draggedId, handleDragStart, handleDragEnd, handleDragOver, handleDrop } = useChapterDragAndDrop(projectId);
   const { setActiveChapterId, setViewMode } = useNavigation();
+
+  const { setActivePanel, setOutlineTab } = useEditorPanel();
+  function writeChapter(chapter: Chapter) {
+    if (chapter.planPoints?.length) {
+      setOutlineTab('plan');
+      setActivePanel(window.matchMedia(desktopEditorQuery).matches ? 'outline' : 'none');
+    }
+    void setActiveChapterId(chapterIdentity(chapter));
+    void setViewMode('write');
+  }
 
   // UX Control States
   const [viewLayout, setViewLayout] = useState<'timeline' | 'kanban'>('timeline');
@@ -433,10 +447,7 @@ export function OutlinePanel({ projectId }: OutlinePanelProps) {
                     onSaveField={saveField}
                     onUpdateMetadata={updateMetadata}
                     onDelete={deleteChapter}
-                    onDirectEdit={() => {
-                      setActiveChapterId(chapter.id!);
-                      setViewMode('write');
-                    }}
+                    onDirectEdit={() => writeChapter(chapter)}
                   />
                 ))}
               </div>
@@ -522,10 +533,7 @@ export function OutlinePanel({ projectId }: OutlinePanelProps) {
                             onSaveField={saveField}
                             onUpdateMetadata={updateMetadata}
                             onDelete={deleteChapter}
-                            onDirectEdit={() => {
-                              setActiveChapterId(chapter.id!);
-                              setViewMode('write');
-                            }}
+                            onDirectEdit={() => writeChapter(chapter)}
                           />
                         ))
                       ) : (
@@ -764,6 +772,8 @@ function ChapterCard({
           />
         </div>
       </div>
+
+      <ChapterPlan chapterId={chapterId} points={chapter.planPoints} />
 
       {/* SUMMARY BOX - Collapsible */}
       <div className="flex flex-col border-t border-slate-100 dark:border-slate-800/80 pt-3 flex-grow">
