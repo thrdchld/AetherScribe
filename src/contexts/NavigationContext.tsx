@@ -15,6 +15,11 @@ import { readEditPosition, type EditPosition } from '@/src/features/editor/editP
 
 type ChapterSearchTarget = { projectId: number; chapterId: number; match: ChapterSearchMatch };
 type ChapterResumeTarget = EditPosition & { projectId: number; chapterId: number };
+type ChapterSelection = {
+  projectId: number | null;
+  chapterId: number | null;
+  state: 'loading' | 'ready' | 'error';
+};
 
 const VIEW_MODE_STORAGE_KEY = 'aether_view_mode';
 /** Baca panel terakhir dari localStorage; fallback ke 'write' bila kosong/tidak valid. */
@@ -29,6 +34,10 @@ function loadInitialViewMode(): ViewMode {
 
 interface NavigationContextType {
   activeChapterId: number | null;
+  chapterSelectionState: ChapterSelection['state'];
+  retryFirstChapter: () => void;
+  chapterReadAttempt: number;
+  retryChapterRead: () => void;
   setActiveChapterId: (id: number | null) => Promise<boolean>;
   viewMode: ViewMode;
   setViewMode: (mode: ViewMode) => Promise<boolean>;
@@ -65,7 +74,12 @@ const NavigationContext = createContext<NavigationContextType | undefined>(undef
 
 export function NavigationProvider({ children }: { children: React.ReactNode }) {
   const { projectId } = useProject();
-  const [activeChapterId, setActiveChapterId] = useState<number | null>(null);
+  const [selection, setSelection] = useState<ChapterSelection>();
+  const currentSelection = selection?.projectId === projectId ? selection : undefined;
+  const activeChapterId = currentSelection?.chapterId ?? null;
+  const chapterSelectionState = currentSelection?.state ?? 'loading';
+  const [chapterReadAttempt, setChapterReadAttempt] = useState(0);
+  const retryChapterRead = useCallback(() => setChapterReadAttempt(previous => previous + 1), []);
   const [viewMode, setViewMode] = useState<ViewMode>(loadInitialViewMode);
   const [pendingHighlight, setPendingHighlight] = useState<string | null>(null);
   const [pendingChapterSearch, setPendingChapterSearch] = useState<ChapterSearchTarget | null>(null);
@@ -78,6 +92,22 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   // Panel asal sebelum membuka Lokakarya, agar tombol Kembali memulihkan tempat semula.
   const workshopReturnRef = useRef<ViewMode>('codex');
   const navigationRequest = useRef(0);
+
+  const setActiveChapterId = useCallback((chapterId: number | null) => {
+    setSelection({ projectId, chapterId, state: 'ready' });
+  }, [projectId]);
+
+  const retryFirstChapter = useCallback(() => {
+    if (projectId == null) return;
+    const pending: ChapterSelection = { projectId, chapterId: null, state: 'loading' };
+    setSelection(pending);
+    void readFirstChapter(projectId).then(chapter => {
+      setSelection(current => current === pending
+        ? { projectId, chapterId: chapter?.id ?? null, state: 'ready' } : current);
+    }, () => {
+      setSelection(current => current === pending ? { ...pending, state: 'error' } : current);
+    });
+  }, [projectId]);
 
   const navigate = useCallback((leavesEditor: boolean, apply: () => void): Promise<boolean> => {
     const request = ++navigationRequest.current;
@@ -100,9 +130,9 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   const selectChapter = useCallback((id: number | null) => {
-    if (id === activeChapterId) return Promise.resolve(true);
+    if (id === activeChapterId && chapterSelectionState === 'ready') return Promise.resolve(true);
     return navigate(viewMode === 'write', () => setActiveChapterId(id));
-  }, [activeChapterId, navigate, viewMode]);
+  }, [activeChapterId, chapterSelectionState, navigate, setActiveChapterId, viewMode]);
 
   const selectView = useCallback((mode: ViewMode) => {
     const next = normalizeViewMode(mode, !!workshopTarget);
@@ -116,7 +146,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
       setViewMode('write');
       setPendingHighlight(text);
     });
-  }, [activeChapterId, navigate, viewMode]);
+  }, [activeChapterId, navigate, setActiveChapterId, viewMode]);
 
   const clearPendingHighlight = useCallback(() => setPendingHighlight(null), []);
 
@@ -128,7 +158,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
       setActiveChapterId(chapterId);
       setViewMode('write');
     });
-  }, [activeChapterId, navigate, projectId, viewMode]);
+  }, [activeChapterId, navigate, projectId, setActiveChapterId, viewMode]);
   const clearPendingChapterSearch = useCallback((target: ChapterSearchTarget) => {
     setPendingChapterSearch(current => current === target ? null : current);
   }, []);
@@ -142,7 +172,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
       setActiveChapterId(chapterId);
       setViewMode('write');
     });
-  }, [activeChapterId, navigate, projectId, viewMode]);
+  }, [activeChapterId, navigate, projectId, setActiveChapterId, viewMode]);
   const clearPendingChapterResume = useCallback((target: ChapterResumeTarget) => {
     setPendingChapterResume(current => current === target ? null : current);
   }, []);
@@ -191,11 +221,8 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
 
   // Load first chapter when project changes
   useEffect(() => {
-    let active = true;
     if (projectId) {
-      readFirstChapter(projectId).then(ch => {
-        if (ch && active) setActiveChapterId(ch.id!);
-      });
+      retryFirstChapter();
       // Hanya reset ke editor saat benar-benar BERPINDAH proyek, bukan saat
       // proyek pertama dimuat (refresh) — agar panel terpulihkan dari localStorage.
       if (prevProjectIdRef.current !== null && prevProjectIdRef.current !== projectId) {
@@ -206,36 +233,37 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
       }
       prevProjectIdRef.current = projectId;
     }
-    return () => { active = false; };
-  }, [projectId]);
+  }, [projectId, retryFirstChapter]);
 
   // Handle case where active chapter is deleted
   useEffect(() => {
-    let isMounted = true;
-
-    const syncActiveChapter = async () => {
-      if (!activeChapterId || !projectId) return;
-
-      const current = await readChapter(activeChapterId);
-      
-      if (!current && isMounted) {
-        const nextCh = await readFirstChapter(projectId);
-        if (isMounted) {
-          setActiveChapterId(nextCh?.id || null);
+    if (!activeChapterId || !projectId || !currentSelection) return;
+    let active = true;
+    void readChapter(activeChapterId).then(async chapter => {
+      if (!active || chapter?.projectId === projectId) return;
+      try {
+        const first = await readFirstChapter(projectId);
+        if (active && first?.id !== activeChapterId) {
+          setSelection(current => current === currentSelection
+            ? { projectId, chapterId: first?.id ?? null, state: 'ready' } : current);
         }
+      } catch {
+        if (active) setSelection(current => current === currentSelection
+          ? { projectId, chapterId: null, state: 'error' } : current);
       }
-    };
-
-    if (activeChapterId) {
-      syncActiveChapter();
-    }
-
-    return () => { isMounted = false; };
-  }, [activeChapterId, projectId]);
+    }, () => {
+      // Editor menangani kegagalan baca. Pertahankan bab terpilih untuk percobaan ulang.
+    });
+    return () => { active = false; };
+  }, [activeChapterId, currentSelection, projectId]);
 
   return (
     <NavigationContext.Provider value={{
       activeChapterId,
+      chapterSelectionState,
+      retryFirstChapter,
+      chapterReadAttempt,
+      retryChapterRead,
       setActiveChapterId: selectChapter,
       viewMode,
       setViewMode: selectView,

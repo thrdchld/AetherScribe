@@ -42,6 +42,72 @@ test('L02 empty database bootstraps exactly one usable project and survives edit
   expect(reopened.chapters.map(c => c.id)).toEqual(initial.chapters.map(c => c.id));
 });
 
+test('A07 retries an aborted bootstrap transaction without duplicating the workspace', async ({ page }) => {
+  await page.addInitScript(() => {
+    const add = IDBObjectStore.prototype.add;
+    let fail = true;
+    IDBObjectStore.prototype.add = function (...args: Parameters<typeof add>) {
+      if (fail && this.name === 'bible' && this.transaction.mode === 'readwrite') {
+        fail = false;
+        this.transaction.abort();
+      }
+      return add.apply(this, args);
+    };
+  });
+  await page.goto('/');
+  await expect(page.getByRole('alert').filter({ hasText: 'Proyek gagal dibuka' })).toBeVisible();
+  expect(await records(page)).toMatchObject({ projects: [], chapters: [], bible: [] });
+
+  await page.getByRole('button', { name: 'Coba lagi', exact: true }).click();
+  await expect(page.locator('.tiptap[contenteditable="true"]')).toBeVisible();
+  const { projects, chapters, bible } = await records(page);
+  expect(projects).toHaveLength(1);
+  expect(chapters).toHaveLength(1);
+  expect(bible).toHaveLength(1);
+  expect(chapters[0].projectId).toBe(projects[0].id);
+  expect(bible[0].projectId).toBe(projects[0].id);
+});
+
+test('A07 retries reading the first chapter of the existing project', async ({ page }) => {
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: DbModule = await import(path);
+    await db.projects.add({ id: 7, name: 'Proyek pemulihan', description: '', createdAt: 1, lastOpened: 1 });
+    await db.chapters.add({ id: 9, projectId: 7, title: 'Bab asli', content: '<p>Isi bab asli.</p>', order: 0, lastModified: 1 });
+  });
+  await page.addInitScript(() => {
+    const getAll = IDBIndex.prototype.getAll;
+    let fail = true;
+    IDBIndex.prototype.getAll = function (...args: Parameters<typeof getAll>) {
+      if (fail && this.name === 'projectId' && this.objectStore.name === 'chapters') {
+        fail = false;
+        throw new DOMException('Injected first chapter read failure', 'UnknownError');
+      }
+      return getAll.apply(this, args);
+    };
+  });
+  await page.goto('/');
+  await expect(page.getByRole('alert').filter({ hasText: 'Bab pertama gagal dibuka' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Proyek pemulihan' })).toBeVisible();
+  await page.getByRole('button', { name: 'Coba lagi', exact: true }).click();
+  await expect(page.locator('.tiptap[contenteditable="true"]')).toHaveText('Isi bab asli.');
+  const result = await records(page);
+  expect(result.projects.map(project => project.id)).toEqual([7]);
+  expect(result.chapters.map(chapter => chapter.id)).toEqual([9]);
+});
+
+test('A07 shows the empty chapter state for a project without chapters', async ({ page }) => {
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: DbModule = await import(path);
+    await db.projects.add({ id: 7, name: 'Proyek kosong', description: '', createdAt: 1, lastOpened: 1 });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('status').filter({ hasText: 'Pilih atau tambahkan bab' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Coba lagi', exact: true })).toHaveCount(0);
+  expect(await records(page)).toMatchObject({ projects: [{ id: 7 }], chapters: [] });
+});
+
 for (const version of [17, 33, 34] as const) {
   test(`L02 v${version} upgrades before React and preserves an editable manuscript`, async ({ page }) => {
     const nativeVersion = await page.evaluate(async version => {

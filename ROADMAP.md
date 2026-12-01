@@ -14,10 +14,6 @@ Seluruh paket P1 tercatat di [pekerjaan selesai](#pekerjaan-selesai).
 
 ### P2 — Pulihkan alur menulis dan pemulihan saat gagal
 
-#### Pemulihan saat membuka proyek atau bab · A07
-
-- [ ] [A07](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a07) Tampilkan kegagalan membuka proyek atau bab beserta tindakan coba lagi. Uji bahwa penulis bisa keluar dari keadaan memuat dan membuka kembali bab.
-
 #### Pemulihan login Drive · A06
 
 - [ ] [A06](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a06) Pulihkan login Drive setelah skrip Google gagal dimuat. Percobaan kedua harus bisa selesai tanpa memuat ulang aplikasi. Lanjutkan uji hingga daftar cadangan dari [paket A03 + A05](#cadangan-drive) tampil.
@@ -91,6 +87,13 @@ Uji kegagalan cache dan jaringan dari pemilih model. Pastikan kegagalan katalog 
 <a id="audit-2026-11-09"></a>
 
 ## Pekerjaan selesai
+
+### Pemulihan saat membuka proyek atau bab
+
+- [A07](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a07) menyediakan
+  **Coba lagi** saat penyiapan proyek, pencarian bab pertama, atau pembacaan
+  bab terpilih gagal. Proyek kosong mendapat status tersendiri.
+  [Laporan verifikasi](docs/reports/audits/2026-11-30-pemulihan-buka-proyek-bab.md)
 
 ### Pengaturan ringkasan otomatis
 

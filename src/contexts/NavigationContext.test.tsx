@@ -4,13 +4,27 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { NavigationProvider, useNavigation } from './NavigationContext';
 import { registerActiveEditor, unregisterActiveEditor } from '@/src/features/editor/editorBridge';
+const { firstChapter } = vi.hoisted(() => ({ firstChapter: vi.fn(async () => ({ id: 7, projectId: 1 })) }));
 vi.mock('./ProjectContext', () => ({ useProject: () => ({ projectId: 1 }) }));
 vi.mock('@/src/db', () => ({ db: { chapters: {
-  where: () => ({ equals: () => ({ first: async () => ({ id: 7, projectId: 1 }) }) }),
+  where: () => ({ equals: () => ({ first: firstChapter }) }),
   get: async () => ({ id: 7, projectId: 1 }),
 } } }));
 afterEach(() => { cleanup(); localStorage.clear(); });
 const wrapper = ({ children }: { children: React.ReactNode }) => <NavigationProvider>{children}</NavigationProvider>;
+
+it('lets the writer choose another chapter while a first-chapter retry is pending', async () => {
+  const retried = Promise.withResolvers<{ id: number; projectId: number }>();
+  firstChapter.mockRejectedValueOnce(new Error('Read failed')).mockReturnValueOnce(retried.promise);
+  const hook = renderHook(useNavigation, { wrapper });
+  await waitFor(() => expect(hook.result.current.chapterSelectionState).toBe('error'));
+  act(() => hook.result.current.retryFirstChapter());
+  expect(hook.result.current.chapterSelectionState).toBe('loading');
+  await act(async () => { await hook.result.current.setActiveChapterId(9); });
+  await act(async () => { retried.resolve({ id: 7, projectId: 1 }); });
+  expect(hook.result.current.chapterSelectionState).toBe('ready');
+  expect(hook.result.current.activeChapterId).toBe(9);
+});
 
 it('canonicalizes storage/setter while preserving chapter and entity deep links', async () => {
   localStorage.setItem('aether_view_mode', 'orphans');

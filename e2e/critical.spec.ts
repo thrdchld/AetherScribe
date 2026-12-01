@@ -32,6 +32,30 @@ test('F05 editor persists a draft across reload', async ({ page }) => {
   await expect(editor).toHaveText('Draft browser F24');
 });
 
+test('A07 retries reading the selected chapter without reloading the page', async ({ page }) => {
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    await db.chapters.add({ id: 2, projectId: 1, title: 'Bab tujuan', content: '<p>Naskah yang dipulihkan.</p>', order: 1, lastModified: 1 });
+    const get = db.chapters.get.bind(db.chapters);
+    let allowRead = false;
+    Reflect.set(window, 'restoreChapterRead', () => { allowRead = true; });
+    db.chapters.get = (...args) => {
+      if (args[0] === 2 && !allowRead) return Promise.reject(new DOMException('Injected chapter read failure', 'UnknownError'));
+      return get(...args);
+    };
+  });
+  await page.locator('aside').getByText('Bab tujuan', { exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: /^Bab gagal dibuka$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pencarian Global (Ctrl+K)' })).toBeVisible();
+  await expect(page.locator('.tiptap[contenteditable="true"]')).toHaveCount(0);
+  await page.evaluate(() => Reflect.get(window, 'restoreChapterRead')());
+  await page.getByRole('button', { name: 'Coba lagi', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Judul bab' })).toHaveValue('Bab tujuan');
+  await expect(page.locator('.tiptap[contenteditable="true"]')).toHaveText('Naskah yang dipulihkan.');
+  await expect(page.getByRole('button', { name: 'Context Meter' })).toBeVisible();
+});
+
 test('editor preserves undo and redo for the active chapter across panel changes', async ({ page }) => {
   const editor = page.locator('.tiptap[contenteditable="true"]');
   const tabs = page.getByRole('navigation', { name: /Sub-navigasi/ });

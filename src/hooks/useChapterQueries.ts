@@ -6,8 +6,10 @@ import { observeChapterQuery } from '@/src/services/chapterQueries';
 function useChapterQuery<T>(
   id: number | null | undefined,
   query: (read: ChapterReader, id: number) => Promise<T>,
+  retryKey?: number,
+  optional = false,
 ): T | undefined {
-  const subscribe = useMemo(() => id == null ? undefined : observeChapterQuery(read => query(read, id)), [id, query]);
+  const subscribe = useMemo(() => id == null ? undefined : observeChapterQuery(read => query(read, id)), [id, query, retryKey]);
   const [state, setState] = useState<{
     source: Subscribe<T>;
     result: { value: T } | { error: unknown };
@@ -33,7 +35,10 @@ function useChapterQuery<T>(
   }, [subscribe]);
 
   if (!state || state.source !== subscribe) return undefined;
-  if ('error' in state.result) throw state.result.error;
+  if ('error' in state.result) {
+    if (optional) return undefined;
+    throw state.result.error;
+  }
   return state.result.value;
 }
 
@@ -45,6 +50,7 @@ const latestChapterModified = (read: ChapterReader, id: number) => read.readLate
 const chapterSnapshots = (read: ChapterReader, id: number) => read.readChapterSnapshots(id);
 
 export const useChapter = (id: number | null | undefined) => useChapterQuery(id, chapter);
+export const useChapterForHeader = (id: number | null, retryKey: number) => useChapterQuery(id, chapter, retryKey, true);
 export const useProjectChapters = (id: number | null | undefined, sort?: 'manuscript') =>
   useChapterQuery(id, sort === 'manuscript' ? manuscriptChapters : projectChapters);
 export const useChapterList = (id: number | null | undefined) => useChapterQuery(id, chapterList);

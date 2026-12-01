@@ -4,7 +4,7 @@ import { deleteProjectData } from '@/src/services/entityDeletion';
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createProjectWithChapter, ensureDefaultProject, updateProject } from '@/src/services/projectOperations';
 import { db } from '@/src/db';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -15,7 +15,8 @@ import { flushActiveEditor } from '@/src/features/editor/editorBridge';
 interface ProjectContextType {
   projectId: number | null;
   project: any;
-  isLoading: boolean;
+  opening: 'loading' | 'ready' | 'error';
+  retryOpening: () => void;
   switchProject: (id: number) => Promise<void>;
   createProject: (name: string) => Promise<void>;
   deleteProject: (id: number) => Promise<void>;
@@ -23,18 +24,43 @@ interface ProjectContextType {
 
 const ProjectContext = createContext<ProjectContextType | undefined>(undefined);
 
+function initializeProjectSearch(id: number) {
+  try {
+    oramaSync.init(id);
+  } catch (error) {
+    console.warn('[Orama] Gagal menyiapkan indeks proyek.', error);
+  }
+}
+
 export function ProjectProvider({ children }: { children: React.ReactNode }) {
   const [projectId, setProjectId] = useState<number | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [opening, setOpening] = useState<ProjectContextType['opening']>('loading');
+  const [attempt, setAttempt] = useState(0);
+  const pending = useRef<ReturnType<typeof ensureDefaultProject> | null>(null);
 
   useEffect(() => {
-    ensureDefaultProject().then(id => {
-      if (id) {
-        setProjectId(id);
-        oramaSync.init(id);
+    let active = true;
+    // React StrictMode menjalankan ulang efek. Pakai transaksi yang sama untuk satu percobaan.
+    pending.current ??= ensureDefaultProject();
+    void pending.current.then(id => {
+      if (!active) return;
+      if (id === undefined) {
+        setOpening('error');
+        return;
       }
-      setIsLoading(false);
+      setProjectId(id);
+      setOpening('ready');
+      initializeProjectSearch(id);
+    }, () => {
+      if (active) setOpening('error');
     });
+    return () => { active = false; };
+  }, [attempt]);
+
+  const retryOpening = useCallback(() => {
+    pending.current = null;
+    setOpening('loading');
+    setAttempt(previous => previous + 1);
   }, []);
 
   const project = useLiveQuery(() => 
@@ -44,7 +70,7 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
   const activateProject = useCallback(async (id: number) => {
     await updateProject(id, { lastOpened: Date.now() });
     setProjectId(id);
-    oramaSync.init(id);
+    initializeProjectSearch(id);
   }, []);
 
   const switchProject = useCallback(async (id: number) => {
@@ -67,7 +93,7 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
     try {
       const newId = await createProjectWithChapter(name);
       setProjectId(newId);
-      oramaSync.init(newId);
+      initializeProjectSearch(newId);
     } catch (error) {
       ErrorService.log({
         message: 'Failed to create project',
@@ -99,7 +125,10 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
           await activateProject(nextId);
         } else {
           const defaultId = await ensureDefaultProject();
-          if (defaultId) setProjectId(defaultId);
+          if (defaultId !== undefined) {
+            setProjectId(defaultId);
+            initializeProjectSearch(defaultId);
+          }
         }
       }
     } catch (error) {
@@ -117,11 +146,12 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(() => ({
     projectId,
     project,
-    isLoading,
+    opening,
+    retryOpening,
     switchProject,
     createProject,
     deleteProject
-  }), [projectId, project, isLoading, switchProject, createProject, deleteProject]);
+  }), [projectId, project, opening, retryOpening, switchProject, createProject, deleteProject]);
 
   return (
     <ProjectContext.Provider value={value}>

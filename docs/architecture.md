@@ -58,6 +58,14 @@ AetherScribe tidak menggunakan Redux maupun Zustand. State dikelola secara reakt
   Ketika Editor dibuka kembali, isi di IndexedDB diperiksa sebelum instance itu
   dipakai kembali. Ganti bab, ganti proyek, atau perubahan isi di penyimpanan
   memulai sesi TipTap baru.
+- **Coba lagi** mengulang tahap pembukaan yang gagal. `ProjectContext`
+  mengulang [bootstrap atomik](database.md#bootstrap-proyek-atomik-l02).
+  `NavigationContext` membatasi hasil pencarian bab pertama pada proyek
+  dan pilihan bab yang masih aktif. Editor mengulang pembacaan bab terpilih
+  dan tetap membandingkan revisi sebelum menggunakan riwayat sebelumnya.
+  Header dan Context Meter berbagi pembacaan tambahan yang ikut dicoba ulang
+  ketika editor mencoba lagi, sehingga kegagalan baca tetap bisa ditangani
+  dari editor.
 
 ---
 

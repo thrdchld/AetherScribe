@@ -37,6 +37,8 @@ export async function saveDailyProgress(projectId: number, totalWords: number, t
 
 // Inisialisasi proyek bawaan bila belum ada satu pun proyek di DB.
 export async function ensureDefaultProject() {
+  // Retry explicitly after a rejected connection open.
+  if (!db.isOpen()) await db.open();
   // Serialize concurrent bootstrap calls (including StrictMode/multiple tabs).
   // Roll back the project too if initial chapter or Bible creation fails.
   return db.transaction('rw', db.projects, db.chapters, db.bible, async () => {

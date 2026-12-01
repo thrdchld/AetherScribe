@@ -490,6 +490,9 @@ awal dalam satu transaksi readwrite. Pemanggilan bersamaan (termasuk StrictMode)
 tidak membuat proyek ganda; kegagalan salah satu insert membatalkan semuanya.
 Data proyek yang sudah ada tetap dipilih lewat lastOpened. Tidak mengubah schema
 v34, migrasi lama atau membersihkan duplikat historis otomatis.
+Jika bootstrap menolak, **Coba lagi** menjalankan percobaan baru. Koneksi
+Dexie dibuka kembali jika diperlukan. Satu percobaan UI memakai satu janji
+transaksi meski React StrictMode menjalankan ulang efek.
 Tes browser dimulai dari IndexedDB kosong atau schema historis v17/v33 sebelum
 React dimuat; lihat [bukti L02](reports/audits/2026-11-15-l02-installation.md).
 

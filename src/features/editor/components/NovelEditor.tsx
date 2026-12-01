@@ -41,6 +41,7 @@ import { EditorLayout } from '@/src/features/editor/components/EditorLayout';
 import { EditorToolbar } from '@/src/features/editor/components/EditorToolbar';
 import { NovelPanels } from '@/src/features/editor/components/NovelPanels';
 import { EditorActivityRail } from '@/src/features/editor/components/EditorActivityRail';
+import { OpenFailure } from '@/src/components/common/OpenFailure';
 import { SearchReplaceBar } from '@/src/features/editor/components/SearchReplaceBar';
 import { chapterSearchHighlightKey, getChapterSearchRange } from '@/src/features/editor/extensions/ChapterSearchHighlight';
 import type { Chapter } from '@/src/types';
@@ -54,12 +55,14 @@ interface NovelEditorProps {
 }
 
 export function NovelEditor({ chapterId, projectId, isVisible }: NovelEditorProps & { isVisible: boolean }) {
-  const [chapter, setChapter] = useState<Chapter | null>();
+  const [load, setLoad] = useState<{ status: 'loading' | 'missing' | 'error' } | { status: 'ready'; chapter: Chapter }>({ status: 'loading' });
+  const chapter = load.status === 'ready' ? load.chapter : undefined;
+  const { chapterReadAttempt, retryChapterRead } = useNavigation();
   const [session, setSession] = useState<{ revision: number; content: string }>();
   const retainedEditor = useRef<Editor | null>(null);
 
   useLayoutEffect(() => {
-    if (!isVisible) setChapter(undefined);
+    if (!isVisible) setLoad({ status: 'loading' });
   }, [isVisible]);
 
   useEffect(() => {
@@ -69,7 +72,7 @@ export function NovelEditor({ chapterId, projectId, isVisible }: NovelEditorProp
       if (!active) return;
       if (!fresh || fresh.projectId !== projectId) {
         setSession(undefined);
-        setChapter(null);
+        setLoad({ status: 'missing' });
         return;
       }
       const editor = retainedEditor.current;
@@ -79,24 +82,32 @@ export function NovelEditor({ chapterId, projectId, isVisible }: NovelEditorProp
         !editor.state.doc.eq(createDocument(content, editor.schema, editor.options.parseOptions)))) {
         setSession(previous => ({ revision: (previous?.revision ?? 0) + 1, content }));
       }
-      setChapter(fresh);
+      setLoad({ status: 'ready', chapter: fresh });
+    }).catch(() => {
+      if (active) setLoad({ status: 'error' });
     });
     return () => { active = false; };
-  }, [chapterId, isVisible, projectId]);
+  }, [chapterReadAttempt, chapterId, isVisible, projectId]);
+
+  const retry = () => {
+    setLoad({ status: 'loading' });
+    retryChapterRead();
+  };
 
   return (
     <div hidden={!isVisible} className="absolute inset-0 z-10">
-      {isVisible && !chapter && (
-        <div className="h-full flex flex-col items-center justify-center text-slate-300 bg-white dark:bg-slate-900">
-          {chapter === null ? (
+      {isVisible && load.status === 'error' && <OpenFailure title="Bab gagal dibuka" onRetry={retry} />}
+      {isVisible && (load.status === 'loading' || load.status === 'missing') && (
+        <div role="status" className="flex h-full flex-col items-center justify-center bg-background p-6 text-center text-slate-600 dark:text-slate-300">
+          {load.status === 'missing' ? (
             <>
-              <ScrollText size={48} className="mb-4 opacity-20" />
-              <p className="font-serif italic text-lg text-center px-8">Bab ini telah dihapus.<br/>Silakan pilih jalur lain dari kerangka.</p>
+              <ScrollText size={40} className="mb-4 opacity-40" aria-hidden="true" />
+              <p>Bab ini sudah tidak tersedia. Silakan pilih bab lain.</p>
             </>
           ) : (
             <>
-              <Loader2 size={32} className="animate-spin mb-4 opacity-20" />
-              <p className="font-serif italic text-lg">Menyinkronkan naskah...</p>
+              <Loader2 size={32} className="mb-4 animate-spin" aria-hidden="true" />
+              <p>Menyinkronkan naskah…</p>
             </>
           )}
         </div>

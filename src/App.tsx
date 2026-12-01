@@ -23,6 +23,7 @@ import { ProjectManagerModal } from '@/src/components/modals/ProjectManagerModal
 import { GlobalSearch } from '@/src/components/common/GlobalSearch';
 import { CrossChapterReplace } from '@/src/components/modals/CrossChapterReplace';
 import { IndexingIndicator } from '@/src/components/common/IndexingIndicator';
+import { OpenFailure } from '@/src/components/common/OpenFailure';
 import { Suspense, useEffect } from 'react';
 
 import { db } from '@/src/db';
@@ -32,7 +33,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 const ExportManager = React.lazy(() => import('@/src/components/modals/ExportManager').then(module => ({ default: module.ExportManager })));
 
 export default function App() {
-  const { projectId, project, isLoading } = useProject();
+  const { projectId, project, opening, retryOpening } = useProject();
   const { setActiveChapterId, setViewMode, viewMode, openChapterFromSearch, openCodexEntry } = useNavigation();
   const { 
     isFocusMode,
@@ -70,14 +71,18 @@ export default function App() {
   // Check storage quota on init
   const { checkStorageQuota } = useStorageQuota();
   useEffect(() => {
-    if (!isLoading) {
+    if (opening === 'ready') {
       checkStorageQuota();
     }
-  }, [isLoading, checkStorageQuota]);
+  }, [opening, checkStorageQuota]);
 
-  if (isLoading || !projectId) {
+  if (opening === 'error') {
+    return <main className="h-screen"><OpenFailure title="Proyek gagal dibuka" onRetry={retryOpening} /></main>;
+  }
+
+  if (opening === 'loading' || !projectId) {
     return (
-      <div className="h-screen w-screen flex items-center justify-center bg-background text-slate-400 dark:text-slate-500 font-mono text-xs uppercase tracking-widest">
+      <div role="status" className="h-screen w-screen flex items-center justify-center bg-background text-slate-400 dark:text-slate-500 font-mono text-xs uppercase tracking-widest">
         Memulai AetherScribe…
       </div>
     );

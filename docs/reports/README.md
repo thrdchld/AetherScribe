@@ -8,6 +8,7 @@ Gunakan [referensi aplikasi](../README.md) untuk perilaku saat ini dan
 
 | Periode | Laporan |
 | --- | --- |
+| Pembukaan proyek dan bab 30 November 2026 | [Verifikasi percobaan ulang dan identitas ruang kerja](audits/2026-11-30-pemulihan-buka-proyek-bab.md) |
 | Ringkasan otomatis 30 November 2026 | [Verifikasi izin, cakupan naskah, dan mode lokal](audits/2026-11-30-ringkasan-otomatis.md) |
 | Editor 30 November 2026 | [Verifikasi navigasi penyebutan Codex saat model memuat atau gagal](audits/2026-11-30-navigasi-penyebutan-codex.md) |
 | Ekspor naskah 30 November 2026 | [Verifikasi prosa hasil unduh PDF dan EPUB](audits/2026-11-30-ekspor-pdf-epub.md) |

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useChapter } from '@/src/hooks/useChapterQueries';
+import { useChapterForHeader } from '@/src/hooks/useChapterQueries';
 import React from 'react';
 import { ChevronRight, Search, Moon, Sun, Zap, Download, ReplaceAll } from 'lucide-react';
 import { useProject } from '@/src/contexts/ProjectContext';
@@ -29,8 +29,8 @@ const VIEW_LABELS: Record<string, string> = {
 
 export function Header() {
   const { projectId, project } = useProject();
-  const { viewMode, activeChapterId } = useNavigation();
-  const activeChapter = useChapter(activeChapterId);
+  const { viewMode, activeChapterId, chapterReadAttempt } = useNavigation();
+  const activeChapter = useChapterForHeader(activeChapterId, chapterReadAttempt);
 
   const { 
     sidebarOpen, 
@@ -102,7 +102,7 @@ export function Header() {
       <div className="flex items-center gap-2 md:gap-3 flex-shrink-0">
         {projectId && (
           <div className="flex-shrink-0 flex items-center gap-2">
-            <ContextMeter />
+            <ContextMeter projectId={projectId} chapter={activeChapter} />
             <WritingStats projectId={projectId} />
           </div>
         )}

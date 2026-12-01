@@ -6,6 +6,9 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-11-30
 
+- Pembukaan proyek dan bab menampilkan **Coba lagi** jika penyimpanan gagal
+  dibaca. Editor membedakan kondisi memuat, proyek kosong, dan bab yang
+  sudah tidak tersedia.
 - Ringkasan bab otomatis memerlukan izin di Konfigurasi AI. Pengaturan
   menjelaskan kapan bagian awal bab dikirim. Mode lokal hanya mengizinkan
   Ollama, dan Papan Rencana menandai ringkasan parsial.

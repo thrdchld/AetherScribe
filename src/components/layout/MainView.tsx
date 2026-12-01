@@ -13,6 +13,7 @@ import { useNavigation } from '@/src/contexts/NavigationContext';
 import { useUI } from '@/src/contexts/UIContext';
 import { NovelEditor } from '@/src/features/editor/components/NovelEditor';
 import { PanelErrorBoundary } from '@/src/components/common/PanelErrorBoundary';
+import { OpenFailure } from '@/src/components/common/OpenFailure';
 import { StudioTabBar } from '@/src/components/layout/StudioTabBar';
 import { cn } from '@/src/lib/utils';
 
@@ -53,7 +54,7 @@ function LoadingFallback() {
 
 export function MainView() {
   const { projectId } = useProject();
-  const { viewMode: requestedMode, activeChapterId, workshopTarget } = useNavigation();
+  const { viewMode: requestedMode, activeChapterId, chapterSelectionState, retryFirstChapter, workshopTarget } = useNavigation();
   const viewMode = normalizeViewMode(requestedMode, !!workshopTarget);
   const [discussionProjectId, setDiscussionProjectId] = useState<number | null>(null);
   useEffect(() => {
@@ -91,9 +92,18 @@ export function MainView() {
             isVisible={viewMode === 'write'}
           />
         ) : viewMode === 'write' && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-slate-300">
-            <ScrollText size={48} className="mb-4 opacity-20" />
-            <p className="font-serif italic text-lg text-slate-400">Select a chapter to begin your journey.</p>
+          <div className="absolute inset-0 z-10">
+            {chapterSelectionState === 'error' ? (
+              <OpenFailure title="Bab pertama gagal dibuka" onRetry={retryFirstChapter} />
+            ) : (
+              <div role="status" className="flex h-full flex-col items-center justify-center p-6 text-center text-slate-600 dark:text-slate-300">
+                {chapterSelectionState === 'loading' ? (
+                  <><Loader2 size={32} className="mb-4 animate-spin" aria-hidden="true" />Mencari bab pertama…</>
+                ) : (
+                  <><ScrollText size={40} className="mb-4 opacity-40" aria-hidden="true" />Pilih atau tambahkan bab untuk mulai menulis.</>
+                )}
+              </div>
+            )}
           </div>
         )}
 

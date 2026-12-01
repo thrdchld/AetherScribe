@@ -3,21 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useChapter } from '@/src/hooks/useChapterQueries';
 import React, { useState, useRef, useEffect } from 'react';
 import { Cpu, Loader2 } from 'lucide-react';
-import { useProject } from '@/src/contexts/ProjectContext';
-import { useNavigation } from '@/src/contexts/NavigationContext';
 import { useContextMeter } from '@/src/hooks/useContextMeter';
 import { useAvailableProviders } from '@/src/hooks/useAvailableProviders';
 import { motion, AnimatePresence } from 'motion/react';
+import type { Chapter } from '@/src/types';
 
-export function ContextMeter() {
-  const { projectId } = useProject();
-  const { activeChapterId } = useNavigation();
-  const activeChapter = useChapter(activeChapterId);
-
-  const chapterText = activeChapter?.content || '';
+export function ContextMeter({ projectId, chapter }: { projectId: number; chapter: Chapter | undefined }) {
+  const chapterText = chapter?.content || '';
   const { selectedProvider } = useAvailableProviders();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -72,9 +66,9 @@ export function ContextMeter() {
 
   const { model, modelContextLimit } = modelConfig;
 
-  const { tokens, isCalculating } = useContextMeter(projectId, activeChapter?.id || null, chapterText, model);
+  const { tokens, isCalculating } = useContextMeter(projectId, chapter?.id ?? null, chapterText, model);
 
-  if (!projectId || !activeChapter) return null;
+  if (!chapter) return null;
 
   const usagePercent = Math.min(100, Math.round((tokens.totalTokens / modelContextLimit) * 100));
 
