@@ -14,10 +14,6 @@ Seluruh paket P1 tercatat di [pekerjaan selesai](#pekerjaan-selesai).
 
 ### P2 — Pulihkan alur menulis dan pemulihan saat gagal
 
-#### Pemulihan login Drive · A06
-
-- [ ] [A06](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a06) Pulihkan login Drive setelah skrip Google gagal dimuat. Percobaan kedua harus bisa selesai tanpa memuat ulang aplikasi. Lanjutkan uji hingga daftar cadangan dari [paket A03 + A05](#cadangan-drive) tampil.
-
 #### Dialog dan pembacaan ekspor · A10 + A09
 
 Gunakan kembali [naskah uji A04](#ekspor-pdf-dan-epub) untuk memeriksa alur dari membuka dialog dan memilih bab sampai mengunduh hasil.
@@ -87,6 +83,12 @@ Uji kegagalan cache dan jaringan dari pemilih model. Pastikan kegagalan katalog 
 <a id="audit-2026-11-09"></a>
 
 ## Pekerjaan selesai
+
+### Pemulihan login Drive
+
+- [A06](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a06) mengulang
+  pemuatan skrip Google dari tombol login dan membuka [daftar cadangan Drive](#cadangan-drive)
+  setelah login berhasil. [Laporan verifikasi](docs/reports/audits/2026-12-01-login-drive.md)
 
 ### Pemulihan saat membuka proyek atau bab
 

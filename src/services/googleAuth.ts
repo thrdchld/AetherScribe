@@ -7,6 +7,16 @@ export interface GoogleUser {
 }
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile';
+const GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client';
+const GIS_LOAD_TIMEOUT_MS = 15_000;
+let gisLoad: Promise<void> | null = null;
+
+export class GoogleSdkLoadError extends Error {
+  constructor() {
+    super('Layanan login Google gagal dimuat. Periksa koneksi, lalu coba lagi.');
+    this.name = 'GoogleSdkLoadError';
+  }
+}
 
 let cachedAccessToken: string | null = null;
 let cachedUser: GoogleUser | null = null;
@@ -16,29 +26,44 @@ let tokenExpiresAt: number | null = null;
 let tokenClient: any = null;
 let tokenClientId: string | null = null;
 
-const loadGisScript = (): Promise<void> => {
-  return new Promise((resolve, reject) => {
-    if (typeof window === 'undefined') return resolve();
-    if ((window as any).google?.accounts?.oauth2) {
-      resolve();
-      return;
-    }
-    const existingScript = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
-    if (existingScript) {
-      existingScript.addEventListener('load', () => resolve());
-      existingScript.addEventListener('error', () => reject(new Error('Failed to load GIS script')));
-      return;
-    }
+function gisReady(): boolean {
+  const browser = window as Window & { google?: { accounts?: { oauth2?: { initTokenClient?: unknown } } } };
+  return typeof browser.google?.accounts?.oauth2?.initTokenClient === 'function';
+}
 
+function loadGisScript(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.reject(new GoogleSdkLoadError());
+  if (gisLoad) return gisLoad;
+  if (gisReady()) return Promise.resolve();
+
+  gisLoad = new Promise<void>((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
+    script.src = GIS_SCRIPT_URL;
     script.async = true;
-    script.defer = true;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error('Failed to load GIS script'));
-    document.head.appendChild(script);
-  });
-};
+
+    const finish = (ready: boolean) => {
+      clearTimeout(timeout);
+      script.onload = null;
+      script.onerror = null;
+      if (ready) {
+        resolve();
+      } else {
+        script.remove();
+        reject(new GoogleSdkLoadError());
+      }
+    };
+    const timeout = setTimeout(() => finish(false), GIS_LOAD_TIMEOUT_MS);
+    script.onload = () => finish(gisReady());
+    script.onerror = () => finish(false);
+    try {
+      document.head.appendChild(script);
+    } catch {
+      finish(false);
+    }
+  }).finally(() => { gisLoad = null; });
+
+  return gisLoad;
+}
 
 // Buat (atau pakai ulang) token client GIS untuk clientId tertentu.
 const getTokenClient = (clientId: string): any => {

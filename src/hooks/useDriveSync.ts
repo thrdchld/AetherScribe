@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { clearGoogleSession, initAuth, googleSignIn, logout, getAccessToken, GoogleUser } from '../services/googleAuth';
+import { clearGoogleSession, initAuth, googleSignIn, logout, getAccessToken, GoogleSdkLoadError, type GoogleUser } from '@/src/services/googleAuth';
 import { syncProjectToDrive, listDriveBackups, restoreFromDrive, DriveBackupFile } from '../services/driveBackupService';
 import { useToast } from './useToast';
 import { useAutoBackup } from './useAutoBackup';
@@ -44,7 +44,7 @@ export function useDriveSync() {
       }
     } catch (err) {
       console.error('Login failed:', err);
-      toast.error('Login Google gagal. Periksa Client ID lalu coba lagi.');
+      toast.error(err instanceof GoogleSdkLoadError ? err.message : 'Login Google gagal. Periksa Client ID lalu coba lagi.');
     } finally {
       setIsLoggingIn(false);
     }

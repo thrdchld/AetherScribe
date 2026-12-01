@@ -214,6 +214,11 @@ data sintetis yang mewakili versi envelope.
 
 ## Retensi Drive (F20)
 
+Di **Data & Cadangan**, klik kembali **Login Google** jika layanan login
+gagal dimuat. Aplikasi membuang skrip yang gagal, termasuk jika pemuatan
+belum selesai dalam 15 detik. Setelah login berhasil, **Titik Pulih Google
+Drive** memuat daftar cadangan dari seluruh halaman.
+
 Daftar titik pulih dan pemeriksaan konflik memakai daftar yang sama. Aplikasi
 membaca semua halaman sebelum mengambil keputusan. Jika suatu halaman gagal
 atau hasilnya tidak valid atau tidak lengkap, sinkronisasi berhenti sebelum

@@ -180,6 +180,63 @@ for (const supported of [true, false]) {
   });
 }
 
+test('A06 retries the Google script and shows the complete Drive backup list', async ({ page }) => {
+  let sdkRequests = 0;
+  const pages: (string | null)[] = [];
+  const managed = 'Cadangan bertanda.json.gz';
+  const legacy = 'AetherScribe_Backup_2026-11-30T08-30-00-000Z.json';
+  const unrelated = 'Dokumen lain.json';
+
+  await page.route('https://accounts.google.com/gsi/client', route => {
+    if (++sdkRequests === 1) return route.abort('failed');
+    return route.fulfill({ contentType: 'application/javascript', body: `
+      window.google = { accounts: { oauth2: {
+        initTokenClient: config => ({
+          callback: config.callback,
+          requestAccessToken() { this.callback({ access_token: 'a06-token', expires_in: '3600' }); }
+        })
+      } } };
+    ` });
+  });
+  await page.route('https://www.googleapis.com/**', route => {
+    const url = new URL(route.request().url());
+    expect(route.request().method()).toBe('GET');
+    expect(route.request().headers().authorization).toBe('Bearer a06-token');
+    if (url.pathname.endsWith('/userinfo')) return route.fulfill({ json: { name: 'A06', email: 'drive@example.test' } });
+    if (url.searchParams.get('q')?.startsWith('name=')) return route.fulfill({ json: { files: [{ id: 'a06-folder' }] } });
+
+    const pageToken = url.searchParams.get('pageToken');
+    pages.push(pageToken);
+    if (pageToken === 'second') {
+      return route.fulfill({ json: { files: [{ id: 'old', name: legacy, createdTime: '2026-11-30T08:30:00Z' }] } });
+    }
+    return route.fulfill({ json: { nextPageToken: 'second', files: [
+      { id: 'valid', name: managed, createdTime: '2026-11-30T10:30:00Z', appProperties: { aetherScribeBackup: 'workspace-v1' } },
+      { id: 'unrelated', name: unrelated, createdTime: '2026-11-30T09:30:00Z' },
+    ] } });
+  });
+
+  await page.evaluate(() => localStorage.setItem('google_client_id', 'a06-client'));
+  await settings(page);
+  const login = page.getByRole('button', { name: 'Login Google', exact: true });
+  const scripts = page.locator('script[src="https://accounts.google.com/gsi/client"]');
+  await login.click();
+  await expect(page.getByText(/Layanan login Google gagal dimuat/)).toBeVisible();
+  await expect(login).toBeEnabled();
+  await expect(scripts).toHaveCount(0);
+  expect(sdkRequests).toBe(1);
+  expect(pages).toEqual([]);
+
+  await login.click();
+  await expect(page.getByText('Titik Pulih Google Drive', { exact: true })).toBeVisible();
+  await expect(page.getByText(managed, { exact: true })).toBeVisible();
+  await expect(page.getByText(legacy, { exact: true })).toBeVisible();
+  await expect(page.getByText(unrelated, { exact: true })).toHaveCount(0);
+  await expect(scripts).toHaveCount(1);
+  expect(sdkRequests).toBe(2);
+  expect(pages).toEqual([null, 'second']);
+});
+
 test('DB01 Drive failure preserves the last successful backup and asks for login again', async ({ page }) => {
   let uploadStatus = 200;
   await page.route('https://www.googleapis.com/**', async route => {

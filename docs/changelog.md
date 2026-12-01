@@ -4,6 +4,11 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ---
 
+## 2026-12-01
+
+- Login Google Drive bisa dicoba lagi dari halaman yang sama setelah skrip
+  login gagal dimuat. Login yang berhasil langsung membuka daftar cadangan.
+
 ## 2026-11-30
 
 - Pembukaan proyek dan bab menampilkan **Coba lagi** jika penyimpanan gagal
