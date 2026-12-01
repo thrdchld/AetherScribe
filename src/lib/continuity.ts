@@ -20,6 +20,7 @@ import { AhoCorasick } from '@/src/lib/ahoCorasick';
 import { extractCodexAcKeywords } from '@/src/lib/codexKeywords';
 import { CodexEntry, Relationship, TimelineEvent, WorldCalendar } from '@/src/types';
 import { auditChronology } from '@/src/lib/chronologyAudit';
+import { formatDate } from '@/src/lib/worldCalendar';
 
 export type ContinuityCheck =
   | 'presence-gap'
@@ -35,7 +36,7 @@ export interface ContinuityFinding {
   id: string;
   check: ContinuityCheck;
   severity: ContinuitySeverity;
-  /** Judul singkat, mis. "Kael menghilang 6 bab". */
+  /** Ringkasan bukti dari pemindaian. */
   title: string;
   /** Penjelasan + saran verifikasi. */
   detail: string;
@@ -168,10 +169,10 @@ export function analyzeContinuity(
         id: `gap-${p.entityId}`,
         check: 'presence-gap',
         severity: maxGap >= gapThreshold * 2 ? 'medium' : 'low',
-        title: `${p.name} menghilang ${maxGap} bab`,
-        detail: `Muncul di "${chapters[gapStart].title}", lalu absen ${maxGap} bab sebelum kembali di "${chapters[gapEnd].title}". Pastikan jeda sepanjang ini memang disengaja.`,
+        title: `Nama ${p.name} tidak terdeteksi di Bab ${gapStart + 2}–${gapEnd}`,
+        detail: `Nama atau aliasnya terdeteksi di “${chapters[gapStart].title}” dan kembali terdeteksi di “${chapters[gapEnd].title}”. Jika ${maxGap} bab di antaranya memakai panggilan lain atau mengikuti tokoh lain, kamu bisa menandai jeda ini sebagai disengaja.`,
         entityIds: [p.entityId],
-        chapterIds: [chapters[gapEnd].id],
+        chapterIds: [chapters[gapStart].id, chapters[gapEnd].id],
       });
     }
   }
@@ -183,8 +184,8 @@ export function analyzeContinuity(
       id: `unused-${e.id}`,
       check: 'unused-entity',
       severity: 'low',
-      title: `${e.name} tak pernah disebut`,
-      detail: `Entri Codex ini tidak ditemukan di teks bab mana pun — mungkin lore yang belum dipakai, alias/ejaan yang berbeda di naskah, atau catatan usang.`,
+      title: `Belum ada kecocokan untuk “${e.name}” di naskah`,
+      detail: `Pemindaian nama dan alias dari Codex mencakup ${chapters.length} bab. Jika kamu sudah menulis tentangnya, bandingkan ejaan atau panggilan di naskah dengan entri Codex. Entri untuk bab mendatang boleh tetap disimpan.`,
       entityIds: [e.id],
       chapterIds: [],
     });
@@ -203,10 +204,10 @@ export function analyzeContinuity(
       id: `rel-${rel.id ?? `${rel.sourceId}-${rel.targetId}`}`,
       check: 'relationship-gap',
       severity: 'medium',
-      title: `${ea.name} & ${eb.name} tak pernah satu bab`,
-      detail: `Tercatat berelasi "${rel.type}", tetapi keduanya tidak pernah muncul bersamaan di bab mana pun. Relasi ini mungkin belum benar-benar ditunjukkan ke pembaca.`,
+      title: `Nama ${ea.name} dan ${eb.name} terdeteksi di bab yang berbeda`,
+      detail: `Relasi mereka tercatat sebagai “${rel.type}”. Penyebutan pertama ${ea.name} terdeteksi di “${chapters[a.indices[0]].title}” dan ${eb.name} di “${chapters[b.indices[0]].title}”. Tidak ada bab dengan kecocokan untuk keduanya. Jika hubungan mereka memang diceritakan terpisah, tandai sebagai disengaja.`,
       entityIds: [rel.sourceId, rel.targetId],
-      chapterIds: [],
+      chapterIds: [chapters[a.indices[0]].id, chapters[b.indices[0]].id],
     });
   }
 
@@ -223,8 +224,8 @@ export function analyzeContinuity(
       id: `tl-${ev.id ?? ev.order}`,
       check: 'timeline-mismatch',
       severity: 'medium',
-      title: `Peristiwa "${ev.title}": ${names.join(', ')} tak muncul di bab terkait`,
-      detail: `Timeline menandai ${names.join(', ')} terlibat pada peristiwa ini (bab "${chapters[chIdx].title}"), tetapi nama mereka tidak ditemukan di teks bab tersebut.`,
+      title: `Nama ${names.join(', ')} tidak terdeteksi di “${chapters[chIdx].title}”`,
+      detail: `Peristiwa “${ev.title}” di Linimasa mencatat ${names.join(', ')} sebagai peserta dan terhubung ke bab ini. Periksa apakah adegannya memakai panggilan lain atau tautan bab dan daftar pesertanya perlu disesuaikan.`,
       entityIds: missing,
       chapterIds: [ev.chapterId],
     });
@@ -235,12 +236,17 @@ export function analyzeContinuity(
     const chapterRefs = chapters.map((ch, idx) => ({ id: ch.id, title: ch.title, order: idx }));
     const anomalies = auditChronology(chapterRefs, timeline, options.calendar);
     for (const a of anomalies) {
+      const earlierDate = a.eventB.startDate;
+      const referenceDate = a.type === 'retrograde-chapter' ? a.eventA?.endDate ?? a.eventA?.startDate : a.eventA?.startDate;
+      const comparison = a.eventA && earlierDate && referenceDate
+        ? `Dalam urutan baca, “${a.eventA.title}” tercatat lebih dulu (tanggal acuan ${formatDate(options.calendar, referenceDate)}). “${a.eventB.title}” dimulai pada ${formatDate(options.calendar, earlierDate)}. Periksa apakah adegannya berupa kilas balik atau kedua peristiwa berlangsung bersamaan.`
+        : undefined;
       findings.push({
         id: `chrono-${a.id}`,
         check: 'chronology-retrograde',
         severity: a.severity,
-        title: a.title,
-        detail: a.detail,
+        title: comparison ? `“${a.eventB.title}” tercatat kemudian dengan tanggal lebih awal` : a.title,
+        detail: comparison ?? `${a.detail} Periksa kedua tanggal pada peristiwa di Linimasa.`,
         entityIds: a.eventB.characterIds ?? [],
         chapterIds: [
           ...(a.chapterA?.id != null ? [a.chapterA.id] : []),

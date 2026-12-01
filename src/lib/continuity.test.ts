@@ -35,8 +35,8 @@ describe('analyzeContinuity', () => {
     const gap = findings.find(f => f.check === 'presence-gap');
     expect(gap).toBeTruthy();
     expect(gap!.entityIds).toEqual([1]);
-    expect(gap!.title).toContain('4 bab');
-    expect(gap!.chapterIds).toEqual([6]); // bab kemunculan kembali
+    expect(gap!.title).toBe('Nama Kael tidak terdeteksi di Bab 2–5');
+    expect(gap!.chapterIds).toEqual([1, 6]);
   });
 
   it('does not flag a gap below the threshold', () => {
@@ -63,6 +63,7 @@ describe('analyzeContinuity', () => {
     const relGap = findings.find(f => f.check === 'relationship-gap');
     expect(relGap).toBeTruthy();
     expect(relGap!.entityIds).toEqual([1, 2]);
+    expect(relGap!.chapterIds).toEqual([1, 2]);
   });
 
   it('does not flag a relationship when both appear together at least once', () => {

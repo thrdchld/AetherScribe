@@ -6,7 +6,7 @@
  * Logika di src/lib/continuity.ts; panel ini hanya menyajikan & menautkan hasil.
  */
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { db } from '@/src/db';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Network, ScanSearch, Loader2, CheckCircle2, ArrowUpRight, Sparkles, UserMinus, EyeOff, Users, CalendarClock, History } from 'lucide-react';
@@ -15,7 +15,7 @@ import { useNavigation } from '@/src/contexts/NavigationContext';
 import { useProjectData } from '@/src/hooks/useProjectData';
 import { usePlainChapters } from '@/src/hooks/usePlainChapters';
 import {
-  analyzeContinuity, ContinuityReport, ContinuityFinding, ContinuityCheck, ContinuitySeverity, PresenceIndex
+  analyzeContinuity, ContinuityReport, ContinuityFinding, ContinuityCheck, PresenceIndex
 } from '@/src/lib/continuity';
 import { CharacterArcSidePanel } from './CharacterArcPanel';
 import { buildPresenceIndexAsync } from '@/src/services/contextEngine';
@@ -25,23 +25,18 @@ import { TriageStatus } from '@/src/types';
 
 interface ContinuityDashboardProps {
   projectId: number;
+  onOpenGuide: () => void;
 }
 
-const SEVERITY_META: Record<ContinuitySeverity, { label: string; badge: string; dot: string }> = {
-  high: { label: 'Tinggi', badge: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800/50', dot: 'bg-red-500' },
-  medium: { label: 'Sedang', badge: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800/50', dot: 'bg-amber-500' },
-  low: { label: 'Rendah', badge: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/30 dark:text-sky-400 dark:border-sky-800/50', dot: 'bg-sky-500' },
-};
-
 const CHECK_META: Record<ContinuityCheck, { label: string; icon: React.ReactNode }> = {
-  'presence-gap': { label: 'Karakter Menghilang', icon: <UserMinus size={13} /> },
-  'unused-entity': { label: 'Entitas Tak Terpakai', icon: <EyeOff size={13} /> },
-  'relationship-gap': { label: 'Relasi Tanpa Pertemuan', icon: <Users size={13} /> },
-  'timeline-mismatch': { label: 'Timeline Tak Cocok', icon: <CalendarClock size={13} /> },
-  'chronology-retrograde': { label: 'Kronologi Bab Mundur', icon: <History size={13} /> },
+  'presence-gap': { label: 'Jeda penyebutan', icon: <UserMinus size={13} /> },
+  'unused-entity': { label: 'Nama dari Codex', icon: <EyeOff size={13} /> },
+  'relationship-gap': { label: 'Penyebutan tokoh berelasi', icon: <Users size={13} /> },
+  'timeline-mismatch': { label: 'Peserta peristiwa', icon: <CalendarClock size={13} /> },
+  'chronology-retrograde': { label: 'Tanggal peristiwa', icon: <History size={13} /> },
 };
 
-export function ContinuityDashboard({ projectId }: ContinuityDashboardProps) {
+export function ContinuityDashboard({ projectId, onOpenGuide }: ContinuityDashboardProps) {
   const { setActiveChapterId, setViewMode } = useNavigation();
   const { codexEntries, relationships } = useProjectData(projectId);
 
@@ -60,9 +55,10 @@ export function ContinuityDashboard({ projectId }: ContinuityDashboardProps) {
 
   const { triageMap, setTriage, clearTriage } = useContinuityTriage(projectId);
 
-  const openChapter = (id: number) => {
-    setActiveChapterId(id);
-    setViewMode('write');
+  const chapterLabels = useMemo(() => new Map(chapters?.map((ch, i) => [ch.id, `Bab ${i + 1} · ${ch.title}`])), [chapters]);
+
+  const openChapter = async (id: number) => {
+    if (await setActiveChapterId(id)) await setViewMode('write');
   };
 
   const scan = useCallback(async () => {
@@ -112,22 +108,31 @@ export function ContinuityDashboard({ projectId }: ContinuityDashboardProps) {
           Peta Kontinuitas
         </h1>
         <p className="text-slate-500 dark:text-slate-400 text-sm md:text-base max-w-2xl leading-relaxed">
-          Memindai <span className="font-medium">seluruh manuskrip</span> untuk menemukan celah kontinuitas: karakter yang menghilang lama, entri Codex yang tak pernah disebut, relasi yang tak pernah ditunjukkan, dan peristiwa timeline yang tak cocok dengan isi bab. Sepenuhnya lokal — <span className="font-medium">tanpa AI, tanpa token</span>.
+          Saat merevisi, bandingkan penyebutan tokoh di naskah dengan catatan Codex dan peristiwa di Linimasa.
         </p>
+        <details className="text-sm">
+          <summary className="w-fit cursor-pointer rounded py-1 font-semibold text-indigo-700 dark:text-indigo-300">Cara menggunakan</summary>
+          <div className="mt-2 max-w-2xl space-y-3 rounded-xl border border-slate-200 p-4 leading-relaxed dark:border-slate-700">
+            <p><strong>Kapan dipakai?</strong> Setelah menulis beberapa bab atau memindahkan adegan, pilih <b>Pindai Kontinuitas</b>.</p>
+            <p><strong>Apa arti temuannya?</strong> Misalnya, nama Kael terdeteksi di Bab 1 dan 6. Kalau ia dipanggil “Ayah” di Bab 2–5, pemindaian bisa melewatkan penyebutan itu.</p>
+            <p><strong>Apa yang perlu dilakukan?</strong> Buka bab pada kartu untuk membaca adegannya. Pilih <b>Sengaja</b> jika pola itu sesuai ceritamu. Setelah memperbaiki naskah atau catatan, pindai kembali.</p>
+            <button onClick={onOpenGuide} className="font-semibold text-indigo-700 underline dark:text-indigo-300">Baca panduan lengkap Kontinuitas</button>
+          </div>
+        </details>
       </header>
 
       {/* Kontrol */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-end gap-4">
         <div className="space-y-1.5">
-          <label className="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Ambang menghilang</label>
+          <label htmlFor="continuity-gap" className="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Jeda penyebutan</label>
           <select
-            aria-label="Ambang jumlah bab menghilang"
+            id="continuity-gap"
             value={gapThreshold}
             onChange={(e) => setGapThreshold(Number(e.target.value))}
             disabled={scanning}
             className="w-full sm:w-44 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-400 disabled:opacity-50"
           >
-            {[3, 4, 6, 8].map(n => <option key={n} value={n}>≥ {n} bab absen</option>)}
+            {[3, 4, 6, 8].map(n => <option key={n} value={n}>{n} bab atau lebih</option>)}
           </select>
         </div>
         <button
@@ -199,9 +204,9 @@ export function ContinuityDashboard({ projectId }: ContinuityDashboardProps) {
               <div className="w-16 h-16 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-emerald-200 dark:border-emerald-800 flex items-center justify-center mb-5">
                 <CheckCircle2 size={26} className="text-emerald-500" />
               </div>
-              <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-1.5">Tidak ada celah kontinuitas</h3>
+              <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-1.5">Tidak ada temuan pada pemindaian ini</h3>
               <p className="text-slate-500 dark:text-slate-400 text-sm max-w-sm">
-                Tidak ditemukan karakter menghilang, entitas tak terpakai, relasi tanpa pertemuan, atau ketidakcocokan timeline.
+                Kamu bisa memindai lagi setelah memperbarui naskah, entri Codex, atau peristiwa di Linimasa.
               </p>
             </div>
           ) : (
@@ -245,14 +250,15 @@ export function ContinuityDashboard({ projectId }: ContinuityDashboardProps) {
                       triageStatus={triageMap.get(f.id)?.status}
                       onTriage={(status) => setTriage(f.id, status)}
                       onClearTriage={() => clearTriage(f.id)}
-                      onOpen={f.chapterIds[0] != null ? () => openChapter(f.chapterIds[0]) : undefined} 
+                      onOpen={openChapter}
+                      chapterLabels={chapterLabels}
                     />
                   ))}
                 </AnimatePresence>
               )}
               
               <p className="text-[11px] text-slate-400 dark:text-slate-500 italic pt-2">
-                Temuan bersifat heuristik (pencocokan nama) — beberapa jeda mungkin disengaja. Verifikasi sebelum mengubah naskah. Pindai ulang kapan saja.
+                Baca adegan atau periksa catatan yang disebut di kartu sebelum mengubah naskah.
               </p>
             </section>
           )}
@@ -293,15 +299,15 @@ function StatCard({ label, value, accent }: { label: string; value: number; acce
   );
 }
 
-function FindingCard({ finding, index, triageStatus, onTriage, onClearTriage, onOpen }: { 
-  finding: ContinuityFinding; 
-  index: number; 
+function FindingCard({ finding, index, triageStatus, onTriage, onClearTriage, chapterLabels, onOpen }: {
+  finding: ContinuityFinding;
+  index: number;
   triageStatus?: TriageStatus;
   onTriage?: (status: TriageStatus) => void;
   onClearTriage?: () => void;
-  onOpen?: () => void 
+  chapterLabels: Map<number, string>;
+  onOpen: (id: number) => void
 }) {
-  const sev = SEVERITY_META[finding.severity];
   const check = CHECK_META[finding.check];
   return (
     <motion.div
@@ -318,66 +324,57 @@ function FindingCard({ finding, index, triageStatus, onTriage, onClearTriage, on
       )}
     >
       <div className="flex items-center gap-2 flex-wrap">
-        <span className={cn('inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border', sev.badge)}>
-          <span className={cn('w-1.5 h-1.5 rounded-full', sev.dot)} />
-          {sev.label}
-        </span>
         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
           {check.icon}{check.label}
         </span>
-        
+
         {triageStatus === 'acknowledged' && (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60">
             <CheckCircle2 size={12} /> Disengaja
           </span>
         )}
-        
+
         {triageStatus === 'dismissed' && (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
             <EyeOff size={12} /> Diabaikan
           </span>
         )}
 
-        <div className="ml-auto flex items-center gap-2">
-          {onOpen && (
-            <button
-              onClick={onOpen}
-              title="Buka bab terkait di editor"
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/50 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors active:scale-95"
-            >
-              Buka bab <ArrowUpRight size={12} />
-            </button>
-          )}
-          
-          {triageStatus ? (
-            <button
-              onClick={onClearTriage}
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors active:scale-95"
-            >
-              Batal
-            </button>
-          ) : (
-            <div className="flex gap-1">
-              <button
-                onClick={() => onTriage?.('acknowledged')}
-                title="Tandai bahwa ini memang disengaja (misal: plot twist)"
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 transition-colors active:scale-95"
-              >
-                <CheckCircle2 size={12} /> Sengaja
-              </button>
-              <button
-                onClick={() => onTriage?.('dismissed')}
-                title="Abaikan dan sembunyikan temuan ini"
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors active:scale-95"
-              >
-                <EyeOff size={12} /> Abaikan
-              </button>
-            </div>
-          )}
-        </div>
       </div>
       <h3 className="font-semibold text-slate-900 dark:text-slate-100 break-words">{finding.title}</h3>
       <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">{finding.detail}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        {finding.chapterIds.filter(id => chapterLabels.has(id)).map(id => (
+          <button key={id} onClick={() => onOpen(id)} className="max-w-full break-words rounded-lg px-2 py-1 text-left text-sm font-semibold text-indigo-700 hover:underline dark:text-indigo-300">
+            Buka {chapterLabels.get(id)} <ArrowUpRight className="inline" size={13} />
+          </button>
+        ))}
+        {triageStatus ? (
+          <button
+            onClick={onClearTriage}
+            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors active:scale-95"
+          >
+            Batal
+          </button>
+        ) : (
+          <div className="flex gap-1">
+            <button
+              onClick={() => onTriage?.('acknowledged')}
+              title="Tandai bahwa ini memang disengaja (misal: plot twist)"
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 transition-colors active:scale-95"
+            >
+              <CheckCircle2 size={12} /> Sengaja
+            </button>
+            <button
+              onClick={() => onTriage?.('dismissed')}
+              title="Abaikan dan sembunyikan temuan ini"
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors active:scale-95"
+            >
+              <EyeOff size={12} /> Abaikan
+            </button>
+          </div>
+        )}
+      </div>
     </motion.div>
   );
 }

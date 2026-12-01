@@ -512,18 +512,21 @@ export const FEATURES: Feature[] = [
   {
     id: 'continuity', group: 'analysis', Icon: Radar, color: 'indigo', view: 'continuity',
     title: 'Peta Kontinuitas',
-    where: 'Menu: Peta Kontinuitas',
-    what: 'Scan lintas-bab yang deterministik (nol token) untuk kesalahan kontinuitas menyeluruh.',
+    where: 'Analisis & Naskah → Kontinuitas',
+    what: 'Gunakan Kontinuitas saat membaca ulang beberapa bab, terutama setelah mengubah nama tokoh, memindahkan adegan, atau menyusun kilas balik. Panel ini mencari nama dan alias Codex di teks bab serta membandingkan catatan Linimasa. Setiap kartu menunjukkan sesuatu yang bisa kamu periksa sebelum memutuskan apakah cerita perlu diubah.',
     steps: [
-      'Buka panel — aplikasi memindai kemunculan seluruh entitas Codex di semua bab sekali jalan.',
-      'Lima cek muncul otomatis: karakter yang menghilang, entitas tak terpakai, relasi tanpa pertemuan, timeline yang tak cocok, dan urutan kronologi mundur (tanggal bab terbalik).',
+      'Pilih “Pindai Kontinuitas”. Untuk pemindaian pertama, biarkan “Jeda penyebutan” pada 4 bab. Artinya, jika nama tokoh terdeteksi di Bab 1 lalu kembali di Bab 6, empat bab di antaranya akan ditampilkan sebagai jeda.',
+      'Mulai dari satu kartu di “Temuan Aktif”. Misalnya, Linimasa masih mencatat Kael menghadiri penobatan di Bab 3. Buka bab pada kartu. Jika adegan itu sudah kamu pindahkan ke Bab 5, perbaiki tautan bab pada peristiwa penobatan di Linimasa, lalu pindai kembali.',
+      'Contoh lain: di Bab 2–5, anak Kael memanggilnya “Ayah”. Jika panggilan itu tidak tercatat sebagai alias, nama Kael bisa tampak berjeda meski ia hadir. Baca bab pembanding di kartu. Jika adegan sudah sesuai, pilih “Sengaja”.',
     ],
-    detail: [
-      'Memakai satu kali pemindaian nama/alias (Aho-Corasick) yang sama dengan Lensa Karakter — cepat dan gratis.',
-      'Pemeriksaan kronologi mundur mengevaluasi tanggal in-world peristiwa kalender antar bab berurutan, dengan toleransi cerdas kilas balik (analepsis/flashback) otomatis.',
-      'Cocok dijalankan berkala sebagai "pemeriksaan kesehatan" naskah sebelum menempuh Cek Konsistensi AI yang berbiaya token.',
+    questions: [
+      { question: 'Mengapa ada entri Codex yang belum terdeteksi?', answer: 'Misalnya, kamu sudah mencatat Kota Aruna untuk Bab 12, sementara naskah baru sampai Bab 7. Wajar jika namanya belum ditemukan. Jika kota itu sudah disebut, periksa apakah naskah memakai ejaan atau alias lain.' },
+      { question: 'Dua tokoh berelasi tetapi disebut di bab berbeda. Perlukah mereka bertemu?', answer: 'Dua saudara bisa saling berkirim surat sepanjang novel tanpa berada dalam satu adegan. Kartu menunjukkan bab pertama yang memuat nama atau alias masing-masing. Buka bab itu jika kamu ingin meninjau bagaimana hubungan mereka terbaca.' },
+      { question: 'Bagaimana membaca temuan tanggal saat ada kilas balik?', answer: 'Bandingkan nama peristiwa dan tanggal pada kartu. Bab 6 bisa menceritakan masa kecil Kael sesudah Bab 5 menceritakan kepulangannya. Jika urutan baca itu disengaja, pilih “Sengaja”. Jika tanggal akhir suatu peristiwa justru mendahului tanggal mulainya, periksa kedua tanggal di Linimasa.' },
+      { question: 'Apa bedanya “Sengaja” dan “Abaikan”?', answer: 'Pilih “Sengaja” ketika kamu sudah memeriksa pola itu dan memang menginginkannya. Pilih “Abaikan” ketika temuan itu tidak perlu ditinjau sekarang. Keduanya memindahkan kartu ke “Disembunyikan” dan menyimpan keputusanmu tanpa mengubah naskah. Untuk meninjaunya lagi, buka tab itu dan pilih “Batal”.' },
+      { question: 'Apa artinya jika tidak ada temuan?', answer: 'Pemindaian belum menemukan pola yang memenuhi aturan dari data saat ini. Misalnya, jika peristiwa belum ditautkan ke bab, panel belum bisa membandingkan pesertanya dengan isi bab itu. Setelah memperbarui naskah, Codex, Linimasa, atau batas jeda, pilih “Pindai Kontinuitas” lagi.' },
     ],
-    tip: 'Sepenuhnya lokal & gratis token — aman dijalankan sesering apa pun.',
+    tip: 'Pemindaian berjalan di perangkatmu tanpa AI atau token. Kamu bisa memeriksa satu kartu saja, lalu kembali menulis.',
   },
   {
     id: 'arc', group: 'analysis', Icon: Activity, color: 'fuchsia', view: 'arc',

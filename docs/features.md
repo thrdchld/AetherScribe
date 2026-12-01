@@ -285,6 +285,8 @@ Dari detail rahasia Codex, penulis dapat meminta AI menyarankan petunjuk pertama
 ---
 
 ## Peta Kontinuitas (Continuity Dashboard & Triase)
+- **Cara menggunakan** menjelaskan kapan memindai, cara membaca temuan, dan pilihan setelah meninjau bab. **Baca panduan lengkap Kontinuitas** langsung membuka contoh dan pertanyaan terkait. Tombol **Buka** pada topik itu mengembalikan penulis ke hasil pemindaian yang sama.
+- Kartu temuan menyebut bukti dari naskah, Codex, atau Linimasa. Untuk jeda penyebutan, tombol membuka kedua bab yang mengapit jeda. Pada relasi, tombol membuka bab pertama dengan kecocokan untuk masing-masing tokoh. Penulis dapat menandai pola yang disengaja atau mengabaikannya.
 - **Deskripsi:** Dasbor audit konsistensi naskah komprehensif yang memvalidasi kemunculan karakter, urutan waktu linimasa, janji plot tertidur, dan entitas yatim piatu.
 - **File terkait:** `src/features/consistency/components/ContinuityDashboard.tsx`, `src/lib/continuity.ts`, `src/hooks/usePresenceIndex.ts`
 - **Tabel DB:** `continuityTriage`, `chapters`, `codex`, `timeline`

@@ -6,6 +6,10 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-12-01
 
+- Peta Kontinuitas memiliki petunjuk singkat dan panduan lengkap tentang jeda penyebutan, relasi, tanggal, dan keputusan pada kartu. Penulis bisa kembali dari Panduan untuk melanjutkan peninjauan.
+
+- Kartu Kontinuitas menampilkan dasar temuan dan tautan ke bab yang dibandingkan. Jeda penyebutan nama dan alias ditampilkan sebagai pengamatan dengan rentang bab.
+
 - Panduan Janji Plot mengikuti contoh surat Raka dari pencatatan sampai pengungkapan. Penulis dapat membuka pertanyaan tentang kecocokan, jeda penyebutan, dan urutan petunjuk sesuai kebutuhan.
 
 - Tombol **Cara menggunakan** di Janji Plot menampilkan contoh singkat dan membuka topik terkait di Panduan. Tombol **Buka** di topik tersebut mengembalikan penulis ke catatan yang sedang diisi.

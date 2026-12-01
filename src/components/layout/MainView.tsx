@@ -57,9 +57,15 @@ export function MainView() {
   const { viewMode: requestedMode, activeChapterId, chapterSelectionState, retryFirstChapter, workshopTarget, setViewMode } = useNavigation();
   const viewMode = normalizeViewMode(requestedMode, !!workshopTarget);
   const [discussionProjectId, setDiscussionProjectId] = useState<number | null>(null);
-  const [guideFromPromises, setGuideFromPromises] = useState<number | null>(null);
+  const [guideOrigin, setGuideOrigin] = useState<{ projectId: number; topic: 'continuity' | 'promises' } | null>(null);
+  const guideTopic = viewMode === 'guide' && guideOrigin?.projectId === projectId ? guideOrigin?.topic : undefined;
+  const openGuide = (topic: 'continuity' | 'promises') => {
+    if (!projectId) return;
+    setGuideOrigin({ projectId, topic });
+    void setViewMode('guide');
+  };
   useEffect(() => {
-    setGuideFromPromises(previous => viewMode === 'guide' && previous === projectId ? previous : null);
+    setGuideOrigin(previous => viewMode === 'guide' && previous?.projectId === projectId ? previous : null);
   }, [viewMode, projectId]);
   useEffect(() => {
     setDiscussionProjectId(previous => viewMode === 'brainstorm' || previous === projectId ? projectId : null);
@@ -119,13 +125,18 @@ export function MainView() {
           </ViewContainer>
         )}
 
-        {projectId && (viewMode === 'promises' || (viewMode === 'guide' && guideFromPromises === projectId)) && (
+        {projectId && (viewMode === 'promises' || guideTopic === 'promises') && (
           <ViewContainer hidden={viewMode !== 'promises'} className="z-20">
             <Suspense fallback={<LoadingFallback />}>
-              <PlotPromisePanel key={projectId} projectId={projectId} onOpenGuide={() => {
-                setGuideFromPromises(projectId);
-                void setViewMode('guide');
-              }} />
+              <PlotPromisePanel key={projectId} projectId={projectId} onOpenGuide={() => openGuide('promises')} />
+            </Suspense>
+          </ViewContainer>
+        )}
+
+        {projectId && (viewMode === 'continuity' || guideTopic === 'continuity') && (
+          <ViewContainer hidden={viewMode !== 'continuity'} className="z-20">
+            <Suspense fallback={<LoadingFallback />}>
+              <ContinuityDashboard key={projectId} projectId={projectId} onOpenGuide={() => openGuide('continuity')} />
             </Suspense>
           </ViewContainer>
         )}
@@ -190,7 +201,7 @@ export function MainView() {
           {viewMode === 'guide' && (
             <ViewContainer key="guide" className="z-20">
               <Suspense fallback={<LoadingFallback />}>
-                <GuidePanel initialTopic={guideFromPromises && guideFromPromises === projectId ? 'promises' : undefined} />
+                <GuidePanel initialTopic={guideTopic} />
               </Suspense>
             </ViewContainer>
           )}
@@ -263,14 +274,6 @@ export function MainView() {
             <ViewContainer key="consistency" className="z-20">
               <Suspense fallback={<LoadingFallback />}>
                 <ConsistencyPanel projectId={projectId} />
-              </Suspense>
-            </ViewContainer>
-          )}
-
-          {viewMode === 'continuity' && projectId && (
-            <ViewContainer key="continuity" className="z-20">
-              <Suspense fallback={<LoadingFallback />}>
-                <ContinuityDashboard projectId={projectId} />
               </Suspense>
             </ViewContainer>
           )}
