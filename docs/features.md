@@ -575,9 +575,13 @@ Nova Assistant di sidebar editor menyimpan riwayat percakapan per bab di Indexed
 
 ## Ekspor Manuskrip Multi-Format
 - **Deskripsi:** Pengekspor naskah novel ke format EPUB (XHTML standar), DOCX (hierarki dokumen rapi), PDF, dan Markdown utuh.
-- **File terkait:** `src/components/modals/ExportManager.tsx`, `src/lib/exportProse.ts`, `src/lib/manuscriptPdf.ts`, `src/lib/epub.ts`
-- **Tabel DB:** `chapters`, `projects`, `codex`
+- **File terkait:** `src/components/modals/ExportManager.tsx`, `src/services/manuscriptExport.ts`, `src/lib/exportProse.ts`, `src/lib/manuscriptPdf.ts`, `src/lib/epub.ts`
+- **Tabel DB:** `chapters`, `projects`
 - **Endpoint:** Tidak ada (lokal di browser)
+- Daftar pilihan memakai metadata bab. Saat ekspor dimulai, aplikasi
+  menyimpan edit tertunda, lalu membaca proyek dan isi bab terpilih dalam
+  satu transaksi baca. Bab ditulis sesuai urutan naskah. Pilihan yang
+  sudah tidak tersedia saat transaksi dimulai menghentikan ekspor.
 - **A04:** PDF dan EPUB membaca HTML sebagai data melalui `parse5` dan
   membangun ulang keluaran dari elemen prosa yang diizinkan. Format dasar
   seperti tajuk, paragraf, tebal, miring, daftar, kutipan, dan pindah baris
@@ -602,7 +606,7 @@ Nova Assistant di sidebar editor menyimpan riwayat percakapan per bab di Indexed
 ## Pencadangan Otomatis & Google Drive Sync
 
 - **Data & Cadangan** menampilkan titik pulih terakhir dan aksi unduhan di awal tab. Pemulihan file menampilkan nama file, tanggal arsip, dan jumlah novel setelah validasi. Perlindungan penyimpanan, pemeriksaan relasi, dan cache semantik tersedia di **Pemeliharaan data**.
-- **F19/F20:** Backup penuh/per-proyek dan ekspor manuskrip melakukan flush tervalidasi serta membaca snapshot transaksi readonly. Serialisasi Blob/kompresi di luar transaksi. Drive upload sukses dengan ID mendahului retensi; gagal prune dilaporkan terpisah. Lihat [kontrak backup](backup-format.md).
+- **F19/F20:** Backup penuh dan per-proyek menunggu simpan editor lalu membaca snapshot cadangan dalam satu transaksi readonly. Serialisasi Blob dan kompresi dilakukan di luar transaksi. Drive memulai retensi setelah unggahan mengembalikan ID. Kegagalan retensi dilaporkan terpisah. [Kontrak backup](backup-format.md)
 - **A03/A05:** Daftar Drive dibaca sampai halaman terakhir sebelum cek konflik dan rotasi. Jika daftar gagal dimuat, sinkronisasi berhenti. Retensi hanya berlaku untuk cadangan bertanda. Arsip dengan pola nama lama yang dikenali tetap tersedia sebagai titik pulih. [Retensi Drive](backup-format.md#retensi-drive-f20)
 - **Deskripsi:** Sistem cadangan berkala ke file terkompresi gzip, retensi kuota otomatis, dan integrasi opsional ke folder Google Drive pribadi via GIS token.
 - **File terkait:** `src/services/backupService.ts`, `src/services/driveBackupService.ts`, `src/lib/backupValidation.ts`, `src/lib/backupIO.ts`, `src/lib/backupLimits.ts`, `src/lib/backupRetention.ts`, `src/hooks/useAutoBackup.tsx`
@@ -735,6 +739,12 @@ pembatalan ketika tidak busy. Saat busy kedua aksi dinonaktifkan, dismissal dita
 dan fokus tetap di modal. Sesudah close/unmount, fokus kembali ke pemicu bila
 masih terhubung. Browser harus mendukung HTMLDialogElement.showModal; kontrak
 keyboard/nesting diuji pada Chromium, belum screen reader manual.
+
+Dialog ekspor dan pemilih proyek memakai dialog native yang sama. Fokus
+awal memilih **Tutup**, Tab tetap di dialog, dan Escape atau penutupan
+mengembalikan fokus ke pemicu. Operasi yang masih berjalan menahan
+penutupan. Pesan kegagalan tampil di dalam dialog agar bisa dibaca dan
+ditindaklanjuti sebelum kembali ke editor.
 
 Preferensi navigasi lama dipulihkan ke panel aktif: arc membuka Peta Kontinuitas,
 orphans membuka Kesehatan Codex (tempat tab Saran Entitas/Yatim tersedia), nilai

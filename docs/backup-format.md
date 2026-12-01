@@ -172,8 +172,9 @@ Snapshot lengkap memerlukan ruang tambahan. Saat kuota penuh, mekanisme eviksi a
 
 Pengumpulan cadangan menunggu simpan editor, lalu membaca tabel dalam satu
 transaksi melalui [`backupSnapshot.ts`](../src/services/backupSnapshot.ts).
-Ekspor manuskrip juga membaca snapshot terbaru. Kerjakan pengolahan Blob,
-checksum dan kompresi di luar transaksi IndexedDB.
+Ekspor manuskrip menunggu simpan editor, lalu mengambil proyek dan bab
+terpilih melalui [`manuscriptExport.ts`](../src/services/manuscriptExport.ts).
+Pengolahan Blob, checksum, dan kompresi dilakukan di luar transaksi IndexedDB.
 
 Cadangan otomatis internal besar memakai worker saat Worker, Web Crypto dan
 gzip tersedia. `internalBackupPreparation.ts` menyusun data ramping, checksum,

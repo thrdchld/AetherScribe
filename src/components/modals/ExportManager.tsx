@@ -1,23 +1,21 @@
-import { useProjectChapters } from '@/src/hooks/useChapterQueries';
-import { useToast } from '@/src/hooks/useToast';
-import { readBackupSnapshot } from '@/src/services/backupSnapshot';
+import { useChapterList } from '@/src/hooks/useChapterQueries';
+import { readManuscriptExport } from '@/src/services/manuscriptExport';
+import { ModalDialog } from '@/src/components/common/ModalDialog';
 /**
  * Copyright 2025 Google LLC
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useId, useRef } from 'react';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } from 'docx';
 import { saveAs } from 'file-saver';
 import { FileDown, FileText, Globe, Loader2, CheckCircle2, X, FileEdit, BookOpen, CheckSquare, Square } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Project, Chapter } from '@/src/types';
 import { htmlToMarkdown, stripRevisionComments } from '@/src/lib/editorUtils';
-import { countWords } from '@/src/lib/utils';
 
 interface ExportManagerProps {
   projectId: number;
-  project: Project | undefined;
   onClose: () => void;
 }
 
@@ -35,14 +33,23 @@ function makeUuid(): string {
 /** Kembalikan kendali ke event loop agar React sempat mengecat (spinner) & UI tak beku. */
 const yieldToUI = () => new Promise<void>((r) => setTimeout(r, 0));
 
-export function ExportManager({ projectId, project, onClose }: ExportManagerProps) {
-  const { toast } = useToast();
+export function ExportManager({ projectId, onClose }: ExportManagerProps) {
   const [status, setStatus] = useState<ExportStatus>('idle');
+  const [errorMessage, setErrorMessage] = useState('');
   const [format, setFormat] = useState<ExportFormat>('md');
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [initialized, setInitialized] = useState(false);
 
-  const chapters = useProjectChapters(projectId, 'manuscript');
+  const chapters = useChapterList(projectId);
+  const titleId = useId();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const busy = status === 'processing';
+
+  useEffect(() => {
+    if (status !== 'success') return;
+    const timeout = setTimeout(onClose, 2000);
+    return () => clearTimeout(timeout);
+  }, [status, onClose]);
 
   // Default: pilih semua bab saat daftar pertama kali termuat.
   useEffect(() => {
@@ -58,11 +65,11 @@ export function ExportManager({ projectId, project, onClose }: ExportManagerProp
   );
 
   const selectedWords = useMemo(
-    () => selectedChapters.reduce((sum, c) => sum + countWords(c.content), 0),
+    () => selectedChapters.reduce((sum, c) => sum + c._computedWordCount, 0),
     [selectedChapters],
   );
 
-  const allSelected = !!chapters && chapters.length > 0 && selectedIds.size === chapters.length;
+  const allSelected = !!chapters && chapters.length > 0 && selectedChapters.length === chapters.length;
 
   const toggleChapter = (id: number) => {
     setSelectedIds(prev => {
@@ -79,7 +86,7 @@ export function ExportManager({ projectId, project, onClose }: ExportManagerProp
 
   // ── Eksportir ────────────────────────────────────────────────────────────────
 
-  const exportMarkdown = (list: Chapter[], exportProject = project) => {
+  const exportMarkdown = (list: Chapter[], exportProject: Project) => {
     let content = `# ${exportProject?.name || 'Untitled Project'}\n\n`;
     list.forEach(ch => {
       content += `## ${ch.title}\n\n${htmlToMarkdown(ch.content)}\n\n`;
@@ -87,7 +94,7 @@ export function ExportManager({ projectId, project, onClose }: ExportManagerProp
     saveAs(new Blob([content], { type: 'text/markdown' }), `${exportProject?.name || 'Manuscript'}.md`);
   };
 
-  const exportPDF = async (list: Chapter[], exportProject = project) => {
+  const exportPDF = async (list: Chapter[], exportProject: Project) => {
     const { buildManuscriptPdf } = await import('@/src/lib/manuscriptPdf');
     const title = exportProject?.name || 'Manuscript';
     const doc = await buildManuscriptPdf(title, list);
@@ -193,7 +200,7 @@ export function ExportManager({ projectId, project, onClose }: ExportManagerProp
     return elements;
   };
 
-  const exportDocx = async (list: Chapter[], exportProject = project) => {
+  const exportDocx = async (list: Chapter[], exportProject: Project) => {
     const sections: Paragraph[] = [];
     for (let i = 0; i < list.length; i++) {
       const ch = list[i];
@@ -211,7 +218,7 @@ export function ExportManager({ projectId, project, onClose }: ExportManagerProp
     saveAs(buffer, `${exportProject?.name || 'Manuscript'}.docx`);
   };
 
-  const exportEpub = async (list: Chapter[], exportProject = project) => {
+  const exportEpub = async (list: Chapter[], exportProject: Project) => {
     const { buildEpub } = await import('@/src/lib/epub');
     const bytes = buildEpub({
       title: exportProject?.name || 'Manuscript',
@@ -226,30 +233,29 @@ export function ExportManager({ projectId, project, onClose }: ExportManagerProp
   };
 
   const handleExport = async () => {
-    if (selectedChapters.length === 0) return;
+    if (status !== 'idle' || selectedChapters.length === 0) return;
+    setErrorMessage('');
     setStatus('processing');
     try {
       // Beri React satu tick untuk mengecat overlay "processing" SEBELUM kerja berat
       // sinkron (jsPDF/DOMParser) memblokir main thread — kalau tidak, spinner tak
       // pernah tampil & UI beku pada naskah besar.
       await yieldToUI();
-      const snapshot = await readBackupSnapshot(projectId);
-      const freshChapters = snapshot.chapters.filter(c => selectedIds.has(c.id)).sort((a, b) => a.order - b.order || a.id - b.id);
+      const { chapters: freshChapters, project } = await readManuscriptExport(projectId, selectedChapters.map(chapter => chapter.id));
       // PDF dan EPUB menangani HTML sumber sendiri lewat parser prosa non-DOM.
       const cleaned = format === 'md' || format === 'docx'
         ? freshChapters.map(c => ({ ...c, content: stripRevisionComments(c.content || '') }))
         : freshChapters;
       switch (format) {
-        case 'md': exportMarkdown(cleaned, snapshot.projects[0]); break;
-        case 'pdf': await exportPDF(cleaned, snapshot.projects[0]); break;
-        case 'docx': await exportDocx(cleaned, snapshot.projects[0]); break;
-        case 'epub': await exportEpub(cleaned, snapshot.projects[0]); break;
+        case 'md': exportMarkdown(cleaned, project); break;
+        case 'pdf': await exportPDF(cleaned, project); break;
+        case 'docx': await exportDocx(cleaned, project); break;
+        case 'epub': await exportEpub(cleaned, project); break;
       }
       setStatus('success');
-      setTimeout(() => { setStatus('idle'); onClose(); }, 2000);
     } catch (error) {
       console.error(error);
-      toast.error(error instanceof Error ? error.message : 'Ekspor gagal.');
+      setErrorMessage(error instanceof Error ? error.message : 'Ekspor gagal.');
       setStatus('idle');
     }
   };
@@ -262,28 +268,29 @@ export function ExportManager({ projectId, project, onClose }: ExportManagerProp
   ];
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md">
+    <ModalDialog className="max-w-md rounded-2xl" titleId={titleId} initialFocus={closeRef} onClose={onClose} busy={busy}>
       <motion.div
         initial={{ opacity: 0, scale: 0.9, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl shadow-3xl overflow-hidden border border-slate-200 dark:border-slate-800 flex flex-col max-h-[90vh]"
+        className="bg-white dark:bg-slate-900 w-full rounded-2xl shadow-3xl overflow-hidden border border-slate-200 dark:border-slate-800 flex flex-col max-h-[90dvh]"
       >
         <header className="p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between flex-none">
           <div>
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-200">Ekspor Naskah</h2>
+            <h2 id={titleId} className="text-lg font-bold text-slate-800 dark:text-slate-200">Ekspor Naskah</h2>
             <p className="text-xs text-slate-400 dark:text-slate-500">Siapkan cerita Anda untuk dunia.</p>
           </div>
-          <button type="button" onClick={onClose} className="p-2 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-800 rounded-full text-slate-400 dark:text-slate-500" title="Tutup">
+          <button ref={closeRef} type="button" onClick={onClose} disabled={busy} className="p-2 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-800 rounded-full text-slate-400 dark:text-slate-500" title="Tutup">
             <X size={18} />
           </button>
         </header>
 
-        <div className="p-6 space-y-6 overflow-y-auto custom-scrollbar">
+        <fieldset disabled={busy} className="min-w-0 p-6 space-y-6 overflow-y-auto custom-scrollbar">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {formatOptions.map((f) => (
               <button
                 type="button"
                 key={f.id}
+                aria-pressed={format === f.id}
                 onClick={() => setFormat(f.id)}
                 className={`flex flex-col items-center justify-center gap-2 p-3 rounded-xl border transition-all ${
                   format === f.id
@@ -321,6 +328,7 @@ export function ExportManager({ projectId, project, onClose }: ExportManagerProp
                   <button
                     type="button"
                     key={ch.id}
+                    aria-pressed={checked}
                     onClick={() => toggleChapter(ch.id!)}
                     className="w-full flex items-center gap-3 p-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
                   >
@@ -330,7 +338,7 @@ export function ExportManager({ projectId, project, onClose }: ExportManagerProp
                     <span className={`text-sm truncate flex-1 ${checked ? 'text-slate-700 dark:text-slate-200' : 'text-slate-400 dark:text-slate-500'}`}>
                       {ch.title || 'Tanpa Judul'}
                     </span>
-                    <span className="text-[10px] text-slate-400 shrink-0">{countWords(ch.content).toLocaleString()}</span>
+                    <span className="text-[10px] text-slate-400 shrink-0">{ch._computedWordCount.toLocaleString()}</span>
                   </button>
                 );
               })}
@@ -350,9 +358,10 @@ export function ExportManager({ projectId, project, onClose }: ExportManagerProp
               </div>
             </div>
           </div>
-        </div>
+        </fieldset>
 
         <div className="p-6 pt-0 flex-none">
+          {errorMessage && <p role="alert" className="mb-3 text-sm text-red-700 dark:text-red-300">{errorMessage}</p>}
           <button
             type="button"
             disabled={status !== 'idle' || selectedChapters.length === 0}
@@ -367,6 +376,6 @@ export function ExportManager({ projectId, project, onClose }: ExportManagerProp
           </button>
         </div>
       </motion.div>
-    </div>
+    </ModalDialog>
   );
 }

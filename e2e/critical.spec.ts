@@ -966,6 +966,63 @@ test('Codex health tabs scroll with the panel content', async ({ page }) => {
   await expect(completenessHeading).toBeInViewport();
 });
 
+for (const width of [1280, 390]) {
+  test(`A10 export and project dialogs contain and restore focus at ${width}px`, async ({ page }) => {
+    if (width < 768) await page.getByRole('button', { name: 'Tampilkan/Sembunyikan Sidebar' }).click();
+    await page.setViewportSize({ width, height: 680 });
+    const cases = [
+      { trigger: 'Ekspor Proyek', dialog: 'Ekspor Naskah', last: 'Buat Ekspor MD' },
+      { trigger: 'F24 Synthetic Novel', dialog: 'Naskah Anda', last: 'Buat Naskah Baru' },
+    ];
+    for (const entry of cases) {
+      const trigger = page.getByRole('button', { name: entry.trigger, exact: true });
+      await trigger.press('Enter');
+      const dialog = page.getByRole('dialog', { name: entry.dialog, exact: true });
+      const close = dialog.getByRole('button', { name: 'Tutup', exact: true });
+      const last = dialog.getByRole('button', { name: entry.last, exact: true });
+      await expect(close).toBeFocused();
+      await expect(last).toBeEnabled();
+      await page.keyboard.press('Shift+Tab');
+      await expect(last).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(close).toBeFocused();
+      await page.keyboard.press('Control+k');
+      await expect(page.getByRole('dialog', { name: 'Pencarian global' })).toHaveCount(0);
+      await expect(dialog).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    }
+  });
+}
+
+test('A10 keeps the project dialog open while switching projects', async ({ page }) => {
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    await db.projects.add({ id: 2, name: 'Naskah lain', description: '', createdAt: 1, lastOpened: 0 });
+    const update = db.projects.update.bind(db.projects);
+    const gate = new Promise<void>(resolve => Reflect.set(window, 'finishProjectSwitch', resolve));
+    Reflect.set(db.projects, 'update', async (...args: Parameters<typeof update>) => {
+      if (args[0] === 2) await gate;
+      return update(...args);
+    });
+  });
+  await page.getByRole('button', { name: 'F24 Synthetic Novel', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Naskah Anda' });
+  await dialog.getByRole('button', { name: 'Ganti', exact: true }).click();
+  await expect(dialog).toHaveAttribute('aria-busy', 'true');
+  await expect(dialog.getByRole('button', { name: 'Tutup', exact: true })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.mouse.click(2, 2);
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => Reflect.get(window, 'finishProjectSwitch')());
+  await expect(dialog.getByRole('button', { name: 'Tutup', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Naskah lain', exact: true })).toBeFocused();
+});
+
 test('F25 native modal contains keyboard focus, handles nesting and restores triggers', async ({ page }) => {
   await page.evaluate(async () => {
     const modulePath = '/e2e/dialogFixture.tsx';

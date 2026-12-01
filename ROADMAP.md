@@ -14,13 +14,6 @@ Seluruh paket P1 tercatat di [pekerjaan selesai](#pekerjaan-selesai).
 
 ### P2 — Pulihkan alur menulis dan pemulihan saat gagal
 
-#### Dialog dan pembacaan ekspor · A10 + A09
-
-Gunakan kembali [naskah uji A04](#ekspor-pdf-dan-epub) untuk memeriksa alur dari membuka dialog dan memilih bab sampai mengunduh hasil.
-
-- [ ] [A10](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a10) Jaga fokus keyboard di dialog ekspor dan pemilih proyek. Uji Tab, Shift+Tab, serta pengembalian fokus ke pemicu saat dialog ditutup.
-- [ ] [A09](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a09) Batasi pembacaan ekspor pada proyek dan bab terpilih. Verifikasi edit terakhir ikut diekspor dan hasil empat format tetap sesuai.
-
 #### Pratinjau ganti lintas bab · A08
 
 - [ ] [A08](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a08) Ukur respons pratinjau ganti lintas bab pada naskah berformat kompleks. Jika penguraian menghambat interaksi, pindahkan pekerjaan berat ke worker dan bandingkan waktu serta hasil kecocokan.
@@ -83,6 +76,14 @@ Uji kegagalan cache dan jaringan dari pemilih model. Pastikan kegagalan katalog 
 <a id="audit-2026-11-09"></a>
 
 ## Pekerjaan selesai
+
+### Dialog dan pembacaan ekspor
+
+- [A10](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a10) menjaga fokus di
+  dialog ekspor dan pemilih proyek serta mengembalikannya ke tombol pemicu.
+- [A09](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a09) menyimpan edit
+  tertunda sebelum membaca proyek dan isi bab terpilih untuk empat format.
+  [Laporan verifikasi](docs/reports/audits/2026-12-01-dialog-ekspor.md)
 
 ### Pemulihan login Drive
 

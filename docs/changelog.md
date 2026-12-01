@@ -6,6 +6,9 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-12-01
 
+- Dialog ekspor dan pemilih proyek menjaga fokus keyboard dan mengembalikannya
+  ke tombol pemicu. Ekspor membaca isi bab terpilih setelah menyimpan edit
+  tertunda.
 - Login Google Drive bisa dicoba lagi dari halaman yang sama setelah skrip
   login gagal dimuat. Login yang berhasil langsung membuka daftar cadangan.
 

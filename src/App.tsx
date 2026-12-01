@@ -24,7 +24,7 @@ import { GlobalSearch } from '@/src/components/common/GlobalSearch';
 import { CrossChapterReplace } from '@/src/components/modals/CrossChapterReplace';
 import { IndexingIndicator } from '@/src/components/common/IndexingIndicator';
 import { OpenFailure } from '@/src/components/common/OpenFailure';
-import { Suspense, useEffect } from 'react';
+import { Suspense, useCallback, useEffect } from 'react';
 
 import { db } from '@/src/db';
 import { cleanupAILogs } from '@/src/services/aiUsageOperations';
@@ -33,7 +33,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 const ExportManager = React.lazy(() => import('@/src/components/modals/ExportManager').then(module => ({ default: module.ExportManager })));
 
 export default function App() {
-  const { projectId, project, opening, retryOpening } = useProject();
+  const { projectId, opening, retryOpening } = useProject();
   const { setActiveChapterId, setViewMode, viewMode, openChapterFromSearch, openCodexEntry } = useNavigation();
   const { 
     isFocusMode,
@@ -47,6 +47,7 @@ export default function App() {
     isExportOpen,
     setIsExportOpen
   } = useUI();
+  const closeExport = useCallback(() => setIsExportOpen(false), [setIsExportOpen]);
 
   useEffect(() => {
     cleanupAILogs();
@@ -156,9 +157,9 @@ export default function App() {
 
         {isExportOpen && projectId && (
           <ExportManager
+            key={projectId}
             projectId={projectId}
-            project={project}
-            onClose={() => setIsExportOpen(false)}
+            onClose={closeExport}
           />
         )}
       </Suspense>
