@@ -8,6 +8,7 @@ Gunakan [referensi aplikasi](../README.md) untuk perilaku saat ini dan
 
 | Periode | Laporan |
 | --- | --- |
+| Dokumentasi skema 1 Desember 2026 | [Verifikasi daftar tabel, katalog, dan object store Dexie](audits/2026-12-01-dokumentasi-skema.md) |
 | Katalog model 1 Desember 2026 | [Verifikasi cache offline, batas waktu, dan pembatalan](audits/2026-12-01-ketahanan-katalog-model.md) |
 | Pratinjau ganti lintas bab 1 Desember 2026 | [Pengukuran thread UI dan verifikasi kecocokan](audits/2026-12-01-pratinjau-ganti-lintas-bab.md) |
 | Dialog dan ekspor 1 Desember 2026 | [Verifikasi fokus, transaksi baca, dan empat format](audits/2026-12-01-dialog-ekspor.md) |

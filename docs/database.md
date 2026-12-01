@@ -53,7 +53,9 @@ relasi tetap perlu divalidasi dan dipetakan ulang bila ikut impor.
 
 ---
 
-## 2. Rincian Skema Tabel (20 Tabel)
+## 2. Rincian Skema Tabel
+
+Daftar ini mencakup tabel yang terdaftar dalam [katalog dan kebijakan data](#katalog-tabel-dan-kebijakan-data-db04).
 
 ### projects
 - **Fungsi tabel:** Menyimpan metadata proyek novel, target penulisan, kalender kustom dunia, dan kecepatan perjalanan.
@@ -126,8 +128,8 @@ relasi tetap perlu divalidasi dan dipetakan ulang bila ikut impor.
 
 Dexie v39 menambahkan tabel `novelNotes` dengan indeks `projectId`. Catatan
 menyimpan tautan ke bab sebagai `chapterIds`. Menghapus bab melepaskan tautan
-secara atomik. Menghapus proyek juga menghapus catatannya. Backup v12 menyimpan
-catatan dan impor proyek memetakan ulang setiap tautan bab.
+secara atomik. Menghapus proyek juga menghapus catatannya. Cadangan mulai
+format v12 menyimpan catatan, dan impor proyek memetakan ulang setiap tautan bab.
 
 ### codexCovers
 
@@ -527,14 +529,14 @@ dihapus dipertahankan. Pemeriksaan ini tidak memodifikasi data atau skema.
 
 ## Katalog tabel dan kebijakan data (DB04)
 
-[Katalog tabel Dexie](../src/lib/tableCatalog.ts) mencatat 21 tabel beserta
+[Katalog tabel Dexie](../src/lib/tableCatalog.ts) mencatat setiap tabel beserta
 jenis, cakupan, relasi, retensi, ekspor, impor proyek, pemulihan, dan penghapusan
 proyek. Tes mencocokkan katalog dengan tabel Dexie dan memeriksa indeks
 `projectId` untuk tabel yang disaring melalui indeks tersebut.
 
 | Data | Ekspor dan impor proyek | Pemulihan workspace dan penghapusan proyek |
 | --- | --- | --- |
-| 14 tabel data utama | Masuk ekspor. Impor menetapkan ID baru dan memetakan ulang relasi. | Diganti saat pemulihan. Record proyek dihapus sesuai aturan relasi. |
+| Tabel data utama, termasuk `novelNotes` | Masuk ekspor. Impor menetapkan ID baru dan memetakan ulang relasi. | Diganti saat pemulihan. Record proyek dihapus sesuai aturan relasi. |
 | `maps` | File dan Drive memuat gambar lengkap. Cadangan otomatis internal menyimpan referensi hash. | Blob disiapkan sebelum transaksi pemulihan. Penghapusan peta menangani penanda dan portal. |
 | `codexCovers` | File dan Drive memuat sampul dan thumbnail. Cadangan otomatis internal menyimpan referensi hash. | Pasangan gambar dipulihkan dalam transaksi yang sama dengan entri. Impor novel memetakan `codexId`. |
 | `embeddings`, `sceneEmbeddings` | Dikecualikan dan dibangun ulang sesuai kebutuhan. | Dibersihkan saat pemulihan atau bersama proyek pemilik. |
@@ -574,7 +576,8 @@ Dexie dipetakan ke `ChapterStorageError` dengan jenis `quota` atau `failed`.
   posisi dari preferensi browser masih cocok dengan isi bab yang dibuka.
 - Kontrak ini mencakup bab dan riwayat versi. Bootstrap proyek, impor/pemulihan
   cadangan, dan validasi referensi dari domain lain tetap memakai transaksi Dexie
-  masing-masing. Skema v34 dan format cadangan v8 tetap berlaku.
+  masing-masing. Versi skema dan format cadangan mengikuti definisi aktif
+  di [Dexie](../src/db.ts) dan [format cadangan](backup-format.md).
 
 ## Kontrak data dan evolusi skema (DB06)
 
