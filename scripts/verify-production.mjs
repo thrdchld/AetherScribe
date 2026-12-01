@@ -48,7 +48,7 @@ try {
   const preload = path.join(root, 'mock-upstream.cjs');
   writeFileSync(preload, `global.fetch = async (_url, options) => {
     if (process.env.NODE_ENV !== 'production' || options.headers.Authorization !== 'Bearer ${sentinel}') throw new Error('Runtime configuration mismatch');
-    return { status: 200, json: async () => ({ data: [{ id: 'f21-mock-model' }] }) };
+    return Response.json({ data: [{ id: 'f21-mock-model' }] });
   };`);
   const env = { ...process.env, NODE_ENV: 'development' };
   delete env.PORT;

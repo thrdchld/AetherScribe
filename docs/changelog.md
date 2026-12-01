@@ -6,6 +6,9 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-12-01
 
+- Instalasi produksi Windows pada pengujian bersih berkurang 139,3 MiB
+  setelah lima dependensi yang tidak terpakai dihapus. Ukuran bundle
+  browser dan precache PWA tetap sama.
 - Panduan database merujuk katalog aktif untuk cakupan tabel dan kebijakan
   data. Seluruh 22 nama tabel pada skema v39 telah dicocokkan.
 - Pemilih model utama OpenRouter tetap bisa dipakai saat offline dengan

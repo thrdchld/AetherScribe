@@ -18,10 +18,6 @@ Seluruh paket P2 tercatat di [pekerjaan selesai](#pekerjaan-selesai).
 
 ### P3 — Perbaikan terarah dan pemeliharaan bersyarat
 
-#### Pengukuran bundle dan cache PWA · A14
-
-- [ ] [A14](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a14) Telusuri pemakaian paket langsung dan ukur kontribusinya pada bundle serta cache PWA. Ubah dependensi hanya bila manfaat terukur dan uji startup offline tetap lulus.
-
 #### Pemeliharaan UI saat subalur berubah · A13
 
 - [ ] [A13](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a13) Saat subalur Atlas, Story Bible, atau Kalender Dunia perlu diubah, pisahkan tanggung jawab yang sulit diuji. Pertahankan perilaku subalur dengan tes terarah.
@@ -63,6 +59,13 @@ Seluruh paket P2 tercatat di [pekerjaan selesai](#pekerjaan-selesai).
 <a id="audit-2026-11-09"></a>
 
 ## Pekerjaan selesai
+
+### Pengukuran bundle dan cache PWA
+
+- [A14](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a14) menghapus lima
+  dependensi langsung yang tidak terpakai. Instalasi produksi Windows
+  berkurang 139,3 MiB. Bundle browser dan precache identik, dan startup
+  offline lulus. [Laporan pengukuran](docs/reports/audits/2026-12-01-bundle-dan-cache-pwa.md)
 
 ### Dokumentasi skema
 
