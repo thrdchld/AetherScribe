@@ -63,9 +63,22 @@ pada batas proxy lokal dan membaca konfigurasi tanpa menghubungi provider.
 
 ---
 
+### Kontrak katalog model cloud
+
+Enam rute cloud berikut memakai handler bersama di [server.ts](../server.ts)
+dan [cloudModelCatalog.ts](../src/server/cloudModelCatalog.ts). Proxy memberi
+waktu 8 detik untuk menerima header dan membaca JSON dari penyedia. Jika
+klien memutus koneksi, proxy membatalkan permintaan ke penyedia.
+
+Respons sukses memuat katalog penyedia dan memakai `Cache-Control: no-store`.
+Respons gagal memakai bentuk `{ "error": "pesan" }` dengan pesan aplikasi.
+Kunci yang belum tersedia menghasilkan 400. Status 401/403 dan 429 dari
+penyedia dipertahankan agar pemilih bisa menjelaskan penolakan akses dan
+pembatasan permintaan. Kegagalan jaringan dan respons katalog yang tidak
+valid menghasilkan 502. Waktu habis di proxy menghasilkan 504.
+
 ### POST /api/ai/google-models
 - **Deskripsi:** Mengambil daftar model Google Gemini yang tersedia untuk API key yang diberikan.
-- **File Handler:** `server.ts:159-181`
 - **Autentikasi:** Membutuhkan Google API key via header `x-api-key` atau env `GEMINI_API_KEY`.
 - **Parameter Body:** Kosong (`{}`)
 - **Contoh Response:**
@@ -85,7 +98,6 @@ pada batas proxy lokal dan membaca konfigurasi tanpa menghubungi provider.
 
 ### POST /api/ai/groq-models
 - **Deskripsi:** Mengambil daftar model terbuka berkecepatan tinggi yang aktif di akun Groq pengguna.
-- **File Handler:** `server.ts:184-206`
 - **Autentikasi:** Membutuhkan Groq API key via header `x-api-key` atau env `GROQ_API_KEY`.
 - **Parameter Body:** Kosong (`{}`)
 - **Contoh Response:**
@@ -102,7 +114,6 @@ pada batas proxy lokal dan membaca konfigurasi tanpa menghubungi provider.
 
 ### POST /api/ai/openai-models
 - **Deskripsi:** Mengambil daftar model OpenAI yang dapat diakses pengguna.
-- **File Handler:** `server.ts:209-231`
 - **Autentikasi:** Membutuhkan OpenAI API key via header `x-api-key` atau env `OPENAI_API_KEY`.
 - **Parameter Body:** Kosong (`{}`)
 - **Contoh Response:**
@@ -127,7 +138,6 @@ sukses mengikuti `{ "data": [...] }` dari OpenRouter dan tidak di-cache.
 
 ### POST /api/ai/huggingface-models
 - **Deskripsi:** Mengambil daftar model yang didukung router Hugging Face Inference.
-- **File Handler:** `server.ts:234-256`
 - **Autentikasi:** Membutuhkan Hugging Face API key via header `x-api-key` atau env `HF_API_KEY`.
 - **Parameter Body:** Kosong (`{}`)
 - **Contoh Response:**
@@ -143,7 +153,6 @@ sukses mengikuti `{ "data": [...] }` dari OpenRouter dan tidak di-cache.
 
 ### POST /api/ai/claude-models
 - **Deskripsi:** Mengambil daftar model Anthropic Claude yang tersedia untuk akun pengguna.
-- **File Handler:** `server.ts:259-282`
 - **Autentikasi:** Membutuhkan Claude API key via header `x-api-key` atau env `CLAUDE_API_KEY`.
 - **Parameter Body:** Kosong (`{}`)
 - **Contoh Response:**

@@ -6,6 +6,10 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-12-01
 
+- Pemilih model utama OpenRouter tetap bisa dipakai saat offline dengan
+  cache lama yang valid atau ID model yang diketik. Enam katalog cloud
+  lewat proxy memakai batas 8 detik, dibatalkan saat klien terputus, dan
+  menampilkan pesan untuk waktu habis, akses ditolak, atau pembatasan penyedia.
 - **Ganti di Seluruh Naskah** memindai pratinjau di Web Worker. Kueri baru
   membatalkan pemindaian lama dan mengaktifkan penggantian saat hasil baru siap.
 - Dialog ekspor dan pemilih proyek menjaga fokus keyboard dan mengembalikannya

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { Search, Loader2, ChevronDown, Check, AlertCircle, RefreshCw } from 'lucide-react';
 import {
   fetchModelsForProvider,
@@ -47,19 +47,26 @@ export function ModelSelect({ id, descriptionId, provider, value, onChange, apiK
     setIsOpen(false);
     setSearch('');
     return () => request.current?.abort();
-  }, [provider, credential]);
+  }, [provider, credential, lightTask]);
+
+  const dismissPicker = useCallback(() => {
+    request.current?.abort();
+    request.current = null;
+    setIsLoading(false);
+    setIsOpen(false);
+    setSearch('');
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
     const closeOutside = (event: PointerEvent) => {
       if (event.target instanceof Node && !picker.current?.contains(event.target)) {
-        setIsOpen(false);
-        setSearch('');
+        dismissPicker();
       }
     };
     document.addEventListener('pointerdown', closeOutside);
     return () => document.removeEventListener('pointerdown', closeOutside);
-  }, [isOpen]);
+  }, [isOpen, dismissPicker]);
 
   const loadModels = async () => {
     if (keyMissing) {
@@ -77,7 +84,9 @@ export function ModelSelect({ id, descriptionId, provider, value, onChange, apiK
       if (controller.signal.aborted) return;
       setModels(data);
       if (data.length === 0) {
-        setError(lightTask ? 'Tidak ada model teks yang tersedia.' : 'Tidak ada model ditemukan, atau key tidak valid.');
+        if (lightTask) setError('Tidak ada model teks yang tersedia.');
+        else if (provider === 'openrouter') setError('Daftar model OpenRouter belum tersedia. Coba lagi atau masukkan ID model.');
+        else setError('Tidak ada model ditemukan, atau key tidak valid.');
       }
     } catch (err) {
       if (controller.signal.aborted) return;
@@ -92,8 +101,7 @@ export function ModelSelect({ id, descriptionId, provider, value, onChange, apiK
   };
 
   const closePicker = () => {
-    setIsOpen(false);
-    setSearch('');
+    dismissPicker();
     trigger.current?.focus();
   };
 
@@ -103,9 +111,12 @@ export function ModelSelect({ id, descriptionId, provider, value, onChange, apiK
   };
 
   const handleToggle = () => {
-    const next = !isOpen;
-    setIsOpen(next);
-    if (next && !loaded && !isLoading) loadModels();
+    if (isOpen) {
+      dismissPicker();
+      return;
+    }
+    setIsOpen(true);
+    if (!loaded && !isLoading) void loadModels();
   };
 
   const filteredModels = useMemo(() => {
@@ -128,8 +139,7 @@ export function ModelSelect({ id, descriptionId, provider, value, onChange, apiK
       className="relative w-full"
       onBlur={event => {
         if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) {
-          setIsOpen(false);
-          setSearch('');
+          dismissPicker();
         }
       }}
       onKeyDown={(event) => {

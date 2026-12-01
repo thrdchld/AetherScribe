@@ -1,19 +1,23 @@
 import { request } from 'node:http';
 import type { Server } from 'node:http';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { createProxyApp } from '../../server';
 
 let server: Server;
 beforeAll(async () => { server = createProxyApp().listen(0, '127.0.0.1'); await new Promise<void>(resolve => server.once('listening', resolve)); });
 afterAll(async () => { await new Promise<void>(resolve => server.close(() => resolve())); });
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
-function requestJson(path: string, body: unknown, host: string, apiKey?: string, method = 'POST') {
+function requestJson(path: string, body: unknown, host: string, apiKey?: string, method = 'POST', signal?: AbortSignal) {
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('HTTP test server is unavailable');
   const headers: Record<string, string> = { host, 'content-type': 'application/json' };
   if (apiKey) headers['x-api-key'] = apiKey;
   return new Promise<{ status: number; body: string; cacheControl?: string }>((resolve, reject) => {
-    const req = request({ hostname: '127.0.0.1', port: address.port, path, method, headers }, res => {
+    const req = request({ hostname: '127.0.0.1', port: address.port, path, method, headers, signal }, res => {
       let data = '';
       res.on('data', chunk => data += chunk);
       res.on('end', () => resolve({ status: res.statusCode!, body: data, cacheControl: res.headers['cache-control'] }));
@@ -83,6 +87,100 @@ it('loads the OpenRouter account catalog with the form key or server key', async
     upstream.mockRestore();
     vi.unstubAllEnvs();
   }
+});
+
+it.each([
+  ['google', 'https://generativelanguage.googleapis.com/v1beta/models?key=test-key', { models: [] }],
+  ['groq', 'https://api.groq.com/openai/v1/models', { data: [] }],
+  ['openai', 'https://api.openai.com/v1/models', { data: [] }],
+  ['openrouter', 'https://openrouter.ai/api/v1/models/user?output_modalities=text', { data: [] }],
+  ['huggingface', 'https://router.huggingface.co/v1/models', { data: [] }],
+  ['claude', 'https://api.anthropic.com/v1/models?limit=1000', { data: [] }],
+] as const)('loads the %s catalog with a cancellable, provider-specific request', async (provider, url, catalog) => {
+  const fetchUpstream = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(catalog));
+  const result = await postJson(`/api/ai/${provider}-models`, {}, 'localhost:3000', 'test-key');
+  expect(result.status).toBe(200);
+  expect(result.cacheControl).toBe('no-store');
+  expect(JSON.parse(result.body)).toEqual(catalog);
+  expect(fetchUpstream).toHaveBeenCalledExactlyOnceWith(url, expect.objectContaining({
+    method: 'GET', redirect: 'error', signal: expect.any(AbortSignal),
+  }));
+});
+
+it.each([
+  [401, 'upstream-secret', 401, 'Akses daftar model ditolak. Periksa API key dan izinnya.'],
+  [429, 'upstream-secret', 429, 'Penyedia membatasi permintaan. Coba lagi nanti.'],
+  [200, '{"models": upstream-secret}', 502, 'Respons daftar model dari penyedia tidak valid.'],
+  [200, '{"models": "upstream-secret"}', 502, 'Respons daftar model dari penyedia tidak valid.'],
+  [200, '{"models": [{"name": 42}]}', 502, 'Respons daftar model dari penyedia tidak valid.'],
+] as const)('sanitizes cloud catalog failures with upstream status %s', async (status, body, expectedStatus, error) => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, { status }));
+  const result = await postJson('/api/ai/google-models', {}, 'localhost:3000', 'test-key');
+  expect(result.status).toBe(expectedStatus);
+  expect(JSON.parse(result.body)).toEqual({ error });
+});
+
+it('sanitizes errors when the upstream catalog cannot be reached', async () => {
+  vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('upstream-secret'));
+  const result = await postJson('/api/ai/google-models', {}, 'localhost:3000', 'test-key');
+  expect(result.status).toBe(502);
+  expect(JSON.parse(result.body)).toEqual({ error: 'Gagal memuat daftar model dari penyedia. Periksa koneksi dan coba lagi.' });
+});
+
+it.each(['headers', 'body'] as const)('times out cloud catalog waits for %s after eight seconds', async phase => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const started = Promise.withResolvers<AbortSignal>();
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const signal = init!.signal!;
+    if (phase === 'headers') {
+      const response = new Promise<Response>((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      });
+      started.resolve(signal);
+      return response;
+    }
+    return new Response(new ReadableStream({
+      start(controller) {
+        signal.addEventListener('abort', () => controller.error(signal.reason), { once: true });
+      },
+      pull(controller) {
+        controller.enqueue(new TextEncoder().encode('{"data": ['));
+        started.resolve(signal);
+        return new Promise<void>(() => {});
+      },
+    }));
+  });
+  const pending = postJson('/api/ai/groq-models', {}, 'localhost:3000', 'test-key');
+  const signal = await started.promise;
+  await vi.advanceTimersByTimeAsync(7_999);
+  expect(signal.aborted).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(signal.aborted).toBe(true);
+  const result = await pending;
+  expect(result.status).toBe(504);
+  expect(JSON.parse(result.body)).toEqual({ error: 'Penyedia terlalu lama mengirim daftar model. Coba lagi.' });
+});
+
+it('aborts a pending upstream catalog when the HTTP client disconnects', async () => {
+  const started = Promise.withResolvers<void>();
+  const cancelled = Promise.withResolvers<void>();
+  vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => {
+    const signal = init!.signal!;
+    return new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => {
+        cancelled.resolve();
+        reject(signal.reason);
+      }, { once: true });
+      started.resolve();
+    });
+  });
+  const client = new AbortController();
+  const disconnected = expect(requestJson('/api/ai/openrouter-models', {}, 'localhost:3000', 'test-key', 'POST', client.signal))
+    .rejects.toMatchObject({ code: 'ABORT_ERR' });
+  await started.promise;
+  client.abort();
+  await disconnected;
+  await cancelled.promise;
 });
 
 it('advertises configured providers at runtime without returning credentials', async () => {

@@ -232,6 +232,13 @@ saat katalog gagal dimuat atau tidak mencantumkannya. Pilihan disimpan per
 penyedia melalui **Simpan Pengaturan AI**. Ollama memakai model utama.
 Rangkuman otomatis di latar belakang memerlukan API key di browser.
 
+Model utama OpenRouter memakai katalog publik dengan batas 8 detik dan cache
+lokal 24 jam. Pemilih mencoba memperbarui cache kedaluwarsa dan memakai daftar
+lama yang valid jika permintaan gagal. Saat daftar tidak tersedia, penulis
+bisa mencoba lagi atau mengetik ID model. Katalog OpenRouter untuk tugas
+ringan memakai akun penyedia lewat proxy. Menutup pemilih atau mengganti
+konteks katalog membatalkan pemuatan yang sedang berjalan.
+
 Facade AI dan panel memakai `credentialStore` bersama. Terapkan perubahan mode
 penyimpanan kredensial pada Save. Pertahankan kunci legacy saat mount dan
 laporkan kegagalan storage sebelum menampilkan sukses. Clear membersihkan

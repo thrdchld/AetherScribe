@@ -4,6 +4,7 @@ import fs from "fs";
 import type { RequestHandler } from "express";
 import { runtimePort } from "./src/server/runtimeConfig";
 import { createProxyBoundary, validateProxyRequest } from "./src/server/proxyBoundary";
+import { sendCloudModelCatalog } from "@/src/server/cloudModelCatalog";
 import { CLOUD_PROVIDERS } from "./src/services/ai/providerPolicy";
 
 const providerKeyNames: Record<(typeof CLOUD_PROVIDERS)[number], string[]> = {
@@ -21,15 +22,18 @@ function serverProviderKey(provider: string) {
   return providerKeyNames[cloudProvider].map(name => process.env[name]?.trim()).find(Boolean) ?? '';
 }
 
-// SV10: pola penanganan error yang sama dipakai di tiga endpoint → satu helper.
 // Menghormati SV3: bila header sudah terkirim (stream SSE) jangan tulis status lagi.
-function sendError(res: express.Response, status: number, error: any, context: string, fallbackMsg?: string) {
+function sendError(res: express.Response, status: number, error: any, context: string) {
   console.error(`${context}: request failed (status ${status}); sensitive details omitted.`);
   if (res.headersSent) {
     res.end();
     return;
   }
-  res.status(status).json({ error: error?.message || fallbackMsg || String(error) });
+  res.status(status).json({ error: error?.message || String(error) });
+}
+
+function bearerCatalog(url: string, apiKey: string) {
+  return { url, headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' } };
 }
 
 export function createProxyApp(port = 3000) {
@@ -178,148 +182,40 @@ export function createProxyApp(port = 3000) {
     }
   });
 
-  // Query Allowed Gemini Models from Google API
-  post("/api/ai/google-models", async (req, res) => {
-    const clientApiKey = (req.headers['x-api-key'] as string) || '';
-    const apiKey = clientApiKey || process.env.GEMINI_API_KEY || '';
+  const cloudCatalogs = {
+    google: (apiKey: string) => ({
+      url: `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+    groq: (apiKey: string) => bearerCatalog('https://api.groq.com/openai/v1/models', apiKey),
+    openai: (apiKey: string) => bearerCatalog('https://api.openai.com/v1/models', apiKey),
+    openrouter: (apiKey: string) => ({
+      url: 'https://openrouter.ai/api/v1/models/user?output_modalities=text',
+      headers: { Authorization: `Bearer ${apiKey}` },
+    }),
+    huggingface: (apiKey: string) => bearerCatalog('https://router.huggingface.co/v1/models', apiKey),
+    claude: (apiKey: string) => ({
+      url: 'https://api.anthropic.com/v1/models?limit=1000',
+      headers: {
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'Content-Type': 'application/json',
+      },
+    }),
+  };
 
-    if (!apiKey) {
-      return res.status(400).json({ error: "Google API Key is required. Please check that it is entered." });
-    }
+  for (const provider of CLOUD_PROVIDERS) {
+    post(`/api/ai/${provider}-models`, async (req, res) => {
+      const apiKey = req.get('x-api-key')?.trim() || serverProviderKey(provider);
+      if (!apiKey) {
+        res.status(400).json({ error: 'Masukkan API key atau periksa konfigurasi penyedia di server.' });
+        return;
+      }
 
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`;
-      const response = await fetch(url, {
-        method: 'GET', redirect: 'error',
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      });
-
-      const data = await response.json();
-      res.status(response.status).json(data);
-    } catch (error: any) {
-      sendError(res, 500, error, 'Google models listing error');
-    }
-  });
-
-  // Query Allowed Groq Models (OpenAI-compatible endpoint)
-  post("/api/ai/groq-models", async (req, res) => {
-    const clientApiKey = (req.headers['x-api-key'] as string) || '';
-    const apiKey = clientApiKey || process.env.GROQ_API_KEY || '';
-
-    if (!apiKey) {
-      return res.status(400).json({ error: "Groq API Key diperlukan. Pastikan sudah dimasukkan." });
-    }
-
-    try {
-      const response = await fetch('https://api.groq.com/openai/v1/models', {
-        method: 'GET', redirect: 'error',
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': 'application/json'
-        }
-      });
-
-      const data = await response.json();
-      res.status(response.status).json(data);
-    } catch (error: any) {
-      sendError(res, 500, error, 'Groq models listing error');
-    }
-  });
-
-  // Query Allowed OpenAI Models
-  post("/api/ai/openai-models", async (req, res) => {
-    const clientApiKey = (req.headers['x-api-key'] as string) || '';
-    const apiKey = clientApiKey || process.env.OPENAI_API_KEY || '';
-
-    if (!apiKey) {
-      return res.status(400).json({ error: "OpenAI API Key diperlukan. Pastikan sudah dimasukkan." });
-    }
-
-    try {
-      const response = await fetch('https://api.openai.com/v1/models', {
-        method: 'GET', redirect: 'error',
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': 'application/json'
-        }
-      });
-
-      const data = await response.json();
-      res.status(response.status).json(data);
-    } catch (error: any) {
-      sendError(res, 500, error, 'OpenAI models listing error');
-    }
-  });
-
-  post("/api/ai/openrouter-models", async (req, res) => {
-    const apiKey = req.get('x-api-key') || process.env.OPENROUTER_API_KEY;
-    if (!apiKey) return res.status(400).json({ error: 'OpenRouter API key diperlukan.' });
-
-    try {
-      const response = await fetch('https://openrouter.ai/api/v1/models/user?output_modalities=text', {
-        method: 'GET',
-        redirect: 'error',
-        headers: { Authorization: `Bearer ${apiKey}` },
-      });
-      if (!response.ok) return res.status(response.status).json({ error: 'OpenRouter gagal mengembalikan daftar model akun.' });
-      res.set('Cache-Control', 'no-store').json(await response.json());
-    } catch {
-      sendError(res, 502, undefined, 'OpenRouter models listing error', 'Gagal memuat daftar model OpenRouter.');
-    }
-  });
-
-  // Query Allowed Hugging Face Models (router OpenAI-compatible)
-  post("/api/ai/huggingface-models", async (req, res) => {
-    const clientApiKey = (req.headers['x-api-key'] as string) || '';
-    const apiKey = clientApiKey || process.env.HF_API_KEY || process.env.HUGGINGFACE_API_KEY || '';
-
-    if (!apiKey) {
-      return res.status(400).json({ error: "Hugging Face API Key diperlukan. Pastikan sudah dimasukkan." });
-    }
-
-    try {
-      const response = await fetch('https://router.huggingface.co/v1/models', {
-        method: 'GET', redirect: 'error',
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': 'application/json'
-        }
-      });
-
-      const data = await response.json();
-      res.status(response.status).json(data);
-    } catch (error: any) {
-      sendError(res, 500, error, 'Hugging Face models listing error');
-    }
-  });
-
-  // Query Allowed Claude (Anthropic) Models
-  post("/api/ai/claude-models", async (req, res) => {
-    const clientApiKey = (req.headers['x-api-key'] as string) || '';
-    const apiKey = clientApiKey || process.env.CLAUDE_API_KEY || '';
-
-    if (!apiKey) {
-      return res.status(400).json({ error: "Claude API Key diperlukan. Pastikan sudah dimasukkan." });
-    }
-
-    try {
-      const response = await fetch('https://api.anthropic.com/v1/models?limit=1000', {
-        method: 'GET', redirect: 'error',
-        headers: {
-          'x-api-key': apiKey,
-          'anthropic-version': '2023-06-01',
-          'Content-Type': 'application/json'
-        }
-      });
-
-      const data = await response.json();
-      res.status(response.status).json(data);
-    } catch (error: any) {
-      sendError(res, 500, error, 'Claude models listing error');
-    }
-  });
+      const { url, headers } = cloudCatalogs[provider](apiKey);
+      await sendCloudModelCatalog(res, url, headers, provider === 'google' ? 'models' : 'data');
+    });
+  }
 
   // Query Ollama Models
   post("/api/ai/ollama-models", async (req, res) => {

@@ -18,13 +18,6 @@ Seluruh paket P2 tercatat di [pekerjaan selesai](#pekerjaan-selesai).
 
 ### P3 — Perbaikan terarah dan pemeliharaan bersyarat
 
-#### Ketahanan katalog model · A12 + A15
-
-Uji kegagalan cache dan jaringan dari pemilih model. Pastikan kegagalan katalog tetap menghormati pilihan provider yang diperbaiki di A02.
-
-- [ ] [A12](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a12) Tangani cache katalog OpenRouter yang rusak. Saat offline, pemilih harus tetap menampilkan keadaan yang dapat dipahami tanpa gagal mengurai JSON.
-- [ ] [A15](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a15) Tambahkan batas waktu dan pembatalan pada katalog model cloud. Uji upstream lambat dan klien terputus, serta periksa pesan error yang tampil.
-
 #### Dokumentasi skema · A16
 
 - [ ] [A16](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a16) Selaraskan jumlah tabel pada panduan database dengan katalog aktif. Verifikasi seluruh 22 tabel pada skema yang diaudit.
@@ -74,6 +67,16 @@ Uji kegagalan cache dan jaringan dari pemilih model. Pastikan kegagalan katalog 
 <a id="audit-2026-11-09"></a>
 
 ## Pekerjaan selesai
+
+### Ketahanan katalog model
+
+- [A12](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a12) mengabaikan cache
+  OpenRouter yang rusak dan memakai daftar lama yang valid bila jaringan putus.
+  Penulis bisa mencoba lagi atau mengetik ID saat daftar tidak tersedia.
+- [A15](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a15) memberi enam
+  rute cloud batas 8 detik, membatalkan permintaan penyedia saat klien terputus,
+  dan memberi pesan kegagalan yang bisa ditindaklanjuti.
+  [Laporan verifikasi](docs/reports/audits/2026-12-01-ketahanan-katalog-model.md)
 
 ### Pratinjau ganti lintas bab
 

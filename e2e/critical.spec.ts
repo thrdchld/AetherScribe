@@ -629,6 +629,50 @@ test('F27 settings keep session keys out of persistent storage and clear saved k
   expect(await page.evaluate(() => localStorage.getItem('ai_key_openai'))).toBeNull();
 });
 
+test('A12 OpenRouter model picker ignores broken offline caches and uses a valid stale catalog', async ({ page }) => {
+  let publicRequests = 0;
+  await page.route('https://openrouter.ai/api/v1/models', route => {
+    publicRequests += 1;
+    return route.abort('internetdisconnected');
+  });
+  await page.evaluate(() => {
+    localStorage.setItem('ai_model_openrouter', 'test/saved-model');
+    localStorage.setItem('openrouter_models_cache', '{"data":[');
+  });
+  await page.getByRole('button', { name: 'Pengaturan Aplikasi' }).click();
+  const provider = page.getByLabel('Penyedia AI', { exact: true });
+  await provider.selectOption('openrouter');
+  const model = page.getByRole('region', { name: 'Penyedia utama' }).getByLabel('Model utama', { exact: true });
+  await model.click();
+  const noCatalog = page.getByText('Daftar model OpenRouter belum tersedia. Coba lagi atau masukkan ID model.');
+  await expect(noCatalog).toBeVisible();
+  const search = page.getByRole('textbox', { name: 'Cari model' });
+  await search.fill('test/manual-model');
+  await expect(page.getByRole('button', { name: /Gunakan ID model kustom.*test\/manual-model/ })).toBeVisible();
+  await expect(model).toContainText('test/saved-model');
+
+  const retry = page.getByRole('button', { name: 'Coba lagi', exact: true });
+  await page.evaluate(() => localStorage.setItem('openrouter_models_cache', JSON.stringify({
+    timestamp: Date.now(),
+    data: [{ id: 'test/invalid-model', name: 42 }],
+  })));
+  await retry.click();
+  await expect(noCatalog).toBeVisible();
+  expect(publicRequests).toBe(2);
+
+  await search.fill('');
+  await page.evaluate(() => localStorage.setItem('openrouter_models_cache', JSON.stringify({
+    timestamp: Date.now() - 25 * 60 * 60 * 1000,
+    data: [{ id: 'test/stale-model', name: 'Model dari cache', pricing: { prompt: '0', completion: '0' } }],
+  })));
+  await retry.click();
+  await expect(page.getByRole('button', { name: /Model dari cache/ })).toBeVisible();
+  await expect(model).toContainText('test/saved-model');
+  await expect(provider).toHaveValue('openrouter');
+  expect(publicRequests).toBe(3);
+  expect(await page.evaluate(() => localStorage.getItem('ai_model_openrouter'))).toBe('test/saved-model');
+});
+
 test('light task models use the selected provider catalog and preserve saved choices', async ({ page }) => {
   await page.route('**/api/ai/ollama-models', route => route.fulfill({ json: { models: [] } }));
   let groqRequests = 0;
@@ -636,7 +680,7 @@ test('light task models use the selected provider catalog and preserve saved cho
     expect(route.request().headers()['x-api-key']).toBe('synthetic-groq');
     groqRequests += 1;
     return groqRequests === 1
-      ? route.fulfill({ status: 503, json: {} })
+      ? route.fulfill({ status: 504, json: { error: 'Penyedia terlalu lama mengirim daftar model. Coba lagi.' } })
       : route.fulfill({ json: { data: [{ id: 'groq-text-model', active: true }, { id: 'whisper-large', active: true }] } });
   });
   await page.route('**/api/ai/openrouter-models', route => {
@@ -670,7 +714,7 @@ test('light task models use the selected provider catalog and preserve saved cho
   await expect(model).toContainText('legacy-groq-model');
   expect(groqRequests).toBe(0);
   await model.click();
-  await expect(page.getByText(/Gagal memuat daftar model/)).toBeVisible();
+  await expect(page.getByText('Penyedia terlalu lama mengirim daftar model. Coba lagi.')).toBeVisible();
   await expect(model).toContainText('legacy-groq-model');
   await page.getByLabel('API key Groq Cloud').click();
   await expect(page.getByLabel('API key Groq Cloud')).toBeFocused();

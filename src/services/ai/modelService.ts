@@ -3,15 +3,6 @@ import { CLOUD_PROVIDERS } from './providerPolicy';
 const MODEL_CACHE_KEY = 'openrouter_models_cache';
 const CACHE_TTL = 1000 * 60 * 60 * 24; // 24 jam
 
-export interface OpenRouterModel {
-  id: string;
-  name: string;
-  pricing: {
-    prompt: string;
-    completion: string;
-  };
-}
-
 /** Bentuk model yang sudah dinormalkan, seragam lintas-provider. */
 export interface ProviderModel {
   id: string;          // nilai yang disimpan sebagai pilihan model
@@ -45,75 +36,88 @@ function supportsText(architecture: RouterModel['architecture']): boolean {
     .every((modalities) => !Array.isArray(modalities) || modalities.includes('text'));
 }
 
-export async function fetchOpenRouterModels(): Promise<OpenRouterModel[]> {
-  const cached = localStorage.getItem(MODEL_CACHE_KEY);
-  if (cached) {
-    try {
-      const { data, timestamp } = JSON.parse(cached);
-      if (Date.now() - timestamp < CACHE_TTL) return data;
-    } catch (e) {
-      console.warn('Error parsing OpenRouter models cache.');
-    }
+function readPublicCatalog(catalog: unknown): ProviderModel[] | undefined {
+  if (!catalog || typeof catalog !== 'object' || !('data' in catalog) || !Array.isArray(catalog.data)) return;
+  const entries: unknown[] = catalog.data;
+  const models: ProviderModel[] = [];
+  for (const model of entries) {
+    if (!model || typeof model !== 'object' || !('id' in model) || typeof model.id !== 'string' || !model.id.trim()
+      || !('name' in model) || typeof model.name !== 'string') return;
+    models.push({ id: model.id, name: model.name });
   }
+  return models;
+}
 
+function readOpenRouterCache() {
   try {
-    const res = await fetch('https://openrouter.ai/api/v1/models');
-    if (!res.ok) throw new Error('Failed to fetch models');
-
-    const json = await res.json();
-    const models = json.data.map((m: any) => ({
-      id: m.id,
-      name: m.name,
-      pricing: m.pricing
-    }));
-
-    localStorage.setItem(MODEL_CACHE_KEY, JSON.stringify({
-      data: models,
-      timestamp: Date.now()
-    }));
-
-    return models;
-  } catch (error) {
-    console.error('Error fetching OpenRouter models; sensitive details omitted.');
-    // Return empty or fallback if fetch fails but we have stale cache
-    if (cached) {
-      const { data } = JSON.parse(cached);
-      return data;
-    }
-    return [];
+    const raw = localStorage.getItem(MODEL_CACHE_KEY);
+    if (!raw) return;
+    const cached: unknown = JSON.parse(raw);
+    if (!cached || typeof cached !== 'object' || !('timestamp' in cached)
+      || typeof cached.timestamp !== 'number' || !Number.isFinite(cached.timestamp)) return;
+    const data = readPublicCatalog(cached);
+    if (data) return { data, timestamp: cached.timestamp };
+  } catch {
+    // Cache yang rusak atau storage yang tidak tersedia dapat dilewati.
   }
 }
 
-/** Ekstrak pesan error yang bersih dari respons proxy listing model. */
-async function readProxyError(response: Response, fallback: string): Promise<string> {
-  const text = await response.text();
-  try {
-    const parsed = JSON.parse(text);
-    if (parsed.error && typeof parsed.error === 'object') {
-      return parsed.error.message || JSON.stringify(parsed.error);
-    }
-    return parsed.error || parsed.message || text || fallback;
-  } catch {
-    return text || fallback;
+export async function fetchOpenRouterModels(signal?: AbortSignal): Promise<ProviderModel[]> {
+  signal?.throwIfAborted();
+  const cached = readOpenRouterCache();
+  if (cached) {
+    const age = Date.now() - cached.timestamp;
+    if (age >= 0 && age < CACHE_TTL) return cached.data;
   }
+
+  let models: ProviderModel[];
+  try {
+    const timeout = AbortSignal.timeout(8_000);
+    const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    const response = await fetch('https://openrouter.ai/api/v1/models', { signal: requestSignal });
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => undefined);
+      throw new Error('Katalog publik OpenRouter tidak tersedia.');
+    }
+    const catalog = readPublicCatalog(await response.json());
+    requestSignal.throwIfAborted();
+    if (!catalog) throw new Error('Respons daftar model OpenRouter tidak valid.');
+    models = catalog;
+  } catch {
+    signal?.throwIfAborted();
+    return cached?.data ?? [];
+  }
+
+  try {
+    localStorage.setItem(MODEL_CACHE_KEY, JSON.stringify({ data: models, timestamp: Date.now() }));
+  } catch {
+    // Katalog yang sudah diterima tetap bisa dipakai walaupun cache gagal ditulis.
+  }
+  return models;
 }
 
 /** POST ke endpoint proxy listing model, dengan key diteruskan via header. */
-async function postModelListing(path: string, apiKey: string | undefined, options: ModelListOptions): Promise<any> {
+async function postModelListing(path: string, apiKey: string | undefined, signal?: AbortSignal): Promise<any> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (apiKey) headers['x-api-key'] = apiKey;
 
-  const response = await fetch(path, { method: 'POST', headers, signal: options.signal });
+  const fallback = 'Gagal memuat daftar model. Periksa koneksi penyedia dan coba lagi.';
+  const response = await fetch(path, { method: 'POST', headers, signal }).catch(() => {
+    signal?.throwIfAborted();
+    throw new Error(fallback);
+  });
   if (!response.ok) {
-    if (options.lightTask) {
-      if (response.status === 400 && !apiKey) throw new Error('Masukkan API key atau periksa konfigurasi penyedia di server.');
-      if (response.status === 401 || response.status === 403) throw new Error('Akses daftar model ditolak. Periksa API key dan izinnya.');
-      if (response.status === 429) throw new Error('Penyedia membatasi permintaan. Coba lagi nanti.');
-      throw new Error('Gagal memuat daftar model. Periksa koneksi penyedia dan coba lagi.');
-    }
-    throw new Error(await readProxyError(response, 'Gagal mengambil daftar model.'));
+    const payload: unknown = await response.json().catch(() => null);
+    signal?.throwIfAborted();
+    const message = payload && typeof payload === 'object' && 'error' in payload && typeof payload.error === 'string'
+      ? payload.error
+      : fallback;
+    throw new Error(message);
   }
-  return response.json();
+  return response.json().catch(() => {
+    signal?.throwIfAborted();
+    throw new Error('Respons daftar model dari penyedia tidak valid.');
+  });
 }
 
 /**
@@ -130,7 +134,7 @@ export async function fetchModelsForProvider(
   switch (provider) {
     case 'openrouter': {
       if (options.lightTask) {
-        const data = await postModelListing('/api/ai/openrouter-models', apiKey, options);
+        const data = await postModelListing('/api/ai/openrouter-models', apiKey, options.signal);
         if (!Array.isArray(data.data)) throw new Error('Format daftar model OpenRouter tidak sesuai.');
         return data.data.flatMap((model: RouterModel | null) => {
           if (typeof model?.id !== 'string' || !supportsText(model.architecture)) return [];
@@ -138,28 +142,31 @@ export async function fetchModelsForProvider(
           return [{ id: model.id, name: typeof model.name === 'string' ? model.name : model.id }];
         });
       }
-      const models = await fetchOpenRouterModels();
-      return models.map((m) => ({ id: m.id, name: m.name }));
+      return fetchOpenRouterModels(options.signal);
     }
 
     case 'google': {
-      const data = await postModelListing('/api/ai/google-models', apiKey, options);
+      const data = await postModelListing('/api/ai/google-models', apiKey, options.signal);
       if (!Array.isArray(data.models)) {
         throw new Error(data.error || 'Format data dari Google API tidak sesuai.');
       }
       return data.models
-        .filter((m: any) => m.supportedGenerationMethods?.includes('generateContent')
+        .filter((m: any) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent')
           && (!options.lightTask || !SPECIALIZED_MODEL_IDS.test(m.name)))
         .map((m: any) => {
           const id = typeof m.name === 'string' && m.name.startsWith('models/')
             ? m.name.substring(7)
             : m.name;
-          return { id, name: m.displayName || id, description: m.description || '' };
+          return {
+            id,
+            name: typeof m.displayName === 'string' && m.displayName ? m.displayName : id,
+            description: typeof m.description === 'string' ? m.description : '',
+          };
         });
     }
 
     case 'groq': {
-      const data = await postModelListing('/api/ai/groq-models', apiKey, options);
+      const data = await postModelListing('/api/ai/groq-models', apiKey, options.signal);
       if (!Array.isArray(data.data)) {
         throw new Error(data.error || 'Format data dari Groq API tidak sesuai.');
       }
@@ -169,23 +176,23 @@ export async function fetchModelsForProvider(
         .map((m: any) => ({
           id: m.id,
           name: m.id,
-          description: m.owned_by ? `oleh ${m.owned_by}` : '',
+          description: typeof m.owned_by === 'string' && m.owned_by ? `oleh ${m.owned_by}` : '',
         }));
     }
 
     case 'claude': {
-      const data = await postModelListing('/api/ai/claude-models', apiKey, options);
+      const data = await postModelListing('/api/ai/claude-models', apiKey, options.signal);
       if (!Array.isArray(data.data)) {
         throw new Error(data.error || 'Format data dari Claude API tidak sesuai.');
       }
       return data.data.map((m: any) => ({
         id: m.id,
-        name: m.display_name || m.id,
+        name: typeof m.display_name === 'string' && m.display_name ? m.display_name : m.id,
       }));
     }
 
     case 'huggingface': {
-      const data = await postModelListing('/api/ai/huggingface-models', apiKey, options);
+      const data = await postModelListing('/api/ai/huggingface-models', apiKey, options.signal);
       if (!Array.isArray(data.data)) {
         throw new Error(data.error || 'Format data dari Hugging Face API tidak sesuai.');
       }
@@ -195,7 +202,7 @@ export async function fetchModelsForProvider(
     }
 
     case 'openai': {
-      const data = await postModelListing('/api/ai/openai-models', apiKey, options);
+      const data = await postModelListing('/api/ai/openai-models', apiKey, options.signal);
       if (!Array.isArray(data.data)) {
         throw new Error(data.error || 'Format data dari OpenAI API tidak sesuai.');
       }
@@ -207,7 +214,7 @@ export async function fetchModelsForProvider(
         .map((m: any) => ({
           id: m.id,
           name: m.id,
-          description: m.owned_by ? `oleh ${m.owned_by}` : '',
+          description: typeof m.owned_by === 'string' && m.owned_by ? `oleh ${m.owned_by}` : '',
         }));
     }
 
