@@ -101,6 +101,11 @@ Untuk menjaga antarmuka penulisan tetap mulus (60 FPS) tanpa terblokir (*zero UI
    - Memindai teks bab tersimpan untuk pencarian global dan mengembalikan
      cuplikan serta lokasi kecocokan. Editor memeriksa lokasi terhadap
      dokumen aktif sebelum menampilkan dekorasi sementara.
+6. **`src/workers/chapterReplacePreviewWorker.ts`**:
+   - Memindai HTML bab tersimpan per node teks untuk pratinjau ganti lintas
+     bab. Perubahan kueri, opsi, atau data bab menghentikan worker lama.
+     Penggantian tetap menyimpan draf lalu membuat snapshot lewat transaksi
+     penulisan bab yang sama.
 
 ---
 

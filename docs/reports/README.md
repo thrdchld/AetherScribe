@@ -8,6 +8,7 @@ Gunakan [referensi aplikasi](../README.md) untuk perilaku saat ini dan
 
 | Periode | Laporan |
 | --- | --- |
+| Pratinjau ganti lintas bab 1 Desember 2026 | [Pengukuran thread UI dan verifikasi kecocokan](audits/2026-12-01-pratinjau-ganti-lintas-bab.md) |
 | Dialog dan ekspor 1 Desember 2026 | [Verifikasi fokus, transaksi baca, dan empat format](audits/2026-12-01-dialog-ekspor.md) |
 | Login Drive 1 Desember 2026 | [Verifikasi percobaan ulang dan daftar cadangan](audits/2026-12-01-login-drive.md) |
 | Pembukaan proyek dan bab 30 November 2026 | [Verifikasi percobaan ulang dan identitas ruang kerja](audits/2026-11-30-pemulihan-buka-proyek-bab.md) |

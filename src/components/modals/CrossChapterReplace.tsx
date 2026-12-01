@@ -15,7 +15,8 @@ import {
 import { motion } from 'motion/react';
 import { cn } from '@/src/lib/utils';
 import { useToast } from '@/src/hooks/useToast';
-import { buildSearchRegex, prepareReplacement, findInHtml, MatchSnippet } from '@/src/lib/findReplace';
+import { buildSearchRegex, prepareReplacement } from '@/src/lib/findReplace';
+import type { ChapterReplacePreviewRequest, ChapterReplacePreviewResponse } from '@/src/workers/chapterReplacePreview';
 import { flushActiveEditor } from '@/src/features/editor/editorBridge';
 import { replaceChapterText } from '@/src/services/chapterOperations';
 
@@ -25,30 +26,15 @@ interface CrossChapterReplaceProps {
   onClose: () => void;
 }
 
-interface ChapterResult {
-  id: number;
-  title: string;
-  count: number;
-  snippets: MatchSnippet[];
-}
-
-const MAX_SNIPPETS_PER_CHAPTER = 5;
-
 export function CrossChapterReplace({ projectId, onSelectChapter, onClose }: CrossChapterReplaceProps) {
   const { toast } = useToast();
 
   const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [replacement, setReplacement] = useState('');
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [isRegex, setIsRegex] = useState(false);
   const [isReplacing, setIsReplacing] = useState(false);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
-
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedQuery(query), 300);
-    return () => clearTimeout(t);
-  }, [query]);
 
   useEffect(() => {
     const handleDown = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -58,25 +44,48 @@ export function CrossChapterReplace({ projectId, onSelectChapter, onClose }: Cro
 
   const chapters = useProjectChapters(projectId, 'manuscript');
 
-  const regexInvalid = useMemo(
-    () => debouncedQuery.length > 0 && buildSearchRegex(debouncedQuery, { caseSensitive, regex: isRegex }) === null,
-    [debouncedQuery, caseSensitive, isRegex],
-  );
+  const regex = useMemo(() => buildSearchRegex(query, { caseSensitive, regex: isRegex }), [query, caseSensitive, isRegex]);
+  const regexInvalid = !!query && !regex;
+  const request = useMemo(() => regex && chapters
+    ? { chapters, query, options: { caseSensitive, regex: isRegex } } : undefined,
+  [chapters, query, regex, caseSensitive, isRegex]);
+  const [scan, setScan] = useState<{ request: typeof request; response: ChapterReplacePreviewResponse }>();
+  const [attempt, setAttempt] = useState(0);
 
-  const { results, totalMatches } = useMemo(() => {
-    const regex = buildSearchRegex(debouncedQuery, { caseSensitive, regex: isRegex });
-    if (!regex || !chapters) return { results: [] as ChapterResult[], totalMatches: 0 };
-    const out: ChapterResult[] = [];
-    let total = 0;
-    for (const ch of chapters) {
-      const { count, snippets } = findInHtml(ch.content || '', regex, MAX_SNIPPETS_PER_CHAPTER);
-      if (count > 0) {
-        out.push({ id: ch.id!, title: ch.title || 'Tanpa Judul', count, snippets });
-        total += count;
+  useEffect(() => {
+    if (!request) return;
+    let worker: Worker | undefined;
+    let active = true;
+    const finish = (response: ChapterReplacePreviewResponse) => {
+      if (!active) return;
+      active = false;
+      worker?.terminate();
+      setScan({ request, response });
+    };
+    const timer = setTimeout(() => {
+      try {
+        worker = new Worker(new URL('../../workers/chapterReplacePreviewWorker.ts', import.meta.url), { type: 'module' });
+        worker.onmessage = (event: MessageEvent<ChapterReplacePreviewResponse>) => finish(event.data);
+        worker.onerror = event => { event.preventDefault(); finish({ error: true }); };
+        worker.onmessageerror = () => finish({ error: true });
+        worker.postMessage({
+          query: request.query,
+          options: request.options,
+          chapters: request.chapters.flatMap(({ id, title, content }) => id == null ? [] : [{ id, title, content }]),
+        } satisfies ChapterReplacePreviewRequest);
+      } catch {
+        finish({ error: true });
       }
-    }
-    return { results: out, totalMatches: total };
-  }, [debouncedQuery, caseSensitive, isRegex, chapters]);
+    }, 300);
+    return () => { active = false; clearTimeout(timer); worker?.terminate(); };
+  }, [request, attempt]);
+
+  const response = scan?.request === request ? scan?.response : undefined;
+  const preview = response && 'results' in response ? response : undefined;
+  const results = preview?.results ?? [];
+  const totalMatches = preview?.totalMatches ?? 0;
+  const hasResults = results.length > 0;
+  const canReplace = hasResults && !isReplacing;
 
   const toggleExpand = (id: number) => {
     setExpanded(prev => {
@@ -87,11 +96,7 @@ export function CrossChapterReplace({ projectId, onSelectChapter, onClose }: Cro
   };
 
   const runReplace = async (onlyChapterId?: number) => {
-    const regex = buildSearchRegex(debouncedQuery, { caseSensitive, regex: isRegex });
-    if (!regex) {
-      toast.error('Pola pencarian tidak valid.');
-      return;
-    }
+    if (!regex || !canReplace) return;
     const prepared = prepareReplacement(replacement, isRegex);
     setIsReplacing(true);
     let editorFlushed = false;
@@ -100,7 +105,7 @@ export function CrossChapterReplace({ projectId, onSelectChapter, onClose }: Cro
       await flushActiveEditor();
       editorFlushed = true;
 
-      const { totalReplaced, chaptersChanged } = await replaceChapterText(projectId, regex, prepared, debouncedQuery, onlyChapterId);
+      const { totalReplaced, chaptersChanged } = await replaceChapterText(projectId, regex, prepared, query, onlyChapterId);
 
       if (totalReplaced === 0) {
         toast.info('Tidak ada yang diganti.');
@@ -116,9 +121,6 @@ export function CrossChapterReplace({ projectId, onSelectChapter, onClose }: Cro
       setIsReplacing(false);
     }
   };
-
-  const hasResults = results.length > 0;
-  const canReplace = hasResults && !isReplacing && !regexInvalid;
 
   return (
     <div className="fixed inset-0 z-[100] flex items-start justify-center pt-6 sm:pt-24 bg-slate-900/40 backdrop-blur-sm p-4">
@@ -153,7 +155,7 @@ export function CrossChapterReplace({ projectId, onSelectChapter, onClose }: Cro
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
-              {debouncedQuery && !regexInvalid && (
+              {preview && (
                 <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
                   {totalMatches} match
                 </span>
@@ -211,16 +213,30 @@ export function CrossChapterReplace({ projectId, onSelectChapter, onClose }: Cro
 
         {/* Results */}
         <div className="flex-1 overflow-y-auto p-2 custom-scrollbar">
-          {!debouncedQuery && (
+          {!query && (
             <div className="py-12 text-center text-slate-400 dark:text-slate-500">
               <Search size={32} className="mx-auto mb-3 opacity-20" />
               <p className="text-sm italic">Ketik untuk mencari di seluruh bab.</p>
             </div>
           )}
 
-          {debouncedQuery && !regexInvalid && !hasResults && (
+          {query && !regexInvalid && !response && (
+            <p role="status" className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">Memindai naskah…</p>
+          )}
+
+          {response && 'error' in response && (
+            <div className="space-y-2 py-12 text-center text-sm text-slate-600 dark:text-slate-300">
+              <p role="alert">Pratinjau tidak dapat dimuat.</p>
+              <button type="button" className="font-semibold underline" onClick={() => {
+                setScan(undefined);
+                setAttempt(previous => previous + 1);
+              }}>Coba lagi</button>
+            </div>
+          )}
+
+          {preview && !hasResults && (
             <div className="py-12 text-center text-slate-400 dark:text-slate-500">
-              <p className="text-sm">Tidak ada hasil untuk "{debouncedQuery}".</p>
+              <p className="text-sm">Tidak ada hasil untuk "{query}".</p>
             </div>
           )}
 

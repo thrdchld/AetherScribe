@@ -14,9 +14,7 @@ Seluruh paket P1 tercatat di [pekerjaan selesai](#pekerjaan-selesai).
 
 ### P2 — Pulihkan alur menulis dan pemulihan saat gagal
 
-#### Pratinjau ganti lintas bab · A08
-
-- [ ] [A08](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a08) Ukur respons pratinjau ganti lintas bab pada naskah berformat kompleks. Jika penguraian menghambat interaksi, pindahkan pekerjaan berat ke worker dan bandingkan waktu serta hasil kecocokan.
+Seluruh paket P2 tercatat di [pekerjaan selesai](#pekerjaan-selesai).
 
 ### P3 — Perbaikan terarah dan pemeliharaan bersyarat
 
@@ -76,6 +74,13 @@ Uji kegagalan cache dan jaringan dari pemilih model. Pastikan kegagalan katalog 
 <a id="audit-2026-11-09"></a>
 
 ## Pekerjaan selesai
+
+### Pratinjau ganti lintas bab
+
+- [A08](docs/reports/audit-aplikasi-2026-11-30/temuan.md#a08) memindahkan
+  pemindaian pratinjau ke Web Worker setelah pengukuran menemukan jeda pada
+  thread UI. Kueri baru membatalkan pemindaian lama dan menunggu hasil terbaru
+  sebelum tindakan ganti aktif. [Laporan verifikasi](docs/reports/audits/2026-12-01-pratinjau-ganti-lintas-bab.md)
 
 ### Dialog dan pembacaan ekspor
 

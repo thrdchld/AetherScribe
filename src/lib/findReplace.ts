@@ -3,8 +3,8 @@
  *
  * Inti pencocokan/penggantian dipisah menjadi fungsi STRING MURNI (testable di Node)
  * — `escapeRegExp`, `buildSearchRegex`, `prepareReplacement`, `findInText`,
- * `replaceInText`. Bungkus DOM (`findInHtml`, `replaceInHtml`) hanya berjalan di browser
- * (butuh `DOMParser`) dan men-delegasi ke fungsi murni PER TEXT NODE, sehingga:
+ * `replaceInText`. Penulisan (`replaceInHtml`) memakai DOMParser, sedangkan
+ * pratinjau worker memakai parse5. Keduanya mencocokkan PER TEXT NODE, sehingga:
  *   - penggantian tak pernah merusak tag/atribut HTML (hanya menyentuh teks), dan
  *   - jumlah yang ditampilkan di pratinjau == jumlah yang benar-benar diganti
  *     (keduanya memakai basis text-node yang sama).
@@ -104,21 +104,6 @@ function collectTextNodes(html: string): { doc: Document; nodes: Text[] } {
   let n: Node | null;
   while ((n = walker.nextNode())) nodes.push(n as Text);
   return { doc, nodes };
-}
-
-/** Cari di konten HTML satu bab (hanya teks, bukan markup). */
-export function findInHtml(html: string, regex: RegExp, maxSnippets: number): FindResult {
-  const { nodes } = collectTextNodes(html);
-  let count = 0;
-  const snippets: MatchSnippet[] = [];
-  for (const node of nodes) {
-    const text = node.nodeValue ?? '';
-    regex.lastIndex = 0;
-    const r = findInText(text, regex, Math.max(0, maxSnippets - snippets.length));
-    count += r.count;
-    for (const s of r.snippets) if (snippets.length < maxSnippets) snippets.push(s);
-  }
-  return { count, snippets };
 }
 
 /** Ganti di konten HTML satu bab; kembalikan HTML baru + jumlah penggantian. */

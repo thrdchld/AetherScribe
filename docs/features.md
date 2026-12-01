@@ -13,6 +13,10 @@ Referensi fitur AetherScribe, file implementasi, tabel database, dan kontrak tek
 - **Penanganan gagal simpan (F05):** Status menjadi `Gagal menyimpan`, draft tetap di editor, dan reload melalui bridge ditolak sampai save berhasil. Find & Replace membatalkan penggantian/snapshot/reload ketika flush gagal; klik ulang mencoba flush lagi. Edit berikutnya juga mencoba autosave kembali. Timer status sukses sebelumnya tidak boleh menghapus pesan kegagalan. Rejection autosave dan lifecycle ditangani agar tidak menjadi unhandled rejection.
 - **Lifecycle:** `pagehide` dan `visibilitychange` mencoba flush, tetapi penyelesaian IndexedDB saat browser menutup halaman tidak dijamin. Pembaruan skema dari koneksi lain hanya menutup DB dan memuat ulang setelah flush sukses; kegagalan mempertahankan tab/koneksi dan menampilkan pesan. Menutup paksa tab setelah save gagal tetap dapat menghilangkan draft yang hanya ada di memori.
 - **Verifikasi F05:** Tes hook, Find & Replace, dan penanganan versi memakai fixture terisolasi. Skenario simpan, retry dan perilaku antartab tercantum di [panduan pengujian](testing.md#inventaris-alur-kritis).
+- **Ganti di Seluruh Naskah** memindai bab tersimpan di Web Worker. Kueri
+  atau opsi baru menonaktifkan penggantian sampai pratinjau baru selesai.
+  Cuplikan dan penggantian memakai batas node teks HTML yang sama. Tindakan
+  ganti menyimpan edit tertunda dan membuat snapshot bab yang berubah.
 
 ---
 

@@ -6,6 +6,7 @@ import type { Editor } from '@tiptap/react';
 import { db } from '@/src/db';
 import { CrossChapterReplace } from './CrossChapterReplace';
 import { useEditorSave } from '@/src/features/editor/hooks/useEditorSave';
+import { scanChapterReplacePreview, type ChapterReplacePreviewRequest, type ChapterReplacePreviewResponse } from '@/src/workers/chapterReplacePreview';
 
 const { toast, chapter } = vi.hoisted(() => ({
   toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
@@ -24,8 +25,16 @@ vi.mock('motion/react', () => ({ motion: { div: ({ children, initial, animate, .
 describe('F05 replace with the real save hook and isolated IndexedDB', () => {
   let editor: Editor;
   beforeEach(async () => {
-    // IndexedDB sintetis tetap membutuhkan scheduler native (setImmediate).
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.stubGlobal('Worker', class {
+      onmessage?: (event: { data: ChapterReplacePreviewResponse }) => void;
+      private terminated = false;
+      postMessage(request: ChapterReplacePreviewRequest) {
+        queueMicrotask(() => {
+          if (!this.terminated) this.onmessage?.({ data: scanChapterReplacePreview(request) });
+        });
+      }
+      terminate() { this.terminated = true; }
+    });
     vi.clearAllMocks();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await db.chapters.put(chapter);
@@ -35,14 +44,17 @@ describe('F05 replace with the real save hook and isolated IndexedDB', () => {
       commands: { setContent: vi.fn() },
     } as unknown as Editor;
     const { result } = renderHook(() => useEditorSave({ chapterId: 1, chapter, editor }));
-    act(() => result.current.onEditorUpdate({ editor }));
     render(<CrossChapterReplace projectId={1} onSelectChapter={vi.fn()} onClose={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Cari teks'), { target: { value: 'lama' } });
-    await act(() => vi.advanceTimersByTimeAsync(300));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Ganti Semua' }) as HTMLButtonElement).disabled).toBe(false));
+    // Keep the draft pending until the action explicitly flushes it.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    act(() => result.current.onEditorUpdate({ editor }));
     vi.useRealTimers();
   });
   afterEach(async () => {
     cleanup();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
     await db.chapters.clear();
     await db.snapshots.clear();

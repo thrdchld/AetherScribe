@@ -50,6 +50,7 @@ memulainya tanpa seed. Service worker offline diuji terpisah oleh test:startup.
 | Area | Integrasi/regresi yang tersedia | Bukti browser / batas |
 |---|---|---|
 | Save F05 | useEditorSave dan CrossChapterReplace: reject, update nol baris, draft, retry, flush/reload | Editor TipTap asli: autosave/reload serta injeksi write failure, flush reject, draft tetap utuh dan retry |
+| Pratinjau ganti lintas bab A08 | `findReplace` mencakup kueri literal, regex, cuplikan, dan pengganti | Chromium mengukur pratinjau 200 bab, membandingkan hasil worker dengan jalur tulis, dan menguji pembatalan, percobaan ulang, serta snapshot. |
 | Posisi edit dan catatan revisi | Simpan posisi setelah penulisan berhasil dan bedakan revisi setelah pemulihan snapshot | Chromium menguji **Lanjutkan menulis** setelah membaca bab referensi dan memuat ulang, serta filter dan aksi lompat ke kutipan (`writerPriorities.spec.ts`) |
 | Riwayat Editor | — | `critical.spec.ts` memeriksa Undo/Redo setelah kembali dari Catatan, riwayat kosong setelah refresh, dan pemuatan isi pengganti saat bab diubah di penyimpanan |
 | Pemulihan buka proyek dan bab A07 | `projectBootstrap` menguji transaksi atomik dan bootstrap bersamaan | `installation.spec.ts` membatalkan transaksi bootstrap dan menolak baca bab pertama. `critical.spec.ts` menolak baca bab terpilih. Percobaan ulang memakai IndexedDB Chromium. |

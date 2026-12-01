@@ -139,9 +139,12 @@ try {
       downloads[extension] = file.suggestedFilename();
       await exportHeading.waitFor({ state: 'hidden' });
     }
+    await page.getByTitle('Ganti di Seluruh Naskah', { exact: true }).click();
+    await page.getByRole('textbox', { name: 'Cari teks', exact: true }).fill('Fixture novel');
+    await page.getByText('1000 kecocokan di 1 bab', { exact: true }).waitFor();
     report.offline = {
       controlledReload: true, nativeWorkerTokens: workerResult, backupWorker: backupResult,
-      lazyExportDownload: downloads.md, manuscriptDownloads: downloads,
+      lazyExportDownload: downloads.md, manuscriptDownloads: downloads, chapterReplacePreviewMatches: 1000,
     };
     await context.close();
   }
