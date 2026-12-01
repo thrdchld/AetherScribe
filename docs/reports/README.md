@@ -8,6 +8,7 @@ Gunakan [referensi aplikasi](../README.md) untuk perilaku saat ini dan
 
 | Periode | Laporan |
 | --- | --- |
+| Kalender Dunia 1 Desember 2026 | [Verifikasi tampilan tahunan dan rentang lintas era](audits/2026-12-01-pemeliharaan-ui-kalender.md) |
 | Bundle dan PWA 1 Desember 2026 | [Pengukuran paket, instalasi produksi, dan startup offline](audits/2026-12-01-bundle-dan-cache-pwa.md) |
 | Dokumentasi skema 1 Desember 2026 | [Verifikasi daftar tabel, katalog, dan object store Dexie](audits/2026-12-01-dokumentasi-skema.md) |
 | Katalog model 1 Desember 2026 | [Verifikasi cache offline, batas waktu, dan pembatalan](audits/2026-12-01-ketahanan-katalog-model.md) |

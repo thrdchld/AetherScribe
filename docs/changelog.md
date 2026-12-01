@@ -6,6 +6,9 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-12-01
 
+- Kalender Dunia memakai aturan rentang inklusif yang sama untuk total
+  tahun, kartu bulan, sel hari, dan detail tanggal. Ringkasan tahunan
+  ikut menghitung peristiwa lintas era.
 - Instalasi produksi Windows pada pengujian bersih berkurang 139,3 MiB
   setelah lima dependensi yang tidak terpakai dihapus. Ukuran bundle
   browser dan precache PWA tetap sama.

@@ -318,6 +318,7 @@
     "src/contracts/f28Contracts.typecheck.ts",
     "src/contracts/strict/backupAtlas.typecheck.ts",
     "src/contracts/strict/strictSafety.typecheck.ts",
+    "src/features/timeline/components/CalendarYearHeatmap.tsx",
     "src/lib/ahoCorasick.ts",
     "src/lib/atlasAnalytics.ts",
     "src/lib/atlasColors.ts",

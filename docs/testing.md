@@ -80,6 +80,7 @@ memulainya tanpa seed. Service worker offline diuji terpisah oleh test:startup.
 | Parameter F13 | `proxyUsage` menguji nilai nol | DB/fetch mock |
 | Dialog F25 | ConfirmDialog: role/label/deskripsi, fokus awal/restore, busy cancel | Chromium native: Tab/Shift+Tab, Escape/backdrop, top-layer/inert dan nesting; belum screen reader manual |
 | Dialog dan ekspor A09/A10 | `manuscriptExport` menguji urutan, bab hilang atau dari proyek lain, dan kegagalan flush | Chromium menguji fokus, aksi saat sibuk, dan empat hasil unduhan dengan edit terbaru pada proyek 500 bab. |
+| Kalender Dunia A13 | `worldCalendar` memeriksa batas rentang inklusif, peristiwa sehari, dan data tanpa tanggal atau rentang terbalik. | `timelineUi.spec.ts` mencocokkan total tahun, bulan, dan hari untuk rentang lintas tahun dan era, serta memeriksa navigasi ke detail. |
 | Navigasi F26 | studioNavigation/NavigationContext: normalisasi, riwayat, deep link dan target workshop | Chromium memulihkan arc/orphans/unknown/workshop dan memastikan record proyek/bab utuh |
 | Startup F21 | runtimeConfig dan test:production | Clean install production tanpa Vite/tsx, SPA/aset/deep-link, cwd/env/mode/port, invalid/busy port, missing build dan secret sintetis tidak masuk dist |
 | XSS Atlas F01 | MapCanvas jsdom memeriksa markup dan handler tidak dibentuk | Native F28.5 memeriksa label markup tetap inert; bukan bukti seluruh permukaan XSS |

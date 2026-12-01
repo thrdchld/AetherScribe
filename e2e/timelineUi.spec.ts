@@ -196,6 +196,46 @@ test('kalender dan linimasa mengubah peristiwa yang sama', async ({ page }) => {
   expect(rows[1].startDate.day).toBe(9);
 });
 
+test('A13 Kalender Dunia menghitung rentang lintas tahun dan era sampai tanggal akhir', async ({ page }) => {
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    await db.timeline.bulkAdd([
+      {
+        projectId: 1, title: 'Perjalanan musim dingin', description: '', type: 'world', order: 1,
+        startDate: { era: 0, year: 1, month: 8, day: 44 },
+        endDate: { era: 0, year: 2, month: 1, day: 2 },
+      },
+      {
+        projectId: 1, title: 'Peralihan era', description: '', type: 'world', order: 2,
+        startDate: { era: 0, year: 2, month: 8, day: 44 },
+        endDate: { era: 1, year: 1, month: 1, day: 2 },
+      },
+    ]);
+    localStorage.setItem('aether_view_mode', 'worldcalendar');
+  });
+  await page.goto('/');
+  const heatmap = page.getByRole('button', { name: 'Tahun (Heatmap)' });
+  await heatmap.click();
+  await expect(page.getByTitle('Deepnight 44: 1 peristiwa · Festival: Malam Cahaya Beku', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Tahun berikutnya' }).click();
+  await expect(page.getByTitle('Frostfall 2: 1 peristiwa', { exact: true })).toBeVisible();
+  await expect(page.getByTitle('Frostfall 3: 0 peristiwa', { exact: true })).toBeVisible();
+
+  await page.getByLabel('Pilih era').selectOption('1');
+  await page.getByLabel('Tahun', { exact: true }).fill('1');
+  const endDay = page.getByTitle('Frostfall 2: 1 peristiwa', { exact: true });
+  await expect(endDay).toBeVisible();
+  await expect(page.getByText(/Total: 1 peristiwa berlangsung di tahun ini/)).toBeVisible();
+  await expect(page.getByTitle('Buka bulan Frostfall').locator('..').getByText('1 ev', { exact: true })).toBeVisible();
+  await expect(page.getByTitle('Frostfall 3: 0 peristiwa', { exact: true })).toBeVisible();
+
+  await endDay.click();
+  await expect(page.getByRole('heading', { name: 'Frostfall', exact: true })).toBeVisible();
+  await expect(page.getByText('Peristiwa (1)', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Peralihan era/ })).toBeVisible();
+});
+
 test('proyek tanpa kalender menyimpan draf setelah kegagalan dan bisa mengatur kalender', async ({ page }) => {
   await page.evaluate(async () => { const path = '/src/db.ts'; await (await import(path)).db.projects.update(1, { calendar: undefined }); });
   await page.goto('/');

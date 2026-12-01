@@ -24,7 +24,7 @@ import { TimelineEvent, WorldCalendar, WorldDate, CodexEntry } from '@/src/types
 import {
   compareDate, daysInMonth, seasonForMonth, weekdayOfFirst, dayOfWeek,
   eraLabel, eraAbbr, formatDate, formatDateRange, calendarPreset, CalendarPreset,
-  holidaysOnDate, calculateCharacterAge,
+  holidaysOnDate, calculateCharacterAge, calendarEventOverlaps, calendarEventSpansDays,
 } from '@/src/lib/worldCalendar';
 import { auditChronology } from '@/src/lib/chronologyAudit';
 import { cn } from '@/src/lib/utils';
@@ -33,6 +33,7 @@ import { compareEvents } from '@/src/lib/timelinePeriods';
 import { CalendarEventModal, CalendarEventSeed } from './CalendarEventModal';
 import { CalendarCalculatorModal } from './CalendarCalculatorModal';
 import { ChronologyAuditModal } from './ChronologyAuditModal';
+import { CalendarYearHeatmap } from './CalendarYearHeatmap';
 
 interface Props { projectId: number; }
 
@@ -199,14 +200,6 @@ function CalendarView({
   // Hanya event ber-tanggal terstruktur yang muncul di kalender.
   const dated = useMemo(() => events.filter(e => e.startDate).sort(compareEvents), [events]);
 
-  // Apakah event menutupi sebuah sel (era/year/month/day) — sadar rentang lintas-bulan.
-  const coversCell = (ev: TimelineEvent, cell: WorldDate): boolean => {
-    const s = ev.startDate!;
-    const e = ev.endDate ?? ev.startDate!;
-    return compareDate(s, cell) <= 0 && compareDate(cell, e) <= 0;
-  };
-  const isRange = (ev: TimelineEvent) => !!ev.endDate && compareDate(ev.endDate, ev.startDate!) > 0;
-
   const monthDays = daysInMonth(cal, month);
   const wk = cal.weekdays.length;
   const leadBlanks = wk > 0 ? Math.max(0, weekdayOfFirst(cal, era, year, month)) : 0;
@@ -269,7 +262,7 @@ function CalendarView({
   const openEdit = (ev: TimelineEvent) => setEventSeed({ event: ev, era, year, month, day: ev.startDate!.day });
 
   const selEvents = selDay != null
-    ? dated.filter(e => coversCell(e, { era, year, month, day: selDay }))
+    ? dated.filter(e => calendarEventOverlaps(e, { era, year, month, day: selDay }))
     : [];
 
   return (
@@ -433,10 +426,10 @@ function CalendarView({
                 {Array.from({ length: monthDays }).map((_, i) => {
                   const d = i + 1;
                   const cell: WorldDate = { era, year, month, day: d };
-                  const covering = dated.filter(e => coversCell(e, cell));
-                  const rangeEvs = covering.filter(isRange);
-                  const pointEvs = covering.filter(e => !isRange(e));
-                  const starter = rangeEvs.find(e => e.startDate!.month === month && e.startDate!.year === year && e.startDate!.day === d);
+                  const covering = dated.filter(e => calendarEventOverlaps(e, cell));
+                  const rangeEvs = covering.filter(calendarEventSpansDays);
+                  const pointEvs = covering.filter(e => !calendarEventSpansDays(e));
+                  const starter = rangeEvs.find(e => compareDate(e.startDate!, cell) === 0);
                   const holidays = holidaysOnDate(cal, month, d);
                   return (
                     <button
@@ -514,9 +507,9 @@ function CalendarView({
               </div>
             </>
           ) : (
-            <YearHeatmapView
+            <CalendarYearHeatmap
               cal={cal}
-              dated={dated}
+              events={dated}
               era={era}
               year={year}
               onSelectDay={(m, d) => {
@@ -638,7 +631,7 @@ function CalendarView({
                       ) : (
                         <div className="space-y-2">
                           {selEvents.map(e => {
-                            const isR = !!e.endDate && compareDate(e.endDate, e.startDate!) > 0;
+                            const isR = calendarEventSpansDays(e);
                             return (
                               <button
                                 key={e.id}
@@ -800,7 +793,7 @@ function CalendarView({
                                           title="Loncat ke tanggal ini & lihat detail"
                                           className="flex items-center gap-2 w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors group cursor-pointer"
                                         >
-                                          <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', !!e.endDate && compareDate(e.endDate, e.startDate!) > 0 ? 'bg-rose-500' : 'bg-indigo-500')} />
+                                          <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', calendarEventSpansDays(e) ? 'bg-rose-500' : 'bg-indigo-500')} />
                                           <span className="text-xs text-slate-700 dark:text-slate-300 flex-1 truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400">{e.title}</span>
                                           <span className="text-[10px] font-mono text-slate-400 shrink-0">{formatDateRange(cal, e.startDate!, e.endDate)}</span>
                                         </button>
@@ -842,189 +835,6 @@ function CalendarView({
           onOpenChapter={handleOpenChapter}
         />
       )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Tampilan Tahunan (Bird's-Eye / Heatmap View)
-// ---------------------------------------------------------------------------
-
-function YearHeatmapView({
-  cal,
-  dated,
-  era,
-  year,
-  onSelectDay,
-}: {
-  cal: WorldCalendar;
-  dated: TimelineEvent[];
-  era: number;
-  year: number;
-  onSelectDay: (month: number, day: number) => void;
-}) {
-  const wk = cal.weekdays.length;
-
-  const eventsInThisYear = useMemo(() => {
-    return dated.filter(e => {
-      const s = e.startDate!;
-      const end = e.endDate ?? s;
-      if (s.era !== era) return false;
-      return s.year <= year && end.year >= year;
-    });
-  }, [dated, era, year]);
-
-  const holidaysCount = useMemo(() => {
-    return cal.holidays?.length ?? 0;
-  }, [cal.holidays]);
-
-  const covers = (ev: TimelineEvent, cell: WorldDate): boolean => {
-    const s = ev.startDate!;
-    const e = ev.endDate ?? ev.startDate!;
-    return compareDate(s, cell) <= 0 && compareDate(cell, e) <= 0;
-  };
-
-  const isRange = (ev: TimelineEvent) => !!ev.endDate && compareDate(ev.endDate, ev.startDate!) > 0;
-
-  return (
-    <div className="space-y-4">
-      {/* Stat Bar */}
-      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 rounded-xl text-xs text-slate-500 dark:text-slate-400 flex-wrap">
-        <div className="flex items-center gap-3 flex-wrap">
-          <span>Total: <strong className="text-slate-800 dark:text-slate-200">{eventsInThisYear.length}</strong> peristiwa berlangsung di tahun ini</span>
-          {holidaysCount > 0 && (
-            <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
-              <Sparkles size={12} /> {holidaysCount} festival tahunan
-            </span>
-          )}
-        </div>
-        <span className="text-[11px] italic text-slate-400">Klik sebuah tanggal untuk memperbesar ke tampilan bulan</span>
-      </div>
-
-      {/* Grid of Months */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-        {cal.months.map((mInfo, mIdx) => {
-          const mNum = mIdx + 1;
-          const mDays = daysInMonth(cal, mNum);
-          const season = seasonForMonth(cal, mNum);
-          const leadBlanks = wk > 0 ? Math.max(0, weekdayOfFirst(cal, era, year, mNum)) : 0;
-          const monthEvents = eventsInThisYear.filter(e => {
-            const s = e.startDate!;
-            const end = e.endDate ?? s;
-            return (s.year < year || (s.year === year && s.month <= mNum)) &&
-                   (end.year > year || (end.year === year && end.month >= mNum));
-          });
-
-          return (
-            <div
-              key={mIdx}
-              className="p-3 rounded-xl border border-slate-100 dark:border-slate-800/80 bg-slate-50/40 dark:bg-slate-900/50 hover:border-indigo-200 dark:hover:border-indigo-900/50 transition-colors flex flex-col justify-between"
-            >
-              <div>
-                {/* Month Card Header */}
-                <div className="flex items-center justify-between gap-1 mb-2">
-                  <button
-                    type="button"
-                    onClick={() => onSelectDay(mNum, 1)}
-                    className="font-serif font-bold text-sm text-slate-800 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 text-left transition-colors flex items-center gap-1.5 group cursor-pointer"
-                    title={`Buka bulan ${mInfo.name}`}
-                  >
-                    <span className="group-hover:underline">{mInfo.name}</span>
-                    {season && (
-                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: season.color }} title={season.name} />
-                    )}
-                  </button>
-                  <span className="text-[10px] text-slate-400 tabular-nums">
-                    {monthEvents.length > 0 ? `${monthEvents.length} ev` : `${mDays} hr`}
-                  </span>
-                </div>
-
-                {/* Weekday initials if defined */}
-                {wk > 0 && (
-                  <div className="grid gap-0.5 mb-1" style={{ gridTemplateColumns: `repeat(${wk}, minmax(0,1fr))` }}>
-                    {cal.weekdays.map((w, wi) => (
-                      <div key={wi} className="text-[8px] font-bold text-slate-400 text-center uppercase truncate">
-                        {w.slice(0, 1)}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Mini Day Heatmap Grid */}
-                <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${wk > 0 ? wk : 7}, minmax(0,1fr))` }}>
-                  {Array.from({ length: leadBlanks }).map((_, bi) => (
-                    <div key={`b-${bi}`} className="aspect-square" />
-                  ))}
-                  {Array.from({ length: mDays }).map((_, di) => {
-                    const d = di + 1;
-                    const cell: WorldDate = { era, year, month: mNum, day: d };
-                    const covering = dated.filter(e => covers(e, cell));
-                    const holidays = holidaysOnDate(cal, mNum, d);
-                    const hasRange = covering.some(isRange);
-                    const count = covering.length;
-
-                    let bgCls = 'bg-slate-100/80 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500';
-                    if (count >= 2) {
-                      bgCls = 'bg-indigo-600 text-white font-bold shadow-xs';
-                    } else if (count === 1) {
-                      bgCls = 'bg-indigo-200 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200 font-semibold border border-indigo-300 dark:border-indigo-700/60';
-                    } else if (holidays.length > 0) {
-                      bgCls = 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-bold border border-amber-300 dark:border-amber-700/80';
-                    }
-
-                    return (
-                      <button
-                        key={d}
-                        type="button"
-                        onClick={() => onSelectDay(mNum, d)}
-                        className={cn(
-                          'aspect-square rounded-[4px] text-[8px] md:text-[9px] flex items-center justify-center transition-all hover:scale-115 hover:z-10 relative cursor-pointer',
-                          bgCls,
-                          hasRange && count === 0 && 'ring-1 ring-rose-400/80 bg-rose-50 dark:bg-rose-950/40 text-rose-600',
-                          holidays.length > 0 && count > 0 && 'ring-1 ring-amber-400',
-                        )}
-                        title={`${mInfo.name} ${d}: ${count} peristiwa${holidays.length ? ` · Festival: ${holidays.map(h => h.name).join(', ')}` : ''}`}
-                      >
-                        {d}
-                        {holidays.length > 0 && count === 0 && (
-                          <span className="absolute -top-0.5 -right-0.5 w-1 h-1 rounded-full bg-amber-500" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Heatmap Legend */}
-      <div className="flex items-center justify-between gap-3 flex-wrap pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
-        <span className="font-bold uppercase tracking-wider text-[10px] text-slate-400">Keterangan Heatmap:</span>
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex items-center gap-1.5">
-            <span className="w-3.5 h-3.5 rounded-[4px] bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
-            <span>0 peristiwa</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-3.5 h-3.5 rounded-[4px] bg-indigo-200 dark:bg-indigo-900/60 border border-indigo-300 dark:border-indigo-700/60" />
-            <span>1 peristiwa</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-3.5 h-3.5 rounded-[4px] bg-indigo-600 shadow-xs" />
-            <span>2+ peristiwa (padat)</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-3.5 h-3.5 rounded-[4px] bg-rose-50 dark:bg-rose-950/40 ring-1 ring-rose-400/80" />
-            <span>Rentang waktu</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-3.5 h-3.5 rounded-[4px] bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700/80" />
-            <span className="text-amber-700 dark:text-amber-300 font-medium">Hari Libur / Festival</span>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

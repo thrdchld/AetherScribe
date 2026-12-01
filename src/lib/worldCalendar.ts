@@ -14,7 +14,7 @@
  *   - Tiap era mulai ulang dari Tahun 1; angka tahun TIDAK menentukan urutan lintas-era.
  */
 
-import type { WorldCalendar, WorldDate, WorldCalendarHoliday } from '@/src/types';
+import type { TimelineEvent, WorldCalendar, WorldDate, WorldCalendarHoliday } from '@/src/types';
 
 // ---------------------------------------------------------------------------
 // Dasar
@@ -67,6 +67,22 @@ function mod(n: number, m: number): number {
  */
 export function compareDate(a: WorldDate, b: WorldDate): number {
   return (a.era - b.era) || (a.year - b.year) || (a.month - b.month) || (a.day - b.day);
+}
+
+type CalendarEventDates = Pick<TimelineEvent, 'startDate' | 'endDate'>;
+
+/** Tanggal awal dan akhir peristiwa maupun periode dihitung inklusif. */
+export function calendarEventOverlaps(
+  { startDate, endDate = startDate }: CalendarEventDates,
+  start: WorldDate,
+  end: WorldDate = start,
+): boolean {
+  if (!startDate || !endDate || compareDate(start, end) > 0 || compareDate(startDate, endDate) > 0) return false;
+  return compareDate(startDate, end) <= 0 && compareDate(start, endDate) <= 0;
+}
+
+export function calendarEventSpansDays({ startDate, endDate }: CalendarEventDates): boolean {
+  return !!startDate && !!endDate && compareDate(startDate, endDate) < 0;
 }
 
 // ---------------------------------------------------------------------------

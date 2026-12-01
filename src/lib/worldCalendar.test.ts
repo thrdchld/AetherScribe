@@ -9,7 +9,7 @@ import {
   addDays, daysBetween, seasonForMonth, formatDate, formatDateRange,
   eraLabel, eraAbbr, calendarPreset, emptyCalendar,
   breakdownDays, formatDaysBreakdown, addMonths, TRAVEL_MODES,
-  holidaysOnDate, calculateCharacterAge,
+  holidaysOnDate, calculateCharacterAge, calendarEventOverlaps, calendarEventSpansDays,
 } from './worldCalendar';
 import type { WorldCalendar } from '@/src/types';
 
@@ -49,6 +49,36 @@ describe('compareDate', () => {
       { era: 2, year: 812, month: 4, day: 5 },
       { era: 2, year: 812, month: 4, day: 5 },
     )).toBe(0);
+  });
+});
+
+describe('calendarEventOverlaps', () => {
+  const start = { era: 0, year: 12, month: 8, day: 44 };
+  const end = { era: 1, year: 1, month: 1, day: 2 };
+
+  it('memasukkan tanggal awal dan akhir rentang lintas era', () => {
+    const event = { startDate: start, endDate: end };
+    expect(calendarEventOverlaps(event, start)).toBe(true);
+    expect(calendarEventOverlaps(event, end)).toBe(true);
+    expect(calendarEventOverlaps(event, { ...start, day: 1 }, { ...start, day: 43 })).toBe(false);
+    expect(calendarEventOverlaps(event, { ...end, day: 3 }, { ...end, day: 40 })).toBe(false);
+    expect(calendarEventOverlaps(event, { ...end, day: 1 }, { ...end, day: 40 })).toBe(true);
+    expect(calendarEventSpansDays(event)).toBe(true);
+  });
+
+  it('menganggap peristiwa tanpa akhir atau dengan awal dan akhir sama sebagai satu hari', () => {
+    for (const event of [{ startDate: start }, { startDate: start, endDate: start }]) {
+      expect(calendarEventOverlaps(event, start)).toBe(true);
+      expect(calendarEventOverlaps(event, end)).toBe(false);
+      expect(calendarEventSpansDays(event)).toBe(false);
+    }
+  });
+
+  it('melewati peristiwa tanpa tanggal dan rentang lama yang terbalik', () => {
+    expect(calendarEventOverlaps({}, start, end)).toBe(false);
+    expect(calendarEventOverlaps({ startDate: end, endDate: start }, start, end)).toBe(false);
+    expect(calendarEventOverlaps({ startDate: start }, end, start)).toBe(false);
+    expect(calendarEventSpansDays({ startDate: end, endDate: start })).toBe(false);
   });
 });
 

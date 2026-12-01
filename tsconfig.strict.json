@@ -5,6 +5,7 @@
   },
   "include": [
     "src/contracts/**/*.typecheck.ts",
+    "src/features/timeline/components/CalendarYearHeatmap.tsx",
     "src/lib/dataContracts.ts",
     "src/lib/codexContracts.ts",
     "src/lib/chapterContracts.ts",

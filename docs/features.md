@@ -326,6 +326,12 @@ musim, dan selisih tanggal. Indeks era berbasis nol, bulan dan hari berbasis
 satu, dan hitung selisih hanya dalam satu era. Analitik konsistensi yang
 berbasis urutan bab memakai `chapterId` dan `characterIds`.
 
+[Tampilan tahunan](../src/features/timeline/components/CalendarYearHeatmap.tsx)
+memakai aturan rentang yang sama dengan grid bulanan dan detail tanggal.
+Tanggal mulai dan selesai ikut dihitung, termasuk ketika peristiwa melintasi
+pergantian tahun atau era. Total tahunan dan kartu bulan menghitung setiap
+peristiwa sekali per periode yang dicakup.
+
 ## Atlas Dunia (Peta Interaktif Leaflet)
 - **Deskripsi:** Kanvas peta interaktif berbasis Leaflet CRS.Simple untuk mengunggah peta, menandai pin, poligon batas wilayah, rute perjalanan, kalibrasi skala jarak, deteksi wilayah yatim, dan navigasi sub-peta bertingkat.
 - **File terkait:** `src/features/atlas/components/AtlasPanel.tsx`, `src/features/atlas/components/MapCanvas.tsx`, `src/features/atlas/components/atlasMarkerIcons.ts`, `src/lib/atlasColors.ts`, `src/lib/mapGeometry.ts`, `src/lib/atlasAnalytics.ts`, `src/lib/atlasHierarchy.ts`
