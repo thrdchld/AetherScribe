@@ -12,10 +12,15 @@ import {
   featureMatches, smallMatches, type Feature, type CatId,
 } from './guide/guideContent';
 
-export function GuidePanel() {
-  const [cat, setCat] = useState<CatId>('all');
+export function GuidePanel({ initialTopic }: { initialTopic?: 'promises' }) {
+  const [cat, setCat] = useState<CatId>(initialTopic ? 'analysis' : 'all');
   const [query, setQuery] = useState('');
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(initialTopic ? [initialTopic] : []));
+  const topicButton = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    topicButton.current?.focus({ preventScroll: true });
+    topicButton.current?.scrollIntoView({ block: 'start' });
+  }, [initialTopic]);
   const { setViewMode } = useNavigation();
   const { setIsReplaceOpen, setIsExportOpen, setIsProjectManagerOpen } = useUI();
 
@@ -78,6 +83,7 @@ export function GuidePanel() {
           type="button"
           onClick={() => !searching && toggleCard(f.id)}
           aria-expanded={isOpen}
+          ref={f.id === initialTopic ? topicButton : undefined}
           className="w-full text-left p-4 sm:p-5 flex items-center gap-4 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
         >
           <div className={cn('w-11 h-11 shrink-0 rounded-xl flex items-center justify-center', pal.tint)}>
@@ -140,6 +146,12 @@ export function GuidePanel() {
                   )}
 
                   {/* Tips token */}
+                  {f.questions?.map(({ question, answer }) => (
+                    <details key={question} className="mt-3 rounded-lg border border-slate-200 px-3 dark:border-slate-700">
+                      <summary className="cursor-pointer py-3 text-sm font-semibold text-slate-800 dark:text-slate-200">{question}</summary>
+                      <p className="pb-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{answer}</p>
+                    </details>
+                  ))}
                   {f.tip && (
                     <div className="mt-5 flex items-start gap-2 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-100 dark:border-amber-500/20 px-3 py-2.5">
                       <Lightbulb size={15} className="text-amber-500 shrink-0 mt-0.5" />

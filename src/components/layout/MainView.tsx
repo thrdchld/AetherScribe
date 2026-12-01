@@ -54,9 +54,13 @@ function LoadingFallback() {
 
 export function MainView() {
   const { projectId } = useProject();
-  const { viewMode: requestedMode, activeChapterId, chapterSelectionState, retryFirstChapter, workshopTarget } = useNavigation();
+  const { viewMode: requestedMode, activeChapterId, chapterSelectionState, retryFirstChapter, workshopTarget, setViewMode } = useNavigation();
   const viewMode = normalizeViewMode(requestedMode, !!workshopTarget);
   const [discussionProjectId, setDiscussionProjectId] = useState<number | null>(null);
+  const [guideFromPromises, setGuideFromPromises] = useState<number | null>(null);
+  useEffect(() => {
+    setGuideFromPromises(previous => viewMode === 'guide' && previous === projectId ? previous : null);
+  }, [viewMode, projectId]);
   useEffect(() => {
     setDiscussionProjectId(previous => viewMode === 'brainstorm' || previous === projectId ? projectId : null);
   }, [projectId, viewMode]);
@@ -111,6 +115,17 @@ export function MainView() {
           <ViewContainer hidden={viewMode !== 'brainstorm'} className="z-20 !p-0">
             <Suspense fallback={<LoadingFallback />}>
               <AIAssistantPanel key={projectId} isVisible={viewMode === 'brainstorm'} />
+            </Suspense>
+          </ViewContainer>
+        )}
+
+        {projectId && (viewMode === 'promises' || (viewMode === 'guide' && guideFromPromises === projectId)) && (
+          <ViewContainer hidden={viewMode !== 'promises'} className="z-20">
+            <Suspense fallback={<LoadingFallback />}>
+              <PlotPromisePanel key={projectId} projectId={projectId} onOpenGuide={() => {
+                setGuideFromPromises(projectId);
+                void setViewMode('guide');
+              }} />
             </Suspense>
           </ViewContainer>
         )}
@@ -175,7 +190,7 @@ export function MainView() {
           {viewMode === 'guide' && (
             <ViewContainer key="guide" className="z-20">
               <Suspense fallback={<LoadingFallback />}>
-                <GuidePanel />
+                <GuidePanel initialTopic={guideFromPromises && guideFromPromises === projectId ? 'promises' : undefined} />
               </Suspense>
             </ViewContainer>
           )}
@@ -272,14 +287,6 @@ export function MainView() {
             <ViewContainer key="heatmap" className="z-20">
               <Suspense fallback={<LoadingFallback />}>
                 <PacingHeatmapPanel projectId={projectId} />
-              </Suspense>
-            </ViewContainer>
-          )}
-
-          {viewMode === 'promises' && projectId && (
-            <ViewContainer key="promises" className="z-20">
-              <Suspense fallback={<LoadingFallback />}>
-                <PlotPromisePanel key={projectId} projectId={projectId} />
               </Suspense>
             </ViewContainer>
           )}

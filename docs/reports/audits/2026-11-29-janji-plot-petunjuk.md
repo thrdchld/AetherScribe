@@ -23,3 +23,18 @@ kemunculan pertama di editor.
 
 Uji manfaat dengan satu rahasia dari naskah penulis masih tercatat di
 [Verifikasi terbuka](../../../ROADMAP.md#verifikasi-terbuka).
+
+## Alur catatan pertama · 1 Desember 2026
+
+Empat skenario Chromium lulus pada lebar 1280 dan 390 piksel. Proyek
+sintetis kosong menampilkan contoh, menerima catatan satu kalimat, dan
+menyimpan status selesai serta pembukaan kembali. Catatan tanpa pelacakan
+tidak masuk filter lama tanpa penyebutan. Mengubah judul dengan detail
+tertutup mempertahankan kata kunci. Skenario urutan petunjuk juga lulus.
+Ketiga pemeriksaan lint dan 18 tes Vitest terkait lulus. Pengujian ini
+memeriksa interaksi aplikasi. Kemudahan dipelajari saat pertama kali
+memakai naskah sendiri masih memerlukan umpan balik penulis.
+
+Pada kedua ukuran layar, Chromium juga memeriksa buka-tutup **Cara menggunakan**
+saat formulir terisi, posisi topik Janji Plot yang terbuka di Panduan, dan
+kembalinya isi formulir melalui tombol **Buka** pada kartu topik.

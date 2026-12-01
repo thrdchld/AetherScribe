@@ -56,6 +56,7 @@ export interface Feature {
   what: string;           // apa gunanya (ringkas)
   steps: string[];        // cara pakai
   detail?: string[];      // detail & catatan mendalam
+  questions?: { question: string; answer: string }[];
   tip?: string;           // tips hemat token (opsional)
   Icon: LucideIcon;
   color: ColorKey;
@@ -570,22 +571,22 @@ export const FEATURES: Feature[] = [
   },
   {
     id: 'promises', group: 'analysis', Icon: Crosshair, color: 'rose', view: 'promises',
-    title: 'Janji Plot (Chekhov’s Gun)',
+    title: 'Janji Plot',
     where: 'Menu: Janji Plot',
-    what: 'Ledger elemen yang HARUS terbayar (senjata, ramalan, misteri). Anda catat, aplikasi melacak — nol token.',
+    what: 'Gunakan Janji Plot untuk mengingat hal yang membuat pembaca menunggu kelanjutannya, seperti janji tokoh, ramalan, atau misteri. Catat dalam satu kalimat, lihat kembali saat menyusun bab berikutnya, lalu tandai selesai ketika cerita sudah memberi jawaban. Kalau ingin tahu di bab mana petunjuk disebut, kamu juga bisa melacak kata kunci atau nama dan alias dari Codex.',
     steps: [
-      'Catat sebuah janji: dari editor (blok teks → "Catat Janji" di menu melayang), dari detail Codex (ikon crosshair), atau langsung di panel.',
-      'Aplikasi melacak kemunculannya per bab (via nama/alias Codex atau kata kunci) dan menandai bila "Tertidur" terlalu lama.',
-      'Payoff/Reveal (opsional): kaitkan janji ke rahasia/reveal yang DIBAYARNYA (field "Membayar/mengungkap", idealnya sebuah "rahasia penulis"). Seksi "Pembayaran" lalu memetakan kait per rahasia.',
-      'Di kartu rahasia, pilih "Tinjau urutan petunjuk" lalu pilih bab pengungkapan. Buka bab kemunculan pertama untuk memeriksa petunjuk di naskah.',
-      'Tandai "Terbayar" saat janji ditepati, atau "Ditinggalkan" bila sengaja dibuang.',
+      'Di Bab 2, Raka menemukan surat dari ibunya. Ia mengenali tulisan tangannya, lalu buru-buru menyimpan surat itu. Pilih “Catat janji plot”, tulis “Apa isi surat ibu Raka?”, lalu pilih “Simpan”. Kamu boleh mencari jawabannya nanti.',
+      'Saat merencanakan Bab 5, buka “Yang masih terbuka”. Mungkin Raka sudah mengeluarkan surat itu, tetapi belum membacanya. Biarkan catatannya terbuka selama pembaca masih menunggu jawaban.',
+      'Di Bab 8, Raka akhirnya membaca surat itu dan pembaca mengetahui mengapa ibunya pergi. Sekarang pilih “Tandai selesai”. Jika kamu mengubah adegan dan menunda pengungkapan, pilih “Ditutup”, lalu “Buka kembali”.',
     ],
-    detail: [
-      'Akurat karena tidak menebak: yang dilacak hanya hal yang Anda deklarasikan. Status "Tertidur N bab" adalah pengingat, bukan kesalahan.',
-      'Janji dalam prosa (bukan entitas) dilacak lewat kata kunci; janji yang berupa entitas dilacak dengan menautkannya ke entri Codex.',
-      'Bab kemunculan pertama mengikuti urutan baca, termasuk kilas balik. Untuk kecocokan di bab pengungkapan, periksa urutan paragraf langsung di naskah.',
+    questions: [
+      { question: 'Bagaimana kalau aku hanya ingin mengingat satu ide?', answer: 'Biarkan “Atur pelacakan dan detail” tertutup. Kalau sudah punya rencana, kamu bisa mengisinya belakangan. “Bab awal” mencatat tempat kamu memperkenalkan surat itu. “Kapan ingin diselesaikan?” bisa diisi dengan patokan bebas seperti “sebelum Raka pulang”. Jika kamu memutuskan menghapus alur surat dari cerita, pilih “Tinggalkan”. Catatannya tetap bisa ditemukan di “Ditutup”.' },
+      { question: 'Bagaimana cara menemukan surat itu lagi di naskah?', answer: 'Ubah catatan, lalu buka “Atur pelacakan dan detail”. Pilih “Kata kunci” dan masukkan frasa khas yang memang kamu tulis, misalnya “amplop biru”. Jika surat sudah punya entri Codex, kamu bisa memilih “Entri Codex” agar nama dan aliasnya ikut dicari. Simpan, lalu pilih nama bab pada hasil untuk membaca adegannya.' },
+      { question: 'Mengapa hasilnya nol, padahal surat itu ada?', answer: 'Jika kamu melacak “amplop biru” tetapi di Bab 5 hanya menulis “benda itu”, frasa yang dicari tidak muncul di bab tersebut. Sebaliknya, tiga kecocokan “amplop biru” hanya memberi tahu bahwa frasa itu disebut tiga kali. Baca adegannya untuk memutuskan apakah isi surat sudah terungkap.' },
+      { question: 'Apa arti “Lama tanpa penyebutan”?', answer: 'Daftar ini berisi catatan terbuka yang kamu lacak. Catatan masuk jika belum ada kata yang cocok, atau jika sejumlah bab telah lewat sejak kecocokan terakhir. Kamu bisa memilih jumlah babnya. Jika Raka sengaja menyimpan surat sampai akhir cerita, biarkan catatannya terbuka dan lanjutkan menulis.' },
+      { question: 'Bagaimana kalau beberapa petunjuk mengarah ke rahasia yang sama?', answer: 'Misalnya surat ibu dan tiket kereta sama-sama memberi petunjuk tentang alasan ibu pergi. Buat catatan untuk tiap petunjuk, atur kata kunci atau entri yang ingin dilacak, lalu pilih rahasia Codex yang sama di “Rahasia yang disiapkan”. Di bagian “Pembayaran”, pilih “Tinjau urutan petunjuk” dan tentukan bab ketika pembaca mengetahui alasannya. Kamu bisa melihat petunjuk mana yang pertama kali terdeteksi sebelum pengungkapan. Urutannya mengikuti urutan baca, termasuk untuk kilas balik. Jika petunjuk dan jawaban ada di bab yang sama, buka bab itu untuk memeriksa mana yang dibaca lebih dulu.' },
     ],
-    tip: 'Sepenuhnya lokal & gratis token. Pakai filter "Perlu perhatian" untuk fokus ke janji tertidur/tak ditemukan.',
+    tip: 'Kalau ide muncul saat menulis, blok kutipan di editor lalu pilih “Catat Janji”. Kamu juga bisa mulai dari detail entri Codex. Pelacakan berjalan di perangkatmu tanpa memakai token AI.',
   },
 
   // ── AI & ASISTEN ───────────────────────────────────────────────────────────
@@ -858,7 +859,8 @@ export const CATS: { id: CatId; label: string }[] = [
 
 const norm = (s: string) => s.toLowerCase();
 export function featureMatches(f: Feature, q: string): boolean {
-  const hay = norm([f.title, f.where, f.what, f.tip ?? '', ...f.steps, ...(f.detail ?? [])].join(' '));
+  const questions = f.questions?.map(item => item.question + ' ' + item.answer) ?? [];
+  const hay = norm([f.title, f.where, f.what, f.tip ?? '', ...f.steps, ...(f.detail ?? []), ...questions].join(' '));
   return hay.includes(q);
 }
 export function smallMatches(s: SmallFeature, q: string): boolean {

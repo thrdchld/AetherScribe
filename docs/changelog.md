@@ -6,6 +6,12 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-12-01
 
+- Panduan Janji Plot mengikuti contoh surat Raka dari pencatatan sampai pengungkapan. Penulis dapat membuka pertanyaan tentang kecocokan, jeda penyebutan, dan urutan petunjuk sesuai kebutuhan.
+
+- Tombol **Cara menggunakan** di Janji Plot menampilkan contoh singkat dan membuka topik terkait di Panduan. Tombol **Buka** di topik tersebut mengembalikan penulis ke catatan yang sedang diisi.
+
+- Janji Plot memperkenalkan alurnya dengan contoh. Penulis dapat menyimpan satu kalimat, kembali ke daftar yang masih terbuka, lalu menandainya selesai. Pelacakan kata kunci dan Codex tersedia di detail opsional.
+
 - Outline dan editor berbagi Rencana Bab. Penulis dapat menyusun urutan kejadian sebelum mulai menulis dan membacanya kembali di sidebar kanan bersama tab Judul Bagian pada desktop atau di atas naskah pada ponsel.
 
 - Nama dan panah studio di sidebar membuka submenu. Perpindahan panel terjadi

@@ -12,29 +12,22 @@ import { addPlotPromise, updatePlotPromise, deletePlotPromise, setPlotPromiseSta
 import { db } from '@/src/db';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  Crosshair, Plus, Loader2, Target, Trash2, Pencil, ArrowUpRight, X, Check,
-  AlertTriangle, EyeOff, CheckCircle2, Ban, Sparkles,
+  Plus, Loader2, Target, Trash2, Pencil, ArrowUpRight, X, Check,
+  AlertTriangle, EyeOff, CheckCircle2, Sparkles,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigation } from '@/src/contexts/NavigationContext';
 import { useProjectData } from '@/src/hooks/useProjectData';
 import { usePlainChapters, type PlainChapter } from '@/src/hooks/usePlainChapters';
 import { PlotPromise, PlotPromiseImportance, PlotPromiseStatus } from '@/src/types';
-import { analyzePromises, analyzePayoffs, extractKeywordCandidates, PromiseState, PayoffState } from '@/src/lib/plotPromises';
+import { analyzePromises, analyzePayoffs, extractKeywordCandidates, PayoffState } from '@/src/lib/plotPromises';
 import { usePresenceIndex } from '@/src/hooks/usePresenceIndex';
 import { cn } from '@/src/lib/utils';
 
 interface PlotPromisePanelProps {
   projectId: number;
+  onOpenGuide: () => void;
 }
-
-const STATE_META: Record<PromiseState, { label: (n: number) => string; badge: string; dot: string; icon: React.ReactNode }> = {
-  dormant: { label: (n) => `Tertidur ${n} bab`, badge: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800/50', dot: 'bg-red-500', icon: <AlertTriangle size={13} /> },
-  unseen: { label: () => 'Tak ditemukan', badge: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800/50', dot: 'bg-amber-500', icon: <EyeOff size={13} /> },
-  active: { label: () => 'Aktif', badge: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/30 dark:text-sky-400 dark:border-sky-800/50', dot: 'bg-sky-500', icon: <Target size={13} /> },
-  paid: { label: () => 'Terbayar', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800/50', dot: 'bg-emerald-500', icon: <CheckCircle2 size={13} /> },
-  abandoned: { label: () => 'Ditinggalkan', badge: 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700', dot: 'bg-slate-400', icon: <Ban size={13} /> },
-};
 
 const IMPORTANCE_META: Record<PlotPromiseImportance, { label: string; cls: string }> = {
   high: { label: 'Penting', cls: 'bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-900/20 dark:text-rose-400 dark:border-rose-800/40' },
@@ -42,7 +35,7 @@ const IMPORTANCE_META: Record<PlotPromiseImportance, { label: string; cls: strin
   low: { label: 'Ringan', cls: 'bg-slate-50 text-slate-400 border-slate-200 dark:bg-slate-800/50 dark:text-slate-500 dark:border-slate-700' },
 };
 
-export function PlotPromisePanel({ projectId }: PlotPromisePanelProps) {
+export function PlotPromisePanel({ projectId, onOpenGuide }: PlotPromisePanelProps) {
   const { setActiveChapterId, setViewMode } = useNavigation();
   const { codexEntries } = useProjectData(projectId);
 
@@ -53,7 +46,7 @@ export function PlotPromisePanel({ projectId }: PlotPromisePanelProps) {
 
   const [dormancyThreshold, setDormancyThreshold] = useState(4);
   const [editing, setEditing] = useState<PlotPromise | 'new' | null>(null);
-  const [onlyAttention, setOnlyAttention] = useState(false);
+  const [list, setList] = useState<'open' | 'closed' | 'quiet'>('open');
 
   // Teks bab polos di-memo (ref stabil selama data tak berubah) untuk feed worker.
   const plain = chapters || null;
@@ -90,67 +83,44 @@ export function PlotPromisePanel({ projectId }: PlotPromisePanelProps) {
   // Payoff/reveal (#2): kelompokkan kait per rahasia yang dibayarnya.
   const payoffs = useMemo(() => analyzePayoffs(analyses), [analyses]);
 
-  const visible = onlyAttention
-    ? analyses.filter(a => a.state === 'dormant' || a.state === 'unseen')
-    : analyses;
-  // Urutkan: yang butuh perhatian dulu (dormant → unseen → active → paid → abandoned).
-  const STATE_ORDER: Record<PromiseState, number> = { dormant: 0, unseen: 1, active: 2, paid: 3, abandoned: 4 };
-  const sorted = [...visible].sort((a, b) =>
-    STATE_ORDER[a.state] - STATE_ORDER[b.state] || b.dormancy - a.dormancy
-  );
-
-  const attentionCount = analyses.filter(a => a.state === 'dormant' || a.state === 'unseen').length;
-  const loading = chapters === undefined || promises === undefined || presenceIndex === undefined;
+  const byId = new Map(analyses.map(a => [a.promise.id, a]));
+  const tracked = (p: PlotPromise) => p.codexId != null || Boolean(p.keywords?.length);
+  const notes = (promises ?? []).filter(p => {
+    if (list === 'closed') return p.status !== 'open';
+    if (list === 'open') return p.status === 'open';
+    const state = byId.get(p.id)?.state;
+    return tracked(p) && (state === 'unseen' || state === 'dormant');
+  }).sort((a, b) => b.updatedAt - a.updatedAt);
+  const hasNotes = Boolean(promises?.length);
+  const chapterTitles = chapters?.map(c => c.title) ?? [];
+  const chapterIds = chapters?.map(c => c.id!) ?? [];
 
   return (
     <div className="p-6 md:p-10 max-w-4xl mx-auto space-y-8 pb-20 w-full">
       {/* Header */}
       <header className="space-y-3">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-xs font-semibold tracking-wide uppercase border border-indigo-100 dark:border-indigo-800/50">
-          <Crosshair size={14} />
-          <span>Chekhov's Gun</span>
-        </div>
         <h1 className="text-3xl md:text-4xl font-serif text-slate-900 dark:text-slate-100 tracking-tight">
           Janji Plot
         </h1>
         <p className="text-slate-500 dark:text-slate-400 text-sm md:text-base max-w-2xl leading-relaxed">
-          Catat elemen yang <span className="font-medium">harus terbayar</span> — senjata, ramalan, misteri. Alat melacak di bab mana ia muncul dan menandai bila <span className="font-medium">tertidur</span> terlalu lama. Anda yang memutuskan kapan sebuah janji terbayar — pelacakan sepenuhnya lokal, <span className="font-medium">tanpa AI, tanpa token</span>.
+          Simpan hal yang ingin kamu lanjutkan di bab lain. Kembali ke sini saat menyusun kelanjutan cerita.
         </p>
+        <details className="text-sm">
+          <summary className="w-fit cursor-pointer rounded py-1 font-semibold text-indigo-700 dark:text-indigo-300">Cara menggunakan</summary>
+          <div className="mt-2 max-w-2xl space-y-3 rounded-xl border border-slate-200 p-4 leading-relaxed dark:border-slate-700">
+            <p><strong>Kapan dipakai?</strong> Saat kamu ingin melanjutkan sesuatu di bab lain. Misalnya, Raka menemukan surat dari ibunya dan belum berani membukanya.</p>
+            <p><strong>Apa yang perlu dicatat?</strong> Pilih <b>Catat janji plot</b> dan tulis “Apa isi surat ibu Raka?” Kamu bisa menyimpannya meski belum tahu jawabannya.</p>
+            <p><strong>Kapan kembali?</strong> Saat merencanakan bab berikutnya, lihat <b>Yang masih terbuka</b>. Setelah pembaca mengetahui isi surat itu, pilih <b>Tandai selesai</b>.</p>
+            <button onClick={onOpenGuide} className="font-semibold text-indigo-700 underline dark:text-indigo-300">Baca panduan lengkap Janji Plot</button>
+          </div>
+        </details>
       </header>
 
-      {/* Kontrol */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-end gap-4">
-        <div className="space-y-1.5">
-          <label className="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Ambang tertidur</label>
-          <select
-            aria-label="Ambang jumlah bab tertidur"
-            value={dormancyThreshold}
-            onChange={(e) => setDormancyThreshold(Number(e.target.value))}
-            className="w-full sm:w-44 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-400"
-          >
-            {[3, 4, 6, 8].map(n => <option key={n} value={n}>≥ {n} bab senyap</option>)}
-          </select>
-        </div>
-        <button
-          onClick={() => setEditing('new')}
-          className="flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 dark:bg-indigo-500 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 dark:hover:bg-indigo-600 transition-all active:scale-[0.98] shadow-sm hover:shadow-md"
-        >
-          <Plus size={16} /> Tambah Janji
+      {hasNotes && !editing && (
+        <button onClick={() => setEditing('new')} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
+          <Plus size={16} /> Catat janji plot
         </button>
-        {analyses.length > 0 && (
-          <button
-            onClick={() => setOnlyAttention(v => !v)}
-            className={cn(
-              'flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold border transition-colors sm:ml-auto',
-              onlyAttention
-                ? 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800/50'
-                : 'bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-            )}
-          >
-            <AlertTriangle size={14} /> Perlu perhatian ({attentionCount})
-          </button>
-        )}
-      </div>
+      )}
 
       {/* Form tambah/edit */}
       <AnimatePresence>
@@ -163,51 +133,45 @@ export function PlotPromisePanel({ projectId }: PlotPromisePanelProps) {
             initial={editing === 'new' ? null : editing}
             codexEntries={codexEntries}
             chapters={chapters.filter(c => c.id != null).map(c => ({ id: c.id!, title: c.title }))}
+            onSaved={() => { if (editing === 'new') setList('open'); setEditing(null); }}
             onClose={() => setEditing(null)}
           />
         )}
       </AnimatePresence>
 
-      {/* Pembayaran (payoff/reveal) — hanya bila ada janji yang menunjuk rahasia. */}
-      <PayoffSection payoffs={payoffs} codexById={codexById} chapters={chapters} onOpenChapter={openChapter} />
-
-      {/* Daftar */}
-      {loading ? (
-        <div className="flex items-center justify-center py-16 text-slate-400">
-          <Loader2 size={22} className="animate-spin" />
-        </div>
-      ) : presenceIndex === null ? (
-        <p role="status" className="text-sm text-slate-600 dark:text-slate-300">
-          Kemunculan petunjuk gagal diperiksa. Buka kembali Janji Plot untuk mencoba lagi.
-        </p>
-      ) : analyses.length === 0 ? (
-        <EmptyState onAdd={() => setEditing('new')} />
+      {promises === undefined ? (
+        <Loader2 aria-label="Memuat catatan" className="animate-spin" />
+      ) : !hasNotes ? (
+        !editing && <EmptyState onAdd={() => setEditing('new')} />
       ) : (
         <section className="space-y-4">
-          <AnimatePresence mode="popLayout">
-            {sorted.map((a) => {
-              const chapterTitles = chapters?.map(c => c.title) ?? [];
-              return (
-                <PromiseCard
-                  key={a.promise.id}
-                  analysis={a}
-                  chapterCount={report!.chapterCount}
-                  chapterTitles={chapterTitles}
-                  chapterIds={chapters?.map(c => c.id!) ?? []}
-                  payoffName={a.promise.payoffCodexId != null ? codexById.get(a.promise.payoffCodexId)?.name : undefined}
-                  onOpenChapter={openChapter}
-                  onEdit={() => setEditing(a.promise)}
-                  onDelete={() => remove(a.promise)}
-                  onSetStatus={(s) => setStatus(a.promise, s)}
-                />
-              );
-            })}
-          </AnimatePresence>
-          <p className="text-[11px] text-slate-400 dark:text-slate-500 italic pt-2">
-            Status "tertidur" adalah pengingat, bukan kesalahan — pastikan janji memang belum terbayar. Pelacakan memakai nama/alias Codex atau kata kunci; hasil dihitung ulang otomatis.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">{list === 'open' ? 'Yang masih terbuka' : list === 'closed' ? 'Catatan ditutup' : 'Lama tanpa penyebutan'}</h2>
+            <select aria-label="Tampilkan catatan" value={list} onChange={e => setList(e.target.value as typeof list)} className="rounded-lg border border-slate-300 bg-transparent px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900">
+              <option value="open">Terbuka</option>
+              <option value="closed">Ditutup</option>
+              <option value="quiet">Lama tanpa penyebutan</option>
+            </select>
+          </div>
+          {list === 'quiet' && (
+            <label className="block text-sm">Cari catatan yang belum pernah terdeteksi atau tanpa kecocokan selama{' '}
+              <select value={dormancyThreshold} onChange={e => setDormancyThreshold(Number(e.target.value))} className="rounded border bg-transparent dark:bg-slate-900">
+                {[3, 4, 6, 8].map(n => <option key={n} value={n}>{n} bab atau lebih</option>)}
+              </select>
+            </label>
+          )}
+          {presenceIndex === null && <p role="status">Kemunculan di naskah gagal diperiksa. Catatan tetap bisa digunakan.</p>}
+          {notes.length === 0 && <p className="text-sm text-slate-500">{list === 'quiet' && !report ? (presenceIndex === null ? 'Hasil pelacakan belum tersedia.' : 'Memeriksa kemunculan…') : 'Belum ada catatan dalam daftar ini.'}</p>}
+          {notes.map(p => (
+            <PromiseCard key={p.id} promise={p} analysis={byId.get(p.id)}
+              chapterTitles={chapterTitles} chapterIds={chapterIds}
+              payoffName={p.payoffCodexId != null ? codexById.get(p.payoffCodexId)?.name : undefined}
+              onOpenChapter={openChapter} onEdit={() => setEditing(p)} onDelete={() => remove(p)}
+              onSetStatus={status => setStatus(p, status)} />
+          ))}
         </section>
       )}
+      <PayoffSection payoffs={payoffs} codexById={codexById} chapters={chapters} onOpenChapter={openChapter} />
     </div>
   );
 }
@@ -218,12 +182,12 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
       <div className="w-16 h-16 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-center justify-center mb-5">
         <Sparkles size={24} className="text-slate-300 dark:text-slate-600" />
       </div>
-      <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-1.5">Belum ada janji plot</h3>
+      <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-1.5">Contoh janji plot</h3>
       <p className="text-slate-500 dark:text-slate-400 text-sm max-w-sm mb-5">
-        Tandai elemen yang harus terbayar nanti — belati misterius, ramalan, janji tokoh — lalu pantau agar tak terlupa diikat.
+        Di Bab 2, Raka berjanji pulang sebelum adiknya pergi. Catat janji itu sekarang. Di Bab 9, Raka pulang ke rumah kosong. Setelah menulis akibat keterlambatannya, tandai catatan selesai.
       </p>
       <button onClick={onAdd} className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 transition-colors active:scale-95">
-        <Plus size={16} /> Tambah Janji Pertama
+        <Plus size={16} /> Catat janji plot
       </button>
     </div>
   );
@@ -383,10 +347,10 @@ function ClueTiming({ setups, chapters, revealIndex, onOpenChapter }: {
 }
 
 function PromiseCard({
-  analysis, chapterCount, chapterTitles, chapterIds, payoffName, onOpenChapter, onEdit, onDelete, onSetStatus,
+  promise: p, analysis, chapterTitles, chapterIds, payoffName, onOpenChapter, onEdit, onDelete, onSetStatus,
 }: {
-  analysis: ReturnType<typeof analyzePromises>['analyses'][number];
-  chapterCount: number;
+  promise: PlotPromise;
+  analysis?: ReturnType<typeof analyzePromises>['analyses'][number];
   chapterTitles: string[];
   chapterIds: number[];
   payoffName?: string;
@@ -395,9 +359,9 @@ function PromiseCard({
   onDelete: () => void;
   onSetStatus: (s: PlotPromiseStatus) => void;
 }) {
-  const { promise: p, state, perChapterCounts, firstIndex, lastIndex, mentions, dormancy } = analysis;
-  const meta = STATE_META[state];
-  const imp = p.importance ? IMPORTANCE_META[p.importance] : null;
+  const { perChapterCounts = [], firstIndex, lastIndex, mentions } = analysis ?? {};
+  const tracking = p.codexId != null || Boolean(p.keywords?.length);
+  const imp = p.importance && p.importance !== 'medium' ? IMPORTANCE_META[p.importance] : null;
 
   return (
     <motion.div
@@ -408,10 +372,7 @@ function PromiseCard({
       className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-3"
     >
       <div className="flex items-center gap-2 flex-wrap">
-        <span className={cn('inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border', meta.badge)}>
-          <span className={cn('w-1.5 h-1.5 rounded-full', meta.dot)} />
-          {meta.icon}{meta.label(dormancy)}
-        </span>
+        {p.status !== 'open' && <span className="text-sm text-slate-500">{p.status === 'paid' ? 'Selesai' : 'Ditinggalkan'}</span>}
         {imp && (
           <span className={cn('inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border', imp.cls)}>{imp.label}</span>
         )}
@@ -425,33 +386,30 @@ function PromiseCard({
       {p.description && <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">{p.description}</p>}
 
       {/* Strip kemunculan per bab */}
-      {chapterCount > 0 && (
+      {tracking && perChapterCounts.length > 0 && (
         <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar py-1">
           <div className="flex gap-[3px] min-w-max">
-            {Array.from({ length: chapterCount }).map((_, i) => {
+            {Array.from({ length: perChapterCounts.length }).map((_, i) => {
               const has = perChapterCounts[i] > 0;
-              // Ekor tertidur (setelah kemunculan terakhir) diwarnai merah muda bila dormant.
-              const dormantTail = state === 'dormant' && lastIndex != null && i > lastIndex;
               return (
                 <div
                   key={i}
-                  title={`${chapterTitles[i] ?? `Bab ${i + 1}`}${has ? ` — ${perChapterCounts[i]}×` : dormantTail ? ' — senyap' : ''}`}
+                  title={`${chapterTitles[i] ?? `Bab ${i + 1}`} · ${perChapterCounts[i]} kecocokan`}
                   className={cn(
                     'w-2.5 h-5 rounded-sm',
                     has ? 'bg-indigo-500 dark:bg-indigo-400'
-                      : dormantTail ? 'bg-red-100 dark:bg-red-900/40'
-                        : 'bg-slate-100 dark:bg-slate-800'
+                      : 'bg-slate-100 dark:bg-slate-800'
                   )}
                 />
               );
             })}
           </div>
-          <span className="text-[11px] text-slate-400 dark:text-slate-500 shrink-0">{mentions}×</span>
+          <span className="text-[11px] text-slate-400 dark:text-slate-500 shrink-0">{mentions} kecocokan</span>
         </div>
       )}
 
       <div className="flex items-center gap-x-4 gap-y-1 flex-wrap text-[11px] text-slate-400 dark:text-slate-500">
-        {p.codexId != null ? <span>Terpaut entri Codex</span> : p.keywords?.length ? <span>Kata kunci: {p.keywords.join(', ')}</span> : <span className="text-amber-500">Belum ditautkan</span>}
+        {p.codexId != null ? <span>Terpaut entri Codex</span> : p.keywords?.length ? <span>Kata kunci: {p.keywords.join(', ')}</span> : null}
         {payoffName && (
           <span className="inline-flex items-center gap-0.5 text-purple-600 dark:text-purple-400">
             <Target size={11} /> Membayar: {payoffName}
@@ -468,23 +426,23 @@ function PromiseCard({
             </button>
           );
         })()}
-        {firstIndex != null && (
+        {firstIndex != null && firstIndex !== lastIndex && (
           <button onClick={() => onOpenChapter(chapterIds[firstIndex])} className="inline-flex items-center gap-0.5 text-indigo-600 dark:text-indigo-400 hover:underline">
-            Muncul dulu: {chapterTitles[firstIndex]} <ArrowUpRight size={11} />
+            Pertama terdeteksi di {chapterTitles[firstIndex]} <ArrowUpRight size={11} />
           </button>
         )}
-        {lastIndex != null && lastIndex !== firstIndex && (
+        {lastIndex != null && (
           <button onClick={() => onOpenChapter(chapterIds[lastIndex])} className="inline-flex items-center gap-0.5 text-indigo-600 dark:text-indigo-400 hover:underline">
-            Terakhir: {chapterTitles[lastIndex]} <ArrowUpRight size={11} />
+            Terakhir terdeteksi di {chapterTitles[lastIndex]} <ArrowUpRight size={11} />
           </button>
         )}
       </div>
 
       {/* Aksi status */}
       <div className="flex items-center gap-2 pt-1">
-        <StatusBtn active={p.status === 'open'} onClick={() => onSetStatus('open')} label="Terbuka" />
-        <StatusBtn active={p.status === 'paid'} onClick={() => onSetStatus('paid')} label="Terbayar" tone="emerald" />
-        <StatusBtn active={p.status === 'abandoned'} onClick={() => onSetStatus('abandoned')} label="Ditinggalkan" tone="slate" />
+        {p.status !== 'open' && <StatusBtn active={false} onClick={() => onSetStatus('open')} label="Buka kembali" />}
+        <StatusBtn active={p.status === 'paid'} onClick={() => onSetStatus('paid')} label={p.status === 'paid' ? 'Selesai' : 'Tandai selesai'} tone="emerald" />
+        <StatusBtn active={p.status === 'abandoned'} onClick={() => onSetStatus('abandoned')} label={p.status === 'abandoned' ? 'Ditinggalkan' : 'Tinggalkan'} tone="slate" />
       </div>
     </motion.div>
   );
@@ -506,12 +464,13 @@ function StatusBtn({ active, onClick, label, tone = 'indigo' }: { active: boolea
 // ── Form ────────────────────────────────────────────────────────────────────
 
 function PromiseForm({
-  projectId, initial, codexEntries, chapters, onClose,
+  projectId, initial, codexEntries, chapters, onSaved, onClose,
 }: {
   projectId: number;
   initial: PlotPromise | null;
   codexEntries: { id?: number; name: string; hidden?: boolean }[];
   chapters: { id: number; title: string }[];
+  onSaved: () => void;
   onClose: () => void;
 }) {
   const [title, setTitle] = useState(initial?.title ?? '');
@@ -581,7 +540,7 @@ function PromiseForm({
           ...base,
         } as PlotPromise);
       }
-      onClose();
+      onSaved();
     } finally {
       setSaving(false);
     }
@@ -597,91 +556,96 @@ function PromiseForm({
       <div className="bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800/50 rounded-2xl p-5 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold text-slate-900 dark:text-slate-100">{initial ? 'Ubah Janji' : 'Janji Baru'}</h3>
-          <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"><X size={16} /></button>
+          <button aria-label="Tutup formulir" onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"><X size={16} /></button>
         </div>
 
-        <Field label="Judul janji *">
-          <input autoFocus value={title} onChange={e => setTitle(e.target.value)} placeholder='mis. "Belati berukir yang berdenyut"' className={inputCls} />
+        <Field label="Apa yang ingin kamu ingat untuk nanti?">
+          <input autoFocus value={title} onChange={e => setTitle(e.target.value)} placeholder='mis. "Raka berjanji pulang sebelum adiknya pergi"' className={inputCls} />
         </Field>
 
-        <Field label="Deskripsi">
-          <textarea value={description} onChange={e => setDescription(e.target.value)} rows={2} placeholder="Apa janjinya pada pembaca?" className={cn(inputCls, 'resize-none')} />
-        </Field>
+        <details>
+          <summary className="cursor-pointer text-sm font-semibold text-indigo-600 dark:text-indigo-400">Atur pelacakan dan detail</summary>
+          <div className="mt-4 space-y-4">
+            <Field label="Deskripsi">
+              <textarea value={description} onChange={e => setDescription(e.target.value)} rows={2} placeholder="Apa janjinya pada pembaca?" className={cn(inputCls, 'resize-none')} />
+            </Field>
 
-        {/* Cara pelacakan */}
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <ModeTab active={linkMode === 'codex'} onClick={() => setLinkMode('codex')} label="Entri Codex" />
-            <ModeTab active={linkMode === 'keywords'} onClick={() => setLinkMode('keywords')} label="Kata kunci" />
-          </div>
-          {linkMode === 'codex' ? (
-            <select value={codexId} onChange={e => setCodexId(e.target.value === '' ? '' : Number(e.target.value))} className={inputCls}>
-              <option value="">— Pilih entri Codex —</option>
-              {codexEntries.filter(c => c.id != null).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          ) : (
+            {/* Cara pelacakan */}
             <div className="space-y-2">
-              <input value={keywords} onChange={e => setKeywords(e.target.value)} placeholder="ramalan, sang pengkhianat (pisahkan dengan koma)" className={inputCls} />
-              {recommendedCandidates.length > 0 && (
-                <div className="space-y-1.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    <Sparkles size={12} className="text-indigo-500 shrink-0" />
-                    <span>Rekomendasi kandidat kata kunci:</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {recommendedCandidates.map((cand) => (
-                      <button
-                        key={cand}
-                        type="button"
-                        onClick={() => addCandidateToKeywords(cand)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/50 hover:bg-indigo-50 dark:hover:bg-indigo-900/40 shadow-xs transition-all active:scale-95"
-                        title={`Tambahkan "${cand}" ke kata kunci`}
-                      >
-                        <Plus size={11} className="text-indigo-500" />
-                        {cand}
-                      </button>
-                    ))}
-                  </div>
+              <div className="flex items-center gap-2">
+                <ModeTab active={linkMode === 'codex'} onClick={() => setLinkMode('codex')} label="Entri Codex" />
+                <ModeTab active={linkMode === 'keywords'} onClick={() => setLinkMode('keywords')} label="Kata kunci" />
+              </div>
+              {linkMode === 'codex' ? (
+                <select aria-label="Entri Codex yang dilacak" value={codexId} onChange={e => setCodexId(e.target.value === '' ? '' : Number(e.target.value))} className={inputCls}>
+                  <option value="">— Pilih entri Codex —</option>
+                  {codexEntries.filter(c => c.id != null).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              ) : (
+                <div className="space-y-2">
+                  <input aria-label="Kata kunci yang dilacak" value={keywords} onChange={e => setKeywords(e.target.value)} placeholder="ramalan, sang pengkhianat (pisahkan dengan koma)" className={inputCls} />
+                  {recommendedCandidates.length > 0 && (
+                    <div className="space-y-1.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60">
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        <Sparkles size={12} className="text-indigo-500 shrink-0" />
+                        <span>Saran kata kunci</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {recommendedCandidates.map((cand) => (
+                          <button
+                            key={cand}
+                            type="button"
+                            onClick={() => addCandidateToKeywords(cand)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/50 hover:bg-indigo-50 dark:hover:bg-indigo-900/40 shadow-xs transition-all active:scale-95"
+                            title={`Tambahkan "${cand}" ke kata kunci`}
+                          >
+                            <Plus size={11} className="text-indigo-500" />
+                            {cand}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
+              <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                {linkMode === 'codex' ? 'Cari nama dan alias entri ini di naskah.' : 'Pilih kata yang ingin kamu cari di naskah. Kamu bisa mengosongkannya.'}
+              </p>
             </div>
-          )}
-          <p className="text-[11px] text-slate-400 dark:text-slate-500">
-            {linkMode === 'codex' ? 'Dilacak lewat nama & alias entri Codex.' : 'Untuk janji non-entitas (ramalan/misteri): dilacak lewat kemunculan kata kunci di teks.'}
-          </p>
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Field label="Kepentingan">
-            <select value={importance} onChange={e => setImportance(e.target.value as PlotPromiseImportance)} className={inputCls}>
-              <option value="high">Penting</option>
-              <option value="medium">Sedang</option>
-              <option value="low">Ringan</option>
-            </select>
-          </Field>
-          <Field label="Ditanam di bab">
-            <select value={plantedChapterId} onChange={e => setPlantedChapterId(e.target.value === '' ? '' : Number(e.target.value))} className={inputCls}>
-              <option value="">— Otomatis —</option>
-              {chapters.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
-            </select>
-          </Field>
-          <Field label="Target terbayar">
-            <input value={expectedBy} onChange={e => setExpectedBy(e.target.value)} placeholder="mis. sebelum klimaks" className={inputCls} />
-          </Field>
-        </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Field label="Kepentingan">
+                <select value={importance} onChange={e => setImportance(e.target.value as PlotPromiseImportance)} className={inputCls}>
+                  <option value="high">Penting</option>
+                  <option value="medium">Sedang</option>
+                  <option value="low">Ringan</option>
+                </select>
+              </Field>
+              <Field label="Bab awal">
+                <select value={plantedChapterId} onChange={e => setPlantedChapterId(e.target.value === '' ? '' : Number(e.target.value))} className={inputCls}>
+                  <option value="">Belum dipilih</option>
+                  {chapters.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
+                </select>
+              </Field>
+              <Field label="Kapan ingin diselesaikan?">
+                <input value={expectedBy} onChange={e => setExpectedBy(e.target.value)} placeholder="mis. sebelum klimaks" className={inputCls} />
+              </Field>
+            </div>
 
-        {/* Payoff / reveal (#2) — janji ini menyiapkan/mengungkap entri Codex tertentu. */}
-        <Field label="Membayar / mengungkap (opsional)">
-          <select value={payoffCodexId} onChange={e => setPayoffCodexId(e.target.value === '' ? '' : Number(e.target.value))} className={inputCls}>
-            <option value="">— Tidak menunjuk rahasia/reveal —</option>
-            {codexEntries.filter(c => c.id != null).map(c => (
-              <option key={c.id} value={c.id}>{c.name}{c.hidden ? ' — rahasia' : ''}</option>
-            ))}
-          </select>
-          <p className="text-[11px] text-slate-400 dark:text-slate-500">
-            Kaitkan kait ini ke rahasia/reveal yang dibayarnya. Panel "Pembayaran" akan menandai rahasia yang kaitnya kurang ditanam.
-          </p>
-        </Field>
+            {/* Payoff / reveal (#2) — janji ini menyiapkan/mengungkap entri Codex tertentu. */}
+            <Field label="Rahasia yang disiapkan (opsional)">
+              <select value={payoffCodexId} onChange={e => setPayoffCodexId(e.target.value === '' ? '' : Number(e.target.value))} className={inputCls}>
+                <option value="">Tanpa tautan</option>
+                {codexEntries.filter(c => c.id != null).map(c => (
+                  <option key={c.id} value={c.id}>{c.name}{c.hidden ? ' — rahasia' : ''}</option>
+                ))}
+              </select>
+              <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                Pilih rahasia jika catatan ini merupakan petunjuknya. Di bagian Pembayaran, kamu bisa meninjau kapan pembaca menemukan setiap petunjuk.
+              </p>
+            </Field>
+          </div>
+        </details>
 
         <div className="flex items-center justify-end gap-2 pt-1">
           <button onClick={onClose} className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">Batal</button>

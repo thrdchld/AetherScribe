@@ -240,7 +240,10 @@ fokus ke kursor atau seleksi editor aktif.
 <a id="pelacak-janji-plot-chekhovs-gun--rekomendasi-kata-kunci"></a>
 
 ## Janji Plot (Chekhov's Gun & Payoff)
-- **Deskripsi:** Pelacak janji naratif yang ditanam di awal cerita (ramalan, senjata, rahasia) dan verifikasi apakah janji tersebut telah terbayar (payoff/reveal) di bab tertentu.
+- Topik Janji Plot di Panduan mengikuti contoh surat Raka dari pencatatan hingga pengungkapan. Pertanyaan yang dapat dibuka membahas pilihan detail, cara kerja pencocokan, jeda penyebutan, dan urutan petunjuk.
+- **Cara menggunakan** di kepala panel tersedia juga setelah daftar terisi. Buka **Baca panduan lengkap Janji Plot** untuk langsung membaca topiknya di Panduan. Pilih **Buka** di kartu panduan untuk kembali ke formulir dengan isian yang sama.
+- **Deskripsi:** Catatan untuk hal yang ingin dilanjutkan di bab lain. Pilih **Catat janji plot**, tulis satu kalimat, lalu simpan. Panel membuka daftar **Yang masih terbuka**. Penulis memilih **Tandai selesai** ketika cerita sudah memberi jawaban dan dapat membuka kembali catatan melalui daftar **Ditutup**.
+- **Pelacakan opsional:** Buka **Atur pelacakan dan detail** untuk memilih bab awal, kata kunci atau entri Codex. Filter **Lama tanpa penyebutan** menampilkan catatan terbuka yang dilacak dan belum pernah cocok atau sudah beberapa bab tanpa kecocokan.
 - **File terkait:** `src/features/consistency/components/PlotPromisePanel.tsx`, `src/lib/plotPromises.ts`
 - **Tabel DB:** `plotPromises`, `chapters`, `codex`
 - **Endpoint:** Tidak ada (lokal)

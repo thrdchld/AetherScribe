@@ -1,6 +1,72 @@
 import { expect, test } from '@playwright/test';
 
 for (const width of [1280, 390]) {
+  test(`mencatat janji pertama dan membuka kembali pada lebar ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.route('**/__seed_empty_promises', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+    await page.goto('/__seed_empty_promises');
+    await page.evaluate(async () => {
+      localStorage.setItem('ai_local_only', 'true');
+      localStorage.setItem('aether_view_mode', 'promises');
+      const path = '/src/db.ts';
+      const { db }: typeof import('../src/db') = await import(path);
+      await db.projects.add({ id: 1, name: 'Janji Raka', description: '', createdAt: 1, lastOpened: 1 });
+      await db.chapters.add({ id: 1, projectId: 1, order: 0, title: 'Kepulangan', content: '', lastModified: 1 });
+    });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Contoh janji plot' })).toBeVisible();
+    if (width < 768) {
+      await page.locator('div.fixed.inset-0.z-40.backdrop-blur-sm').click({ position: { x: 370, y: 400 } });
+    }
+    await page.getByRole('button', { name: 'Catat janji plot' }).click();
+    await expect(page.getByLabel('Kepentingan')).toBeHidden();
+    await page.getByLabel('Apa yang ingin kamu ingat untuk nanti?').fill('Raka berjanji pulang');
+    const help = page.getByText('Cara menggunakan', { exact: true });
+    await help.click();
+    await expect(page.getByText('Kapan dipakai?', { exact: true })).toBeVisible();
+    await help.click();
+    await expect(page.getByLabel('Apa yang ingin kamu ingat untuk nanti?')).toHaveValue('Raka berjanji pulang');
+    await help.click();
+    await page.getByRole('button', { name: 'Baca panduan lengkap Janji Plot' }).click();
+    const topic = page.getByRole('button', { name: /^Janji Plot/, expanded: true });
+    await expect(topic).toBeInViewport();
+    await page.getByText('Mengapa hasilnya nol, padahal surat itu ada?', { exact: true }).click();
+    await expect(page.getByText(/Jika kamu melacak “amplop biru”/)).toBeVisible();
+    await topic.locator('..').getByRole('button', { name: 'Buka', exact: true }).click();
+    await expect(page.getByLabel('Apa yang ingin kamu ingat untuk nanti?')).toHaveValue('Raka berjanji pulang');
+    await page.getByRole('button', { name: 'Simpan', exact: true }).click();
+    const note = page.getByRole('heading', { name: 'Raka berjanji pulang' });
+    const list = page.getByLabel('Tampilkan catatan');
+    await expect(note).toBeVisible();
+    await list.selectOption('quiet');
+    await expect(note).toBeHidden();
+    await list.selectOption('open');
+    await page.getByRole('button', { name: 'Tandai selesai' }).click();
+    await expect(note).toBeHidden();
+    await list.selectOption('closed');
+    await expect(note).toBeVisible();
+    await page.getByRole('button', { name: 'Buka kembali' }).click();
+    await list.selectOption('open');
+    await expect(note).toBeVisible();
+    await page.reload();
+    await expect(note).toBeVisible();
+    if (width < 768) {
+      const backdrop = page.locator('div.fixed.inset-0.z-40.backdrop-blur-sm');
+      if (await backdrop.isVisible()) await backdrop.click({ position: { x: 370, y: 400 } });
+    }
+    await page.getByRole('button', { name: 'Ubah', exact: true }).click();
+    await page.getByText('Atur pelacakan dan detail', { exact: true }).click();
+    await page.getByLabel('Kata kunci yang dilacak').fill('rumah kosong');
+    await page.getByRole('button', { name: 'Simpan', exact: true }).click();
+    await expect(page.getByText('Kata kunci: rumah kosong')).toBeVisible();
+    await page.getByRole('button', { name: 'Ubah', exact: true }).click();
+    await page.getByLabel('Apa yang ingin kamu ingat untuk nanti?').fill('Raka kembali ke rumah');
+    await page.getByRole('button', { name: 'Simpan', exact: true }).click();
+    await list.selectOption('quiet');
+    await expect(page.getByRole('heading', { name: 'Raka kembali ke rumah' })).toBeVisible();
+    await expect(page.getByText('Kata kunci: rumah kosong')).toBeVisible();
+  });
+
   test(`meninjau urutan petunjuk Janji Plot pada lebar ${width}px`, async ({ context, page, baseURL }) => {
     await page.setViewportSize({ width, height: 850 });
     await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
