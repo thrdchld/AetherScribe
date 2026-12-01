@@ -776,7 +776,10 @@ test('A11 background summaries require consent and follow local mode', async ({ 
   });
 
   const openChapter = async (title: string) => {
-    await page.locator('aside').getByRole('button', { name: 'Menulis', exact: true }).click();
+    const navigation = page.getByRole('navigation', { name: 'Ruang Kerja' });
+    const editor = navigation.getByRole('button', { name: 'Editor', exact: true });
+    if (!await editor.isVisible()) await navigation.getByRole('button', { name: 'Menulis', exact: true }).click();
+    await editor.click();
     await page.locator('aside').getByText(title, { exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Judul bab' })).toHaveValue(title);
   };

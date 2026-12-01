@@ -6,6 +6,8 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-12-01
 
+- Nama dan panah studio di sidebar membuka submenu. Perpindahan panel terjadi
+  saat memilih item submenu, dan studio yang sedang aktif tetap ditandai.
 - Kalender Dunia memakai aturan rentang inklusif yang sama untuk total
   tahun, kartu bulan, sel hari, dan detail tanggal. Ringkasan tahunan
   ikut menghitung peristiwa lintas era.

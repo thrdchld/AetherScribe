@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import { useEffect, useId, useState } from 'react';
 import { 
   ScrollText, FileText, LayoutList, BarChart2, Database, BookMarked, 
   Book, Users, CalendarClock, CalendarDays, ClipboardList, Sparkles, 
@@ -20,7 +20,6 @@ import { ChapterList } from '@/src/features/chapters/components/ChapterList';
 import { 
   STUDIOS, 
   getStudioForViewMode, 
-  getLastActiveTabForStudio, 
   rememberLastActiveTab,
   StudioId 
 } from '@/src/lib/studioNavigation';
@@ -62,11 +61,15 @@ export function Sidebar() {
   const { setSidebarOpen } = useUI();
 
   const currentStudioId = getStudioForViewMode(viewMode);
+  const [expandedStudioId, setExpandedStudioId] = useState<StudioId | null>(currentStudioId);
+  const submenuId = useId();
 
-  const handleStudioClick = async (studioId: StudioId) => {
-    if (studioId === currentStudioId) return;
-    const targetMode = getLastActiveTabForStudio(studioId);
-    if (await setViewMode(targetMode)) rememberLastActiveTab(studioId, targetMode);
+  useEffect(() => {
+    setExpandedStudioId(currentStudioId);
+  }, [currentStudioId]);
+
+  const toggleStudio = (studioId: StudioId) => {
+    setExpandedStudioId(expanded => expanded === studioId ? null : studioId);
   };
 
   const handleSubTabClick = async (studioId: StudioId, mode: ViewMode) => {
@@ -110,16 +113,25 @@ export function Sidebar() {
       {/* Konten Navigasi Utama */}
       <div className="flex-1 min-h-0 flex flex-col">
         {/* Daftar 5 Studio Utama */}
-        <div className="p-3 space-y-1 shrink-0">
+        <nav aria-label="Ruang Kerja" className={cn(
+          "p-3 space-y-1 overflow-y-auto shrink-0",
+          isWritingStudio && projectId ? "max-h-[65%]" : "max-h-full"
+        )}>
           <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500 px-2.5 mb-1.5">
             Ruang Kerja
           </p>
           {mainStudios.map((studio) => {
             const isStudioActive = currentStudioId === studio.id;
+            const isExpanded = expandedStudioId === studio.id;
+            const panelId = `${submenuId}-${studio.id}`;
             return (
               <div key={studio.id} className="space-y-0.5">
                 <button
-                  onClick={() => handleStudioClick(studio.id)}
+                  type="button"
+                  onClick={() => toggleStudio(studio.id)}
+                  aria-expanded={isExpanded}
+                  aria-controls={panelId}
+                  aria-current={isStudioActive ? true : undefined}
                   className={cn(
                     "w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold transition-all text-left cursor-pointer group",
                     isStudioActive
@@ -138,42 +150,42 @@ export function Sidebar() {
                   </div>
                   <ChevronRight 
                     size={13} 
+                    aria-hidden="true"
                     className={cn(
-                      "transition-transform opacity-40 group-hover:opacity-100", 
-                      isStudioActive ? "rotate-90 text-indigo-600 dark:text-indigo-400 opacity-80" : ""
+                      "shrink-0 transition-transform opacity-60 group-hover:opacity-100",
+                      isExpanded && "rotate-90 opacity-100"
                     )} 
                   />
                 </button>
 
-                {/* Sub-item hanya ditampilkan untuk studio yang sedang aktif */}
-                {isStudioActive && (
-                  <div className="pl-6 pr-1 py-1 space-y-0.5 border-l-2 border-indigo-200 dark:border-indigo-900/60 ml-3.5 my-1">
-                    {studio.tabs.map((tab) => {
-                      const isTabActive = viewMode === tab.mode;
-                      return (
-                        <button
-                          key={tab.mode}
-                          onClick={() => handleSubTabClick(studio.id, tab.mode)}
-                          className={cn(
-                            "w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-[11px] font-medium transition-all text-left cursor-pointer",
-                            isTabActive
-                              ? "bg-indigo-100/80 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-200 font-semibold"
-                              : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100/60 dark:hover:bg-slate-800/40"
-                          )}
-                        >
-                          <span className={isTabActive ? "text-indigo-600 dark:text-indigo-400" : "opacity-60"}>
-                            {renderStudioIcon(tab.icon, 12)}
-                          </span>
-                          <span className="truncate">{tab.shortLabel || tab.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                <div id={panelId} hidden={!isExpanded} className="pl-6 pr-1 py-1 space-y-0.5 border-l-2 border-indigo-200 dark:border-indigo-900/60 ml-3.5 my-1">
+                  {studio.tabs.map((tab) => {
+                    const isTabActive = viewMode === tab.mode;
+                    return (
+                      <button
+                        key={tab.mode}
+                        type="button"
+                        onClick={() => handleSubTabClick(studio.id, tab.mode)}
+                        aria-current={isTabActive ? 'page' : undefined}
+                        className={cn(
+                          "w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-[11px] font-medium transition-all text-left cursor-pointer",
+                          isTabActive
+                            ? "bg-indigo-100/80 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-200 font-semibold"
+                            : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100/60 dark:hover:bg-slate-800/40"
+                        )}
+                      >
+                        <span className={isTabActive ? "text-indigo-600 dark:text-indigo-400" : "opacity-60"}>
+                          {renderStudioIcon(tab.icon, 12)}
+                        </span>
+                        <span className="truncate">{tab.shortLabel || tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             );
           })}
-        </div>
+        </nav>
 
         {/* Khusus Mode Menulis: Daftar Bab Mendapat Seluruh Ruang Vertikal Sisa */}
         {isWritingStudio && projectId && (

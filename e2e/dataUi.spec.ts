@@ -68,6 +68,49 @@ async function choose(page: Page, project: boolean, file: { name: string; mimeTy
   await (await waiting).setFiles(file);
 }
 
+for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 520 }]) {
+  test.describe(`Sidebar studio at ${viewport.width}px`, () => {
+    test.use({ viewport });
+
+    test('opens menus without navigation and changes panel only on selection', async ({ page }) => {
+      const mobile = viewport.width < 768;
+      const sidebarToggle = page.getByRole('button', { name: 'Tampilkan/Sembunyikan Sidebar' });
+
+      const navigation = page.getByRole('navigation', { name: 'Ruang Kerja' });
+      const writing = navigation.getByRole('button', { name: 'Menulis', exact: true });
+      const world = navigation.getByRole('button', { name: 'Dunia & Lore', exact: true });
+      const codex = navigation.getByRole('button', { name: 'Codex', exact: true });
+      const manuscript = page.locator('.tiptap[contenteditable="true"]');
+      const chapter = page.getByRole('complementary').getByText('L03 Chapter 1', { exact: true });
+
+      await expect(writing).toHaveAttribute('aria-expanded', 'true');
+      await world.locator('svg.lucide-chevron-right').click();
+      await expect(world).toHaveAttribute('aria-expanded', 'true');
+      await expect(writing).toHaveAttribute('aria-expanded', 'false');
+      await expect(writing).toHaveAttribute('aria-current', 'true');
+      await expect(codex).toBeInViewport();
+      await expect(chapter).toBeInViewport();
+      await expect(manuscript).toHaveText('Keep manuscript 1');
+
+      await world.press('Enter');
+      await expect(world).toHaveAttribute('aria-expanded', 'false');
+      await expect(codex).toBeHidden();
+      await world.getByText('Dunia & Lore').click();
+      await expect(codex).toBeVisible();
+      await codex.click();
+      await expect(page.getByRole('heading', { name: 'Kamus Data (Codex)' })).toBeVisible();
+
+      if (mobile) {
+        await expect(world).not.toBeInViewport();
+        await sidebarToggle.click();
+      }
+      await expect(world).toBeInViewport();
+      await expect(world).toHaveAttribute('aria-current', 'true');
+      await expect(codex).toHaveAttribute('aria-current', 'page');
+    });
+  });
+}
+
 test('DB01 restores a full downloaded file into a fresh browser context', async ({ page, browser, baseURL }) => {
   await settings(page);
   const file = await exported(page, false);
@@ -349,7 +392,9 @@ test('L03 full restore can be cancelled then restores file data and retains safe
   ]);
   expect(await state(page)).toEqual(original);
   expect(await page.evaluate(async () => { const path = '/src/db.ts'; const { db }: DbModule = await import(path); return (await db.backups.toArray()).filter(b => b.kind === 'pre-restore').length; })).toBeGreaterThan(0);
-  await page.getByRole('button', { name: 'Menulis', exact: true }).click();
+  const navigation = page.getByRole('navigation', { name: 'Ruang Kerja' });
+  await navigation.getByRole('button', { name: 'Menulis', exact: true }).click();
+  await navigation.getByRole('button', { name: 'Editor', exact: true }).click();
   await expect(page.locator('.tiptap[contenteditable="true"]')).toHaveText('Keep manuscript 1');
 });
 

@@ -595,8 +595,9 @@ for (const width of [1280, 390]) {
     await box.evaluate(el => { el.scrollTop = 100; });
     await expect.poll(() => box.evaluate(el => el.scrollTop)).toBe(100);
     if (width === 1280) {
-      const navigation = page.getByRole('complementary');
+      const navigation = page.getByRole('navigation', { name: 'Ruang Kerja' });
       await navigation.getByRole('button', { name: 'Menulis', exact: true }).click();
+      await navigation.getByRole('button', { name: 'Editor', exact: true }).click();
       await expect(composer).not.toBeVisible();
       await page.evaluate(() => window.replyChunk(' Terpotong', 'length'));
       await expect.poll(() => page.evaluate(async () => {
@@ -606,6 +607,7 @@ for (const width of [1280, 390]) {
         return session?.messages.at(-1)?.content;
       })).toBe('Awal balasan. Terpotong');
       await navigation.getByRole('button', { name: 'Asisten AI', exact: true }).click();
+      await navigation.getByRole('button', { name: 'Diskusi AI', exact: true }).click();
       await expect(composer).toBeVisible();
     } else {
       await page.evaluate(() => window.replyChunk(' Terpotong', 'length'));

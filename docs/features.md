@@ -637,6 +637,11 @@ Nova Assistant di sidebar editor menyimpan riwayat percakapan per bab di Indexed
 
 ## Navigasi Studio & Footer Utilitas Sistem
 - **Deskripsi:** Navigasi 5 studio kerja utama (Menulis, Dunia & Lore, Visual & Peta, Analisis & Naskah, Asisten AI) dengan footer dock minimalis untuk utilitas sistem (Pengaturan, Panduan Pengguna, Log Error).
+- Klik nama studio atau panah untuk membuka atau menutup submenu. Sidebar
+  membuka satu submenu pada satu waktu. Studio aktif tetap ditandai saat
+  submenu studio lain terbuka. Pilih item submenu untuk pindah panel. Di
+  ponsel, sidebar tetap terbuka saat menelusuri submenu dan menutup setelah
+  memilih panel selain Editor.
 - **File terkait:** `src/components/layout/Sidebar.tsx`, `src/lib/studioNavigation.ts`
 - **Tabel DB:** Tidak ada (state navigasi lokal)
 - **Endpoint:** Tidak ada

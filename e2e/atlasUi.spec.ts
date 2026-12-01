@@ -484,6 +484,7 @@ test('L04 links a portal, navigates to child and back, then unlinks without dele
 test('L04 Codex deep link opens the correct map and selected marker', async ({ page }) => {
   await seedMaps(page, 'pin', true);
   await page.getByRole('button', { name: 'Dunia & Lore', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Ruang Kerja' }).getByRole('button', { name: 'Codex', exact: true }).click();
   await page.getByText('L04 Location', { exact: true }).click();
   await page.getByTitle('Lihat di Peta (Child)', { exact: true }).click();
   await expect(page.getByTitle('Ganti atau kelola peta aktif')).toContainText('Child');
@@ -501,6 +502,7 @@ test('L04 switching projects replaces map and markers without changing stored ge
   await page.getByRole('button', { name: 'Ganti', exact: true }).click();
   await page.getByRole('heading', { name: 'Naskah Anda', exact: true }).locator('../..').getByRole('button').click();
   await page.getByRole('button', { name: 'Visual & Peta', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Ruang Kerja' }).getByRole('button', { name: 'Peta Atlas', exact: true }).click();
   await expect(page.getByTitle('Ganti atau kelola peta aktif')).toContainText('Other project');
   await expect(page.getByText('Other marker', { exact: true })).toBeVisible();
   await expect(page.getByText('L04 pin', { exact: true })).toHaveCount(0);
