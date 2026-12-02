@@ -59,6 +59,12 @@ export async function auditProjectIntegrity(): Promise<IntegrityIssue[]> {
             } else if (row.draft !== undefined) {
               report('draft.attachedCodexIds', 'invalid');
             }
+            const attachedChapters = row.draft?.attachedChapterIds;
+            if (Array.isArray(attachedChapters)) {
+              for (const [index, id] of attachedChapters.entries()) reference(`draft.attachedChapterIds[${index}]`, chapters, true, id ?? NaN);
+            } else if (attachedChapters !== undefined) {
+              report('draft.attachedChapterIds', 'invalid');
+            }
             break;
           }
           case 'timeline':

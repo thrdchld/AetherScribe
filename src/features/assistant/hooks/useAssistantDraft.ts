@@ -3,7 +3,8 @@ import { useToast } from '@/src/hooks/useToast';
 import { updateChatSession } from '@/src/services/chatSessionOperations';
 import type { ChatSession, ChatSessionDraft } from '@/src/types';
 
-const emptyDraft: Pick<ChatSessionDraft, 'input' | 'attachedCodexIds'> = { input: '', attachedCodexIds: [] };
+const emptyDraft: Omit<ChatSessionDraft, 'revision'> = { input: '', attachedCodexIds: [] };
+const emptyChapterIds: number[] = [];
 type DraftOverride = { revision: string; draft?: ChatSessionDraft };
 
 export function useAssistantDraft(session: ChatSession | undefined) {
@@ -50,6 +51,10 @@ export function useAssistantDraft(session: ChatSession | undefined) {
   const setAttachedCodexIds = (value: SetStateAction<number[]>) => edit(draft => ({
     ...draft, attachedCodexIds: typeof value === 'function' ? value(draft.attachedCodexIds) : value,
   }));
+  const setAttachedChapterIds = (update: (ids: number[]) => number[]) => edit(draft => ({
+    ...draft, attachedChapterIds: update(draft.attachedChapterIds ?? emptyChapterIds),
+  }));
 
-  return { draft, ...(draft ?? emptyDraft), setInput, setAttachedCodexIds, markSent };
+  return { draft, ...(draft ?? emptyDraft), attachedChapterIds: draft?.attachedChapterIds ?? emptyChapterIds,
+    setInput, setAttachedCodexIds, setAttachedChapterIds, markSent };
 }

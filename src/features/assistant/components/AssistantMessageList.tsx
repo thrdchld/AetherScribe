@@ -5,6 +5,7 @@ import { ChatMessage } from '@/src/types';
 import { cn } from '@/src/lib/utils';
 import { parseMentionTags } from '@/src/lib/loreUtils';
 import { useNavigation } from '@/src/contexts/NavigationContext';
+import { AssistantRequestContext } from './AssistantRequestContext';
 
 const finishNotes = {
   complete: '',
@@ -179,13 +180,24 @@ export function AssistantMessageList({ messages, isLoading, waitingForReply, ret
                         ))}
                       </div>
                     )}
-                    {m.requestSnapshot?.chapterTitle && m.requestSnapshot.chapterContext && (
+                    {messages[i + 1]?.sentContext && (
+                      <AssistantRequestContext sent={messages[i + 1].sentContext!} snapshot={m.requestSnapshot} />
+                    )}
+                    {!messages[i + 1]?.sentContext && m.requestSnapshot?.chapterTitle && m.requestSnapshot.chapterContext && (
                       <details className="mt-2 border-t border-white/25 pt-2 text-xs">
                         <summary className="cursor-pointer font-semibold break-words">
-                          Konteks permintaan · {m.requestSnapshot.chapterTitle}
+                          Konteks bab tersimpan · {m.requestSnapshot.chapterTitle}
                         </summary>
                         <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-words font-sans">
                           {m.requestSnapshot.chapterContext}
+                        </pre>
+                      </details>
+                    )}
+                    {!messages[i + 1]?.sentContext && m.requestSnapshot?.timelineContext && (
+                      <details className="mt-2 border-t border-white/25 pt-2 text-xs">
+                        <summary className="cursor-pointer font-semibold">Linimasa tersimpan</summary>
+                        <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-words font-sans">
+                          {m.requestSnapshot.timelineContext}
                         </pre>
                       </details>
                     )}
@@ -196,6 +208,9 @@ export function AssistantMessageList({ messages, isLoading, waitingForReply, ret
                       className="markdown-body text-[14px] md:text-[15px]">
                       <ReactMarkdown>{m.content}</ReactMarkdown>
                     </div>
+                    {m.continuationContext && (
+                      <AssistantRequestContext sent={m.continuationContext} snapshot={messages[i - 1]?.requestSnapshot} continuation />
+                    )}
                     {!isLoading && excerpt?.replyIndex === i && (
                       <button
                         type="button"

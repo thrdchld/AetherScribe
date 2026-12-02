@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { readChapter, readEarlierChapterSummaries } from '@/src/services/chapterQueries';
-import type { Chapter, CodexEntry } from '@/src/types';
+import { readChapter, readChapterList, readEarlierChapterSummaries } from '@/src/services/chapterQueries';
+import type { Chapter, ChatChapterReference, CodexEntry } from '@/src/types';
 import type { AssistantContextRequest, AssistantExcerpt } from '@/src/workers/assistantContextWorker';
 
 export type AssistantContext = AssistantExcerpt & {
@@ -9,10 +9,14 @@ export type AssistantContext = AssistantExcerpt & {
   manualType?: 'excerpt' | 'summary';
 };
 
-function attachmentType(question: string) {
+export function chapterAttachmentType(question: string) {
   if (question.includes('@chapter-excerpt')) return 'excerpt';
   if (question.includes('@chapter-summary')) return 'summary';
 }
+
+export const MAX_CHAPTER_REFERENCE_CHARS = 12_000;
+const MAX_SINGLE_REFERENCE_CHARS = 3000;
+const TRUNCATED_EXCERPT_END = '\n[…]\n[END EXCERPT]';
 
 function selectExcerpt(request: AssistantContextRequest, signal: AbortSignal) {
   return new Promise<AssistantExcerpt>((resolve, reject) => {
@@ -41,9 +45,10 @@ function selectExcerpt(request: AssistantContextRequest, signal: AbortSignal) {
 
 async function buildAssistantContext(
   question: string, chapter: Chapter | undefined, smartAuto: boolean | undefined,
-  codexEntries: AssistantContextRequest['codexEntries'], signal: AbortSignal, includeEarlierSummaries: boolean,
+  codexEntries: AssistantContextRequest['codexEntries'], signal: AbortSignal,
+  excludedSummaryChapters?: readonly number[],
 ): Promise<AssistantContext | undefined> {
-  const manualType = attachmentType(question);
+  const manualType = chapterAttachmentType(question);
   if (!chapter || (!smartAuto && !manualType)) return;
   let chosen: AssistantExcerpt;
   if (manualType === 'summary') {
@@ -53,8 +58,8 @@ async function buildAssistantContext(
   } else {
     chosen = await selectExcerpt({ content: chapter.content, question, codexEntries, excerptOnly: manualType === 'excerpt' }, signal);
   }
-  if (!manualType && includeEarlierSummaries) {
-    const summaries = await readEarlierChapterSummaries(chapter.projectId, chapter.order);
+  if (!manualType && excludedSummaryChapters) {
+    const summaries = await readEarlierChapterSummaries(chapter.projectId, chapter.order, excludedSummaryChapters);
     const recent: string[] = [];
     let remaining = 4000;
     for (const { title, summary } of summaries.reverse()) {
@@ -83,11 +88,52 @@ async function buildAssistantContext(
 export async function prepareAssistantContext(
   question: string, projectId: number, chapterId: number | undefined, smartAuto: boolean | undefined,
   codexEntries: CodexEntry[], signal: AbortSignal,
+  attachedChapterIds: readonly number[] = [],
 ) {
-  if (chapterId === undefined || (!smartAuto && !attachmentType(question))) return;
+  if (chapterId === undefined || (!smartAuto && !chapterAttachmentType(question))) return;
   const chapter = await readChapter(chapterId);
   if (chapter?.projectId !== projectId) return;
-  return buildAssistantContext(question, chapter, smartAuto, codexEntries.map(({ name, aliases }) => ({ name, aliases })), signal, true);
+  return buildAssistantContext(question, chapter, smartAuto, codexEntries.map(({ name, aliases }) => ({ name, aliases })), signal, attachedChapterIds);
+}
+
+export async function prepareChapterReferences(
+  question: string, projectId: number, chapterIds: readonly number[], codexEntries: CodexEntry[], signal: AbortSignal,
+): Promise<ChatChapterReference[]> {
+  if (!chapterIds.length) return [];
+  const selected = new Set(chapterIds);
+  const chapters = (await readChapterList(projectId)).filter(chapter => selected.delete(chapter.id));
+  const names = codexEntries.map(({ name, aliases }) => ({ name, aliases }));
+  const references: ChatChapterReference[] = [];
+  let remaining = MAX_CHAPTER_REFERENCE_CHARS;
+
+  for (const { id, title: name } of chapters) {
+    signal.throwIfAborted();
+    const title = name.trim() || 'Bab Tanpa Judul';
+    const header = `[BAB RUJUKAN: ${title}]\n`;
+    const available = Math.min(MAX_SINGLE_REFERENCE_CHARS, remaining) - header.length;
+    if (available < 80) {
+      references.push({ title, status: 'limit' });
+      continue;
+    }
+    const chapter = await readChapter(id);
+    if (chapter?.projectId !== projectId) {
+      references.push({ title, status: 'unavailable' });
+      continue;
+    }
+    const { context, truncated } = await selectExcerpt({ content: chapter.content, question, excerptOnly: false, codexEntries: names }, signal);
+    if (!context) {
+      references.push({ title, status: 'empty' });
+      continue;
+    }
+    const cut = context.length > available;
+    const text = header + (cut ? context.slice(0, available - TRUNCATED_EXCERPT_END.length).trimEnd() + TRUNCATED_EXCERPT_END : context);
+    remaining -= text.length + 2;
+    references.push({ title, text, ...(cut || truncated ? { status: 'truncated' } : {}) });
+  }
+
+  signal.throwIfAborted();
+  for (const id of selected) references.push({ title: `Bab rujukan #${id}`, status: 'unavailable' });
+  return references;
 }
 
 export function useAssistantChunkEngine(
@@ -99,10 +145,10 @@ export function useAssistantChunkEngine(
   useEffect(() => {
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      void buildAssistantContext(input, chapter, smartAuto, names, controller.signal, false).then(context => {
+      void buildAssistantContext(input, chapter, smartAuto, names, controller.signal).then(context => {
         if (!controller.signal.aborted) setPreview({ request, context });
       }).catch(() => {});
-    }, attachmentType(input) ? 0 : 500);
+    }, chapterAttachmentType(input) ? 0 : 500);
     return () => {
       clearTimeout(timer);
       controller.abort();

@@ -198,6 +198,10 @@ export function remapProjectDependents(
     if (cs.draft) {
       remapped.draft = {
         ...cs.draft,
+        ...(cs.draft.attachedChapterIds && { attachedChapterIds: cs.draft.attachedChapterIds.flatMap(id => {
+          const remappedId = chapterIdMap.get(id);
+          return remappedId === undefined ? [] : [remappedId];
+        }) }),
         attachedCodexIds: cs.draft.attachedCodexIds.flatMap(id => {
           const remappedId = codexIdMap.get(id);
           return remappedId === undefined ? [] : [remappedId];

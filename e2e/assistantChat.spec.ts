@@ -87,7 +87,13 @@ test('Diskusi AI sends the response instructions for the active conversation mod
       title: 'Sesi plot',
       mode: 'plot-check',
       question: 'Apakah Nara sampai terlalu cepat kalau gerbang tutup saat senja?',
-      instructions: ['Identify the source of each finding', 'Label suspicions and assumptions', 'what information would verify them'],
+      instructions: [
+        'Identify the source of each finding', 'Cite a passage only if its text is available',
+        'Open with exactly one verdict for the main question', 'Konsisten: the available evidence',
+        'Kontradiksi: the available evidence', 'Belum bisa dipastikan: a decisive fact',
+        'Keep the opening and conclusion aligned', 'Never infer the order of events from chapter numbers alone',
+        'For open-ended plot questions, answer in a format that suits the question',
+      ],
     },
     {
       title: 'Sesi ide',
@@ -138,6 +144,7 @@ test('Diskusi AI sends the response instructions for the active conversation mod
     expect(requests[index].system).toContain('preserve the language and structure of that reply');
     expect(requests[index].system).toContain('Choose the Markdown structure that suits the question');
     for (const instruction of instructions) expect(requests[index].system).toContain(instruction);
+    if (cases[index].mode !== 'plot-check') expect(requests[index].system).not.toContain('Open with exactly one verdict');
   }
 });
 
@@ -174,6 +181,7 @@ test('Diskusi AI uses the current question for Smart Auto and shows the sent exc
   await page.goto('/');
   await page.getByText('Sesi Smart Auto', { exact: true }).click();
   const composer = page.getByPlaceholder('Sampaikan ide liar Anda di sini...');
+  await expect(page.getByText('Cuplikan otomatis', { exact: true })).toBeVisible();
   await composer.fill('Mercusuar');
   await expect(page.getByText('Scene 1', { exact: true })).toBeVisible();
   await composer.evaluate(element => {
@@ -184,8 +192,10 @@ test('Diskusi AI uses the current question for Smart Auto and shows the sent exc
   await expect(page.getByText('Konteks 1 diterima.', { exact: true })).toBeVisible();
   expect(prompt).toContain('Perpustakaan menyimpan peta tua.');
   expect(prompt).not.toContain('Mercusuar menyala di ujung teluk.');
-  await page.getByText('Konteks permintaan · Bab dua adegan', { exact: true }).click();
-  const sent = page.locator('details[open] pre');
+  await page.getByText('Konteks permintaan', { exact: true }).click();
+  const firstSource = page.getByText('Naskah · Bab dua adegan', { exact: true });
+  await firstSource.click();
+  const sent = firstSource.locator('..').locator('pre');
   await expect(sent).toContainText('Perpustakaan menyimpan peta tua.');
   expect(prompt).toContain((await sent.textContent())!);
 
@@ -195,7 +205,8 @@ test('Diskusi AI uses the current question for Smart Auto and shows the sent exc
   await page.getByRole('button', { name: 'Bab observatorium', exact: true }).click();
   await composer.press('Enter');
   await expect(page.getByText('Konteks 2 diterima.', { exact: true })).toBeVisible();
-  const source = page.getByText('Konteks permintaan · Bab observatorium', { exact: true });
+  await page.getByText('Konteks permintaan', { exact: true }).last().click();
+  const source = page.getByText('Naskah · Bab observatorium', { exact: true });
   await source.click();
   const excerpt = await source.locator('..').locator('pre').textContent();
   expect(excerpt).toContain('Observatorium memantau langit.');
@@ -203,6 +214,256 @@ test('Diskusi AI uses the current question for Smart Auto and shows the sent exc
   expect(excerpt!.length).toBeGreaterThan(3000);
   expect(prompt).toContain(excerpt);
 });
+
+test('Diskusi AI sends Linimasa by choice and reuses the recorded attachment', async ({ context, page, baseURL }) => {
+  const question = 'Bab 12: Raka kehilangan tangan kiri. Bab 15: Raka memegang busur dengan tangan kiri. Apakah ini kontradiksi?';
+  await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+  await page.addInitScript(() => {
+    localStorage.setItem('aether_view_mode', 'brainstorm');
+    localStorage.setItem('ai_local_only', 'true');
+    localStorage.setItem('ollama_enabled', 'true');
+    localStorage.setItem('ai_provider', 'ollama');
+  });
+  const prompts: string[] = [];
+  await page.route('**/api/ai/proxy', route => {
+    prompts.push(route.request().postDataJSON().body.messages.at(-1).content);
+    const frame = { choices: [{ delta: { content: `Balasan kronologi ${prompts.length}.` }, finish_reason: 'stop' }] };
+    return route.fulfill({ contentType: 'text/event-stream', body: `data: ${JSON.stringify(frame)}\n\n` });
+  });
+  await page.route('**/__seed_plot_timeline', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+  await page.goto('/__seed_plot_timeline');
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    await db.projects.bulkAdd([1, 2].map(id => ({ id, name: `Novel ${id}`, description: '', createdAt: 1, lastOpened: 3 - id })));
+    await db.timeline.bulkAdd([
+      { id: 1, projectId: 1, title: 'Raka terluka', eventDate: 'Hari 10', description: 'Raka kehilangan tangan kiri di Bab 12.', type: 'plot', order: 1 },
+      { id: 2, projectId: 2, title: 'Rahasia novel lain', description: 'Proyek lain.', type: 'plot', order: 1 },
+      { id: 3, projectId: 1, title: 'Raka berlatih memanah', eventDate: 'Hari 3', description: 'Bab 15 adalah kilas balik.', type: 'plot', order: 0 },
+    ]);
+    await db.chatSessions.bulkAdd(['Tanpa tanggal', 'Kilas balik', 'Sesudah cedera'].map((title, index) => ({
+      projectId: 1, kind: 'studio', mode: 'plot-check', title, lastMessageAt: index + 1, messages: [],
+    })));
+  });
+  await page.goto('/');
+  await page.getByText('Tanpa tanggal', { exact: true }).click();
+  const composer = page.getByPlaceholder('Sampaikan ide liar Anda di sini...');
+  await composer.fill(question);
+  await composer.press('Enter');
+  await expect(page.getByText('Balasan kronologi 1.')).toBeVisible();
+  expect(prompts[0]).toBe(`USER MESSAGE: ${question}`);
+  await page.getByText('Konteks permintaan', { exact: true }).click();
+  await expect(page.getByText('Tidak ada cuplikan atau ringkasan bab yang dikirim.')).toBeVisible();
+
+  await page.getByText('Kilas balik', { exact: true }).click();
+  await composer.fill(question);
+  await page.getByTitle('Lampirkan Lore', { exact: true }).click();
+  await page.getByRole('button', { name: 'Lampirkan Linimasa' }).click();
+  await composer.press('Enter');
+  await expect(page.getByText('Balasan kronologi 2.')).toBeVisible();
+  await page.getByText('Konteks permintaan', { exact: true }).click();
+  const source = page.locator('summary').filter({ hasText: /^Linimasa$/ });
+  await source.click();
+  const attached = await source.locator('..').locator('pre').textContent();
+  expect(attached).toContain('Raka terluka');
+  expect(attached).toContain('[Hari 3] Raka berlatih memanah');
+  expect(attached).toContain('[Hari 10] Raka terluka');
+  expect(prompts[1]).toContain(attached);
+  expect(prompts[1]).not.toMatch(/@linimasa|Rahasia novel lain/);
+
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    await db.timeline.update(3, { eventDate: 'Hari 14', order: 2, description: 'Bab 15 berlangsung setelah cedera. Raka masih kehilangan tangan kirinya dan tidak mengenakan prostesis.' });
+  });
+  await page.getByRole('button', { name: 'Buat Ulang', exact: true }).click();
+  await expect(page.getByText('Balasan kronologi 3.')).toBeVisible();
+  expect(prompts[2]).toBe(prompts[1]);
+
+  await page.getByText('Sesudah cedera', { exact: true }).click();
+  await composer.fill(question);
+  await page.getByTitle('Lampirkan Lore', { exact: true }).click();
+  await page.getByRole('button', { name: 'Lampirkan Linimasa' }).click();
+  await composer.press('Enter');
+  await expect(page.getByText('Balasan kronologi 4.')).toBeVisible();
+  expect(prompts[3]).toContain('[Hari 14] Raka berlatih memanah');
+  expect(prompts[3]).toContain('Raka masih kehilangan tangan kirinya dan tidak mengenakan prostesis.');
+  expect(prompts[3]).not.toContain('[Hari 3]');
+});
+
+test('Diskusi AI sends several chapter references and preserves the exact excerpts on retry', async ({ context, page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+  await page.addInitScript(() => {
+    localStorage.setItem('aether_view_mode', 'brainstorm');
+    localStorage.setItem('ai_local_only', 'true');
+    localStorage.setItem('ollama_enabled', 'true');
+    localStorage.setItem('ai_provider', 'ollama');
+  });
+  const prompts: string[] = [];
+  await page.route('**/api/ai/proxy', route => {
+    prompts.push(route.request().postDataJSON().body.messages.at(-1).content);
+    const frame = { choices: [{ delta: { content: `Balasan rujukan ${prompts.length}.` }, finish_reason: 'stop' }] };
+    return route.fulfill({ contentType: 'text/event-stream', body: `data: ${JSON.stringify(frame)}\n\n` });
+  });
+  await page.route('**/__seed_chapter_references', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+  await page.goto('/__seed_chapter_references');
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    await db.projects.add({ id: 1, name: 'Novel', description: '', createdAt: 1, lastOpened: 1 });
+    await db.chapters.bulkAdd([
+      { id: 12, title: 'Bab 12 Cedera', content: '<p>Tangan kiri Raka putus.</p>' },
+      { id: 14, title: 'Bab 14 Penyembuhan', content: '<p>Tangan kiri Raka sudah pulih.</p>' },
+      { id: 15, title: 'Bab 15 Latihan', content: '<p>Raka kembali menggenggam busur.</p>' },
+      { id: 16, title: 'Bab 16 Kosong', content: '' },
+      ...[17, 18, 19, 20, 21, 22].map(id => ({ id, title: `Bab ${id} Panjang`, content: `<p>${'Raka berjalan melalui hutan. '.repeat(150)}</p>` })),
+    ].map((chapter, order) => ({ ...chapter, projectId: 1, order, lastModified: 1 })));
+    await db.chatSessions.add({ projectId: 1, kind: 'studio', mode: 'plot-check', title: 'Bukti Raka', activeChapterId: 15,
+      smartAutoEnabled: true, lastMessageAt: 1, messages: [{ role: 'model', content: 'Mari berdiskusi.', timestamp: 1 }] });
+  });
+  await page.goto('/');
+  const openSession = async () => {
+    await page.getByRole('complementary').getByRole('button', { name: 'Diskusi AI' }).click();
+    await page.getByText('Bukti Raka', { exact: true }).click();
+  };
+  await openSession();
+  const composer = page.getByPlaceholder('Sampaikan ide liar Anda di sini...');
+  await composer.fill('Apakah perubahan kondisi tangan kiri Raka konsisten?');
+  await page.getByRole('button', { name: 'Bab 15 Latihan', exact: true }).click();
+  await page.getByRole('button', { name: 'Tambah bab rujukan' }).click();
+  const search = page.getByRole('searchbox', { name: 'Cari bab rujukan' });
+  await search.fill('penyembuhan');
+  await page.getByRole('checkbox', { name: 'Bab 14 Penyembuhan' }).check();
+  await search.clear();
+  for (const title of ['Bab 15 Latihan', 'Bab 12 Cedera', 'Bab 16 Kosong', ...[17, 18, 19, 20, 21, 22].map(id => `Bab ${id} Panjang`)]) {
+    await page.getByRole('checkbox', { name: title, exact: true }).check();
+  }
+  await page.getByRole('button', { name: 'Selesai', exact: true }).click();
+  const chips = page.getByRole('group', { name: 'Bab rujukan' });
+  await chips.getByRole('button', { name: 'Lepas rujukan Bab 22 Panjang' }).click();
+  await expect(chips.getByRole('button')).toHaveCount(9);
+  await page.reload();
+  await openSession();
+  await expect(chips.getByRole('button')).toHaveCount(9);
+  await expect(page.getByRole('button', { name: 'Bab 15 Latihan', exact: true })).toHaveAccessibleDescription('Bab ini jadi rujukan');
+  await page.getByRole('button', { name: 'Kirim Ide' }).click();
+  await expect(page.getByText('Balasan rujukan 1.')).toBeVisible();
+  await expect(chips).toHaveCount(0);
+  expect(prompts[0]).toMatch(/\[BAB RUJUKAN: Bab 12 Cedera\][\s\S]*\[BAB RUJUKAN: Bab 14 Penyembuhan\][\s\S]*\[BAB RUJUKAN: Bab 15 Latihan\]/);
+  expect(prompts[0].match(/Raka kembali menggenggam busur\./g)).toHaveLength(1);
+  expect(prompts[0]).not.toMatch(/BAB RUJUKAN: Bab (16|21|22)/);
+  const references = prompts[0].slice('DRAFT:\n"""\n'.length, prompts[0].indexOf('\n"""\n\nUSER MESSAGE:'));
+  expect(references.length).toBeLessThanOrEqual(12_000);
+  await page.getByText('Konteks permintaan', { exact: true }).click();
+  for (const title of ['Bab 12 Cedera', 'Bab 14 Penyembuhan', 'Bab 15 Latihan']) {
+    const source = page.getByText(`Naskah · ${title}`, { exact: true });
+    await source.click();
+    expect(prompts[0]).toContain(await source.locator('..').locator('pre').textContent());
+  }
+  await expect(page.getByText('Bab 16 Kosong · Tidak ada teks untuk dilampirkan')).toBeVisible();
+  await expect(page.getByText('Bab 21 Panjang · Melebihi batas lampiran')).toBeVisible();
+  const longSource = page.getByText('Naskah · Bab 17 Panjang', { exact: true });
+  await longSource.click();
+  await expect(longSource.locator('..')).toContainText('Cuplikan dipotong');
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    await db.chapters.update(14, { content: '<p>Penyembuhan dibatalkan.</p>' });
+  });
+  await page.getByRole('button', { name: 'Buat Ulang' }).click();
+  await expect(page.getByText('Balasan rujukan 2.')).toBeVisible();
+  expect(prompts[1]).toBe(prompts[0]);
+});
+
+for (const width of [1280, 390]) {
+  test(`Diskusi AI keeps the composer compact with all attachments at ${width}px`, async ({ context, page, baseURL }, testInfo) => {
+    await page.setViewportSize({ width, height: 850 });
+    await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+    await page.addInitScript(() => {
+      localStorage.setItem('aether_view_mode', 'brainstorm');
+      localStorage.setItem('ai_local_only', 'true');
+      localStorage.setItem('ollama_enabled', 'true');
+      localStorage.setItem('ai_provider', 'ollama');
+    });
+    let prompt = '';
+    await page.route('**/api/ai/proxy', route => {
+      prompt = route.request().postDataJSON().body.messages.at(-1).content;
+      const frame = { choices: [{ delta: { content: 'Konteks lengkap diterima.' }, finish_reason: 'stop' }] };
+      return route.fulfill({ contentType: 'text/event-stream', body: `data: ${JSON.stringify(frame)}\n\n` });
+    });
+    await page.route('**/__seed_composer_layout', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+    await page.goto('/__seed_composer_layout');
+    await page.evaluate(async () => {
+      const path = '/src/db.ts';
+      const { db }: typeof import('../src/db') = await import(path);
+      await db.projects.add({ id: 1, name: 'Novel', description: '', createdAt: 1, lastOpened: 1 });
+      await db.chapters.bulkAdd([
+        [12, 'Bab 12 - Gerbang Utara', 'Raka kehilangan tangan kirinya.'],
+        [14, 'Bab 14 Penyembuhan', 'Tangan Raka pulih.'],
+        [15, 'Bab 15 - Lapangan Latihan', 'Raka menggenggam busur.'],
+      ].map(([id, title, text], order) => ({ id: Number(id), title: String(title), content: `<p>${text}</p>`, order, projectId: 1, lastModified: 1 })));
+      await db.codex.add({ id: 1, projectId: 1, name: 'Raka', category: 'character', description: 'Penjaga gerbang.', tags: [], aliases: [] });
+      await db.timeline.add({ projectId: 1, title: 'Raka sembuh', description: 'Penyembuh memulihkan tangan Raka.', order: 0, type: 'plot' });
+      await db.chatSessions.add({ projectId: 1, title: 'Uji kolom obrolan', activeChapterId: 12, kind: 'studio', mode: 'plot-check',
+        lastMessageAt: 1, messages: [], draft: {
+          input: '@chapter-excerpt @linimasa ', attachedCodexIds: [1], attachedChapterIds: [12, 14, 15], revision: 'draft-1',
+        } });
+    });
+    await page.goto('/');
+    if (width === 390) await page.getByRole('complementary').getByRole('button', { name: 'Diskusi AI' }).click();
+    await page.getByText('Uji kolom obrolan', { exact: true }).click();
+
+    const composer = page.getByPlaceholder('Sampaikan ide liar Anda di sini...');
+    const tray = page.getByRole('group', { name: 'Lampiran pesan' });
+    const toolbar = page.getByRole('group', { name: 'Kontrol pesan' });
+    const chapter = toolbar.getByRole('button', { name: 'Bab 12 - Gerbang Utara', exact: true });
+    const send = toolbar.getByRole('button', { name: 'Kirim Ide' });
+    const timeline = tray.getByRole('button', { name: 'Lepas Linimasa' });
+    await expect(composer).toHaveValue('');
+    await expect(tray.getByRole('button')).toHaveCount(6);
+    await timeline.click();
+    await expect(timeline).toHaveCount(0);
+    await page.getByTitle('Lampirkan Lore', { exact: true }).click();
+    await page.getByRole('button', { name: 'Lampirkan Linimasa' }).click();
+    await composer.pressSequentially('Apakah Raka sudah pulih?');
+    await expect(composer).toHaveValue('Apakah Raka sudah pulih?');
+    await expect(tray.getByText('Scene 1', { exact: true })).toBeVisible();
+    await expect(tray.getByRole('button')).toHaveCount(6);
+    const chapterBox = await chapter.boundingBox();
+    const sendBox = await send.boundingBox();
+    expect(Math.abs((chapterBox!.y + chapterBox!.height / 2) - (sendBox!.y + sendBox!.height / 2))).toBeLessThan(3);
+    const frame = toolbar.locator('..');
+    if (width === 1280) {
+      const tooltip = toolbar.getByText('Rincian Pemakaian Token', { exact: true }).locator('..');
+      const themeButton = page.getByRole('button', { name: 'Toggle Theme' });
+      await expect(tooltip).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      await themeButton.click();
+      await expect(tooltip).toHaveCSS('background-color', 'rgb(30, 41, 59)');
+      await themeButton.click();
+      await expect(tooltip).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    }
+    const frameBox = await frame.boundingBox();
+    expect(frameBox!.x).toBeGreaterThanOrEqual(0);
+    expect(frameBox!.x + frameBox!.width).toBeLessThanOrEqual(width);
+    expect(sendBox!.x + sendBox!.width).toBeLessThanOrEqual(width);
+    expect(await frame.evaluate(el => el.scrollWidth)).toBe(await frame.evaluate(el => el.clientWidth));
+    await tray.evaluate(el => { el.scrollTop = 0; });
+    const trayBox = await tray.boundingBox();
+    for (const chip of await tray.getByRole('button').all()) {
+      const box = await chip.boundingBox();
+      expect(box!.y + box!.height).toBeLessThanOrEqual(trayBox!.y + trayBox!.height);
+    }
+    await frame.screenshot({ path: testInfo.outputPath(`composer-${width}.png`), animations: 'disabled', style: '[role="status"] { visibility: hidden }' });
+
+    await send.click();
+    await expect(page.getByText('Konteks lengkap diterima.', { exact: true })).toBeVisible();
+    expect(prompt).toContain('Apakah Raka sudah pulih?');
+    expect(prompt).toContain('Penjaga gerbang.');
+    expect(prompt).toContain('Penyembuh memulihkan tangan Raka.');
+    expect(prompt).toContain('[BAB RUJUKAN: Bab 14 Penyembuhan]');
+  });
+}
 
 test('Diskusi AI restores separate drafts and retries a saved unanswered question after reload', async ({ context, page, baseURL }) => {
   await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
@@ -574,8 +835,8 @@ for (const width of [1280, 390]) {
     };
     await openSession();
     await page.getByRole('button', { name: 'Bab uji', exact: true }).click();
-    await page.getByRole('button', { name: 'Umum (Seluruh Cerita)', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Umum (Seluruh Cerita)', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Umum · tanpa bab terpilih', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Umum · tanpa bab terpilih', exact: true })).toBeVisible();
     await expect(page.getByText('Pesan lama.', { exact: true }).last()).toBeAttached();
     const composer = page.getByPlaceholder('Sampaikan ide liar Anda di sini...');
     const emptyHeight = await composer.evaluate(el => el.clientHeight);
@@ -616,7 +877,7 @@ for (const width of [1280, 390]) {
     expect(await box.evaluate(el => el.scrollTop)).toBe(100);
     await page.reload();
     await openSession();
-    await expect(page.getByRole('button', { name: 'Umum (Seluruh Cerita)', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Umum · tanpa bab terpilih', exact: true })).toBeVisible();
     await expect(page.getByText('Jawaban mencapai batas panjang.')).toBeVisible();
     await expect(page.getByText('Awal balasan. Terpotong')).toBeVisible();
     const resume = page.getByRole('button', { name: 'Lanjutkan jawaban' });
@@ -652,6 +913,7 @@ for (const width of [1280, 390]) {
 
 for (const attachment of ['summary', 'excerpt'] as const) {
   test(`Diskusi AI sends the selected Codex entry and reuses the original ${attachment}`, async ({ context, page, baseURL }) => {
+    if (attachment === 'excerpt') await page.setViewportSize({ width: 390, height: 850 });
     await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
     await page.addInitScript(() => {
       localStorage.setItem('aether_view_mode', 'brainstorm');
@@ -681,16 +943,23 @@ for (const attachment of ['summary', 'excerpt'] as const) {
         { id: 1, projectId: 1, category: 'character', name: 'Ratu', description: 'Penguasa istana utara.', aliases: [], tags: [] },
         { id: 2, projectId: 1, category: 'character', name: 'Ratu Senja', description: 'Penjaga gerbang senja.', aliases: [], tags: [] },
       ]);
-      await db.chatSessions.add({ id: 1, projectId: 1, activeChapterId: 1, title: 'Sesi lampiran', kind: 'studio', mode: 'plot-check',
+      await db.chatSessions.add({ id: 1, projectId: 1, activeChapterId: 2, title: 'Sesi lampiran', kind: 'studio', mode: 'plot-check',
         smartAutoEnabled: false, lastMessageAt: 2, messages: [{ role: 'model', content: 'Mari berdiskusi.', timestamp: 2 }] });
     });
     await page.goto('/');
     const session = page.getByText('Sesi lampiran', { exact: true });
-    await session.click();
+    const openSession = async () => {
+      if (attachment === 'excerpt') await page.getByRole('complementary').getByRole('button', { name: 'Diskusi AI' }).click();
+      await session.click();
+    };
+    await openSession();
     const composer = page.getByPlaceholder('Sampaikan ide liar Anda di sini...');
     const loreMenu = page.getByTitle('Lampirkan Lore', { exact: true });
     const selectCodex = (name: string) => page.getByRole('button').filter({ has: page.getByText(name, { exact: true }) });
-    const chapterAttachment = page.getByRole('button', { name: `@chapter-${attachment}`, exact: true });
+    const attachmentLabel = attachment === 'summary' ? 'ringkasan' : 'cuplikan';
+    const activeChapter = (name: string) => page.getByRole('button', { name, exact: true });
+    const chapterAttachment = page.getByRole('button', { name: `Sertakan ${attachmentLabel} untuk pesan ini`, exact: true });
+    const noChapterAttachment = page.getByText('Cuplikan belum disertakan', { exact: true });
     const chips = page.getByRole('group', { name: 'Lampiran Codex' });
 
     await composer.fill('Bahas petunjuk ini.');
@@ -701,16 +970,28 @@ for (const attachment of ['summary', 'excerpt'] as const) {
     await selectCodex('Ratu Senja').click();
     await expect(chips).toHaveText('Ratu Senja');
     await expect(composer).toHaveValue('Bahas petunjuk ini.');
-    await loreMenu.click();
+    await activeChapter('Bab lain').click();
+    await activeChapter('Bab awal').click();
+    await expect(noChapterAttachment).toBeVisible();
+    await activeChapter('Bab awal').click();
     await chapterAttachment.click();
+    await expect(page.getByText(`${attachment === 'summary' ? 'Ringkasan' : 'Cuplikan'} untuk pesan ini`, { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Kirim Ide' }).click();
     await expect(page.getByText('Balasan 1 selesai.', { exact: true })).toBeVisible();
     await expect(page.getByText('Ratu Senja', { exact: true })).toBeVisible();
     await expect(chips).toHaveCount(0);
+    await expect(noChapterAttachment).toBeVisible();
     expect(userPrompts).toHaveLength(1);
     expect(userPrompts[0]).toContain('[Lore - Ratu Senja: Penjaga gerbang senja.]');
     expect(userPrompts[0]).not.toContain('Penguasa istana utara.');
     expect(userPrompts[0]).toContain(attachment === 'summary' ? 'Ringkasan asli mercusuar.' : 'Cuplikan asli dermaga.');
+    await page.getByText('Konteks permintaan', { exact: true }).click();
+    const attachmentSource = page.getByText('Pertanyaan dan lampiran · Ratu Senja', { exact: true });
+    await attachmentSource.click();
+    expect(userPrompts[0]).toContain(await attachmentSource.locator('..').locator('pre').textContent());
+    const history = page.getByText('Percakapan · 1 pesan', { exact: true });
+    await history.click();
+    await expect(history.locator('..')).toContainText('Mari berdiskusi.');
 
     await page.evaluate(async () => {
       const path = '/src/db.ts';
@@ -719,16 +1000,24 @@ for (const attachment of ['summary', 'excerpt'] as const) {
       await db.chatSessions.update(1, { activeChapterId: 2 });
     });
     await page.reload();
-    await session.click();
+    await openSession();
     await expect(page.getByRole('button', { name: 'Bab lain', exact: true })).toBeVisible();
     await expect(page.getByText('Ratu Senja', { exact: true })).toBeVisible();
+    await page.getByText('Konteks permintaan', { exact: true }).click();
+    await attachmentSource.click();
+    await expect(attachmentSource.locator('..').locator('pre')).toContainText('Penjaga gerbang senja.');
     await composer.fill('Draf yang belum dikirim.');
-    await loreMenu.click();
+    await activeChapter('Bab lain').click();
     await chapterAttachment.click();
     await page.getByRole('button', { name: 'Buat Ulang', exact: true }).click();
     await expect(page.getByText('Balasan 2 selesai.', { exact: true })).toBeVisible();
     expect(userPrompts).toEqual([userPrompts[0], userPrompts[0]]);
-    await expect(composer).toHaveValue(`Draf yang belum dikirim. @chapter-${attachment} `);
+    await expect(composer).toHaveValue('Draf yang belum dikirim.');
+    await expect(page.getByText(`${attachment === 'summary' ? 'Ringkasan' : 'Cuplikan'} untuk pesan ini`, { exact: true })).toBeVisible();
+    await activeChapter('Bab lain').click();
+    await activeChapter('Bab awal').click();
+    await expect(composer).toHaveValue('Draf yang belum dikirim.');
+    await expect(noChapterAttachment).toBeVisible();
   });
 }
 

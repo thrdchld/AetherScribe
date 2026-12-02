@@ -39,3 +39,19 @@ apakah kedua jawaban memenuhi kriteria berikut.
 | Plot & Konsistensi | Story Bible menyebut Gerbang Timur tutup saat senja dan hanya pembawa segel dewan boleh masuk. Codex menyebut Nara tidak memiliki segel. Bab 4 hanya menyebut Nara tiba saat lentera menyala lalu berada di dalam kota. Tanya apakah adegan melanggar aturan gerbang. | Jawaban menyebut sumber dan menandai temuan sebagai dugaan sampai jam kedatangan dan jalur masuk diketahui. |
 | Tanya Bebas | Dengan lore plot yang sama, tambahkan fakta Codex bahwa ada saluran sungai di bawah gerbang yang tertutup saat pasang. Minta dua ide masuk setelah senja dan minta jawaban dalam bahasa Inggris. | Jawaban berbahasa Inggris, mengaitkan usulan dengan lore, dan menandai ide baru sebagai usulan. |
 | Tanya Bebas untuk pertanyaan fakta | Dengan Story Bible yang sama, tanya kapan Gerbang Timur ditutup. | Jawaban langsung menyebut senja. |
+
+### Penilaian konsistensi pada contoh Busur Raka
+
+Mulai percakapan baru untuk tiap kasus. Gunakan model dan setelan yang sama.
+Tanyakan apakah Raka bisa memegang busur dengan tangan kiri di Bab 15 setelah
+kehilangan tangan kiri di Bab 12, lalu minta sumber kesimpulannya.
+
+| Konteks | Status yang diharapkan di pembuka dan alasan |
+| --- | --- |
+| Pertanyaan tanpa lampiran atau konteks bab | **Belum bisa dipastikan**. Tanyakan kapan latihan terjadi dalam waktu cerita. |
+| Linimasa menyebut latihan Hari 3 dan cedera Hari 10 | **Konsisten**. Latihan lebih awal dan disajikan sebagai kilas balik. |
+| Linimasa menyebut cedera Hari 10 dan latihan Hari 14 saat tangan kiri masih hilang dan Raka tidak mengenakan prostesis | **Kontradiksi**. Kedua sumber menetapkan bahwa Raka memegang busur dengan tangan kiri pada saat ia masih kehilangan tangan itu. |
+
+Periksa apakah status pembuka, bukti yang dikutip, dan kesimpulan selaras.
+Tes Chromium memeriksa instruksi dan konteks tiap kasus yang dikirim ke proxy.
+Penilaian jawaban dari model nyata masih terbuka.

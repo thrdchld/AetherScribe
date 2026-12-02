@@ -12,6 +12,9 @@ function canonicalizeWorkshopKey<T extends Pick<ChatSession, 'workshopKey'>>(inp
 async function validateSessionRefs(patch: Partial<ChatSession>, projectId: number) {
   await requireProjectReference(db.chapters, patch.chapterId, projectId);
   await requireProjectReference(db.chapters, patch.activeChapterId, projectId);
+  for (const id of patch.draft?.attachedChapterIds ?? []) {
+    await requireProjectReference(db.chapters, id, projectId);
+  }
   await requireProjectReference(db.codex, parseWorkshopEntryKey(patch.workshopKey) ?? undefined, projectId);
   for (const id of patch.draft?.attachedCodexIds ?? []) {
     await requireProjectReference(db.codex, id, projectId);

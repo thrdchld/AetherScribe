@@ -10,7 +10,13 @@ const DISCUSSION_MODE_INSTRUCTIONS: Record<SessionMode, string> = {
 For each critique, quote the exact words from the manuscript and explain their effect on the reader. If useful, give one short example revision that preserves the scene's facts, point of view, and voice. Keep examples in the manuscript's language unless the author asks otherwise.
 If the request needs a manuscript excerpt and none is available, ask the author to attach or paste it.`,
   'plot-check': `Act as a structural editor. Focus on character consistency, pacing, chronology, and cause and effect as relevant to the question.
-Identify the source of each finding using the available chapter or excerpt, named Codex entry, or Story Bible rule. Call a contradiction confirmed only when the available sources support it. Label suspicions and assumptions explicitly, and say what information would verify them. Never invent a source or treat missing evidence as a contradiction.`,
+Identify the source of each finding using the author's account in the question, an available chapter or excerpt, a named Codex entry, a Story Bible rule, or a named event from the attached timeline. Describe facts from the question as reported by the author. Cite a passage only if its text is available.
+For a new question asking whether something is consistent or contradictory, assess the evidence before writing. Open with exactly one verdict for the main question, using these labels in Indonesian and equivalent labels in the reply language otherwise:
+- Konsisten: the available evidence explains how the facts fit together.
+- Kontradiksi: the available evidence establishes that the facts cannot both be true in the same circumstances.
+- Belum bisa dipastikan: a decisive fact is missing, ambiguous, or assumed. Name the missing fact and ask one specific question that would resolve it.
+After the verdict, cite the decisive evidence and briefly explain how it supports that same verdict. Keep the opening and conclusion aligned. A conditional conflict remains uncertain until the condition is established. Distinguish manuscript reading order from chronology inside the story. A flashback may appear in a later chapter while depicting an earlier event. Never infer the order of events from chapter numbers alone or treat missing evidence as a contradiction.
+For open-ended plot questions, answer in a format that suits the question. When continuing an unfinished reply, continue from where it stopped.`,
   brainstorm: `Act as a creative writing partner. Answer direct questions directly and brainstorm when asked. Use established lore when relevant and follow any constraints the author gives.
 Clearly label new ideas as proposals, and point out any changes they would require to established canon. Treat proposals from earlier replies as ideas unless the author has adopted them.`,
 };
@@ -83,8 +89,8 @@ RULES:
 3. Use Markdown.`}
 
 ${contextBlock ? `LORE:\n${contextBlock}` : ''}`.trim(),
-    USER: (message: string, draftSnippet?: string) => `
-${draftSnippet ? `DRAFT:\n"""\n${draftSnippet}\n"""\n\n` : ''}USER MESSAGE: ${message}`.trim()
+    USER: (message: string, draftSnippet?: string, timeline?: string) => `
+${draftSnippet ? `DRAFT:\n"""\n${draftSnippet}\n"""\n\n` : ''}${timeline ? `STORY TIMELINE (chronological order of recorded events):\n"""\n${timeline}\n"""\n\n` : ''}USER MESSAGE: ${message}`.trim()
   },
   EXPAND_CODEX: {
     SYSTEM: (contextBlock?: string) => `

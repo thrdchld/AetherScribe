@@ -12,6 +12,7 @@ export interface AssistantContextRequest {
 export interface AssistantExcerpt {
   context: string;
   name: string;
+  truncated?: boolean;
 }
 
 self.onmessage = ({ data }: MessageEvent<AssistantContextRequest>) => {
@@ -27,5 +28,5 @@ self.onmessage = ({ data }: MessageEvent<AssistantContextRequest>) => {
     ...scene,
     content: scene.content.length > 3000 ? scene.content.slice(0, 3000) + '\n[…]' : scene.content,
   })));
-  self.postMessage({ name, context } satisfies AssistantExcerpt);
+  self.postMessage({ name, context, truncated: selected.some(scene => scene.content.length > 3000) } satisfies AssistantExcerpt);
 };

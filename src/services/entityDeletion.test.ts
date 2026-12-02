@@ -25,6 +25,9 @@ afterEach(async () => { vi.restoreAllMocks(); for (const table of db.tables) awa
 afterAll(async () => { await db.delete(); });
 
 it('chapter deletion removes snapshots, preserves text and unlinks references without touching another project', async () => {
+  const draft = { input: 'Tinjau bab', attachedChapterIds: [1], attachedCodexIds: [], revision: 'draft-1' };
+  await db.chatSessions.update(1, { draft, messages: [{ role: 'user', content: 'Pertanyaan lama', timestamp: 1,
+    requestSnapshot: { chapterReferences: [{ title: 'Bab lama', text: 'Cuplikan lama' }] } }] });
   await changeChapters(1, 'delete', 1);
   expect(await db.snapshots.get(1)).toBeUndefined();
   expect(await db.sceneEmbeddings.get('1')).toBeUndefined();
@@ -33,6 +36,8 @@ it('chapter deletion removes snapshots, preserves text and unlinks references wi
   expect(await db.timeline.get(1)).toMatchObject({ description: 'Keep' });
   expect((await db.timeline.get(1))!.chapterId).toBeUndefined();
   expect((await db.chatSessions.get(1))!.activeChapterId).toBeUndefined();
+  expect((await db.chatSessions.get(1))?.draft).toEqual({ ...draft, attachedChapterIds: [] });
+  expect((await db.chatSessions.get(1))?.messages[0].requestSnapshot?.chapterReferences).toEqual([{ title: 'Bab lama', text: 'Cuplikan lama' }]);
   expect((await db.plotPromises.get(1))!.plantedChapterId).toBeUndefined();
   expect((await db.chatSessions.get(2))!.chapterId).toBe(2);
   expect(await db.continuityTriage.where('projectId').equals(2).count()).toBe(1);

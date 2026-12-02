@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useId, useRef } from 'react';
-import { ChatMessage, ChatRequestSnapshot, CodexEntry, StoryBibleRule } from '@/src/types';
+import { ChatMessage, ChatRequestSnapshot, ChatSentContext, CodexEntry, StoryBibleRule } from '@/src/types';
 import { processChat, cancelAI } from '@/src/services/ai';
 import type { StreamFinishStatus } from '@/src/services/ai/types';
 import { resolveLoreTags, stripLoreTags } from '@/src/lib/loreUtils';
@@ -129,6 +129,7 @@ export function useChatSession({
     let buffer = '';
     let lastPartial = '';
     let finishStatus: StreamFinishStatus = 'complete';
+    let sentContext: ChatSentContext | undefined;
     let flushTimer: ReturnType<typeof setTimeout> | undefined;
     const running: RunningTurn = { abortKey: `${abortKeyPrefix}:${targetSessionId ?? 'pending'}`, stopped: false, discarded: false };
     const state: TurnProgress = { messages: previous, assistantId, retryStatus: null };
@@ -148,7 +149,7 @@ export function useChatSession({
       if (retryStatus !== state.retryStatus) publish({ retryStatus });
     };
     const withReply = (content: string, metadata: Partial<ChatMessage> = {}): ChatMessage[] => [
-      ...turn, { id: assistantId, role: 'model', content, timestamp: Date.now(), ...metadata },
+      ...turn, { id: assistantId, role: 'model', content, timestamp: Date.now(), ...sentContext && { sentContext }, ...metadata },
     ];
 
     runningTurns.current.set(targetSessionId, running);
@@ -174,6 +175,8 @@ export function useChatSession({
         ? turn.slice(0, -1).reverse().find(message => message.role === 'user')?.requestSnapshot
         : undefined;
       const chapterSnapshot = originalContext ?? snapshot;
+      const referenceTexts = chapterSnapshot?.chapterReferences?.flatMap(reference => reference.text ? [reference.text] : []) ?? [];
+      const requestManuscript = [chapterSnapshot?.chapterContext ?? (customContext || contextText), ...referenceTexts].filter(Boolean).join('\n\n');
       if (!retryMessages && !original) {
         if (options) {
           await options.saveQuestion(turn);
@@ -188,17 +191,22 @@ export function useChatSession({
       const history = (original ? turn : turn.slice(0, -1)).filter(m => !m.isError).slice(-10).map(m => ({
         role: m.role, parts: [{ text: [stripLoreTags(m.content), ...(m.requestSnapshot?.loreNames ?? [])].filter(Boolean).join('\n') }],
       }));
+      const requestMessage = snapshot?.message ?? resolveLoreTags(text, codexEntries, bibleRules);
       let reply: string;
       try {
         reply = await processChat({
-          message: snapshot?.message ?? resolveLoreTags(text, codexEntries, bibleRules),
+          message: requestMessage,
           abortKey: running.abortKey,
           history, bibleRules, codexEntries, relationships, provider, sessionMode, extraSystem,
           chapterId: prepared ? prepared.chapterId : chapterId,
           sourceQuote,
-          contextText: chapterSnapshot?.chapterContext ?? (customContext || contextText),
-          preparedChapterContext: chapterSnapshot?.chapterTitle !== undefined,
+          timelineContext: chapterSnapshot?.timelineContext,
+          contextText: requestManuscript,
+          preparedChapterContext: chapterSnapshot?.chapterTitle !== undefined || referenceTexts.length > 0,
           stream: true, maxTokens, preservePartialOnError: keepRunningOnSessionChange,
+          onContextSent: keepRunningOnSessionChange ? context => {
+            sentContext = !original && !snapshot?.message && requestMessage !== text ? { ...context, message: requestMessage } : context;
+          } : undefined,
           onFinish: status => { finishStatus = status; },
           onRetry: (attempt, _error, currentProvider) => {
             if (buffer) lastPartial = buffer;
@@ -246,7 +254,7 @@ export function useChatSession({
       if (original) {
         const separator = /\s$/.test(original.content) || /^[\s.,;:!?)]/.test(reply) ? '' : ' ';
         finalMessages = previous.map((m, i) => i === continuationIndex
-          ? { ...m, content: original.content + separator + reply, finishStatus }
+          ? { ...m, content: original.content + separator + reply, finishStatus, ...sentContext && { continuationContext: sentContext } }
           : m);
       } else {
         finalMessages = withReply(reply, { finishStatus });

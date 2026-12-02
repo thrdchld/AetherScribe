@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Send, Plus, X, ChevronDown, BookOpen, Check, Activity, Square } from 'lucide-react';
+import React, { useState, useRef, useEffect, useId } from 'react';
+import { Send, Plus, X, ChevronDown, BookOpen, Check, Activity, Square, CalendarDays, Sparkles } from 'lucide-react';
 import { updateChatSession } from '@/src/services/chatSessionOperations';
 import { Chapter, CodexEntry, StoryBibleRule, ChatMessage } from '@/src/types';
 import { cn } from '@/src/lib/utils';
@@ -8,11 +8,41 @@ import { previewContextTokens } from '@/src/services/contextEngine';
 import { isCacheSupported, getContextWindow } from '@/src/services/ai';
 import { formatCodexLore, stripLoreTags } from '@/src/lib/loreUtils';
 import type { ChapterListMetadata } from '@/src/lib/chapterMetadata';
-import type { AssistantContext } from '@/src/features/assistant/hooks/useAssistantChunkEngine';
+import { chapterAttachmentType, MAX_CHAPTER_REFERENCE_CHARS, type AssistantContext } from '@/src/features/assistant/hooks/useAssistantChunkEngine';
+import { TIMELINE_ATTACHMENT } from '@/src/lib/timelineSummary';
+import { useToast } from '@/src/hooks/useToast';
 
 const providerLabel = (p: string) => (p === 'google' ? 'Gemini' : p.charAt(0).toUpperCase() + p.slice(1));
+const GENERAL_CONTEXT = 'Umum · tanpa bab terpilih';
+const chapterAttachmentSuffix = /(?:^|\s)(@chapter-(?:excerpt|summary)(?:\s+@chapter-(?:excerpt|summary))*)\s*$/;
+const plotAttachmentSuffix = /(?:^|\s)((?:@chapter-(?:excerpt|summary)|@linimasa)(?:\s+(?:@chapter-(?:excerpt|summary)|@linimasa))*)\s*$/;
+const timelineAttachmentSuffix = /(?:^|\s)(@linimasa(?:\s+@linimasa)*)\s*$/;
+
+function composerDraft(input: string, canAttachTimeline: boolean, hasChapter: boolean) {
+  const pattern = hasChapter ? (canAttachTimeline ? plotAttachmentSuffix : chapterAttachmentSuffix)
+    : canAttachTimeline ? timelineAttachmentSuffix : undefined;
+  const suffix = pattern && input.match(pattern);
+  return suffix
+    ? { question: input.slice(0, suffix.index), attachments: suffix[1].split(/\s+/) }
+    : { question: input, attachments: [] };
+}
+
+function composeDraft(question: string, attachments: string[]) {
+  return attachments.length ? `${question}${question.length ? ' ' : ''}${attachments.join(' ')}` : question;
+}
+
+function AttachmentChip({ children, remove, onRemove }: { children: React.ReactNode; remove: string; onRemove: () => void }) {
+  return (
+    <button type="button" aria-label={remove} title={remove} onClick={onRemove}
+      className="inline-flex min-h-7 min-w-0 max-w-full items-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 text-left text-xs text-slate-700 hover:border-indigo-200 hover:text-indigo-700 sm:gap-1.5 sm:px-2 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-700">
+      {children}
+      <X size={12} className="shrink-0 text-slate-400" />
+    </button>
+  );
+}
 
 interface AssistantInputAreaProps {
+  canAttachTimeline: boolean;
   isVisible: boolean;
   activeSessionId: number;
   isReady: boolean;
@@ -26,7 +56,10 @@ interface AssistantInputAreaProps {
   messages: ChatMessage[];
   // Context & Metadata
   sessionChapterId: number | undefined;
+  smartAutoEnabled: boolean;
   chapters: ChapterListMetadata[] | undefined;
+  attachedChapterIds: number[];
+  onToggleChapter: (id: number) => void;
   contextPreview?: AssistantContext;
   // Lore Data
   codexEntries: CodexEntry[] | undefined;
@@ -46,6 +79,7 @@ interface AssistantInputAreaProps {
 }
 
 export function AssistantInputArea({
+  canAttachTimeline,
   isVisible,
   activeSessionId,
   isReady,
@@ -58,7 +92,10 @@ export function AssistantInputArea({
   provider,
   messages,
   sessionChapterId,
+  smartAutoEnabled,
   chapters,
+  attachedChapterIds,
+  onToggleChapter,
   contextPreview,
   codexEntries,
   bibleRules,
@@ -74,14 +111,24 @@ export function AssistantInputArea({
   handleMentionKeyDown,
   selectMention
 }: AssistantInputAreaProps) {
-  const chapterContext = contextPreview?.context;
+  const manualChapterAttachment = sessionChapterId ? chapterAttachmentType(input) : undefined;
+  const activeIncludedAsReference = sessionChapterId !== undefined && attachedChapterIds.includes(sessionChapterId) && !manualChapterAttachment;
+  const chapterContext = activeIncludedAsReference ? undefined : contextPreview?.context;
+  const timelineAttached = canAttachTimeline && input.split(/\s+/).includes(TIMELINE_ATTACHMENT);
+  const hasChapter = sessionChapterId !== undefined;
+  const { question } = composerDraft(input, canAttachTimeline, hasChapter);
   const [showLoreMenu, setShowLoreMenu] = useState(false);
+  const [updatingChapter, setUpdatingChapter] = useState(false);
+  const { toast } = useToast();
   const [loreSearchQuery, setLoreSearchQuery] = useState('');
   const loreMenuRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const [showChapterMenu, setShowChapterMenu] = useState(false);
+  const [showChapterReferences, setShowChapterReferences] = useState(false);
+  const [chapterSearch, setChapterSearch] = useState('');
   const chapterMenuRef = useRef<HTMLDivElement>(null);
+  const chapterStatusId = useId();
 
   const [tokenStats, setTokenStats] = useState({ total: 0, text: 0, codex: 0, rules: 0 });
   const [isCalculatingTokens, setIsCalculatingTokens] = useState(false);
@@ -171,18 +218,71 @@ export function AssistantInputArea({
     entry.description.toLowerCase().includes(loreSearchQuery.toLowerCase())
   );
 
+  const updateQuestion = (update: (question: string) => string) => {
+    setInput(previous => {
+      const draft = composerDraft(previous, canAttachTimeline, hasChapter);
+      return composeDraft(update(draft.question), draft.attachments);
+    });
+  };
+
+  const setChapterAttachment = (attachment?: 'excerpt' | 'summary') => {
+    setInput(previous => {
+      const draft = composerDraft(previous, canAttachTimeline, hasChapter);
+      const attachments = draft.attachments.filter(token => !token.startsWith('@chapter-'));
+      if (attachment) attachments.push(`@chapter-${attachment}`);
+      return composeDraft(draft.question.replace(/@chapter-(?:excerpt|summary)\b/g, ''), attachments);
+    });
+  };
+
+  const setTimelineAttachment = (attach: boolean) => {
+    setInput(previous => {
+      const draft = composerDraft(previous, canAttachTimeline, hasChapter);
+      const attachments = draft.attachments.filter(token => token !== TIMELINE_ATTACHMENT);
+      if (attach) attachments.push(TIMELINE_ATTACHMENT);
+      return composeDraft(draft.question.replace(/(^|\s)@linimasa(?=\s|$)/g, '$1'), attachments);
+    });
+  };
+
+  const chooseChapter = async (chapterId?: number) => {
+    setShowChapterMenu(false);
+    if (chapterId === sessionChapterId) return;
+    setUpdatingChapter(true);
+    try {
+      await updateChatSession(activeSessionId, { activeChapterId: chapterId });
+      if (chapterAttachmentType(input)) setChapterAttachment();
+    } catch {
+      toast.error('Bab aktif belum bisa diubah. Coba lagi.');
+    } finally {
+      setUpdatingChapter(false);
+    }
+  };
+
+  const attachForMessage = (attachment?: 'excerpt' | 'summary') => {
+    setChapterAttachment(attachment);
+    setShowChapterMenu(false);
+    inputRef.current?.focus();
+  };
+
+  const chapterStatus = manualChapterAttachment === 'summary' ? 'Ringkasan untuk pesan ini'
+    : manualChapterAttachment ? 'Cuplikan untuk pesan ini'
+    : activeIncludedAsReference ? 'Bab ini jadi rujukan'
+    : smartAutoEnabled ? 'Cuplikan otomatis'
+    : 'Cuplikan belum disertakan';
+  const canSend = isReady && providerReady && !updatingChapter && (!!question.trim() || !!attachedCodexEntries.length);
+  const showChapterStatus = sessionChapterId !== undefined && !activeIncludedAsReference;
+  const showAttachments = showChapterStatus || timelineAttached || !!attachedChapterIds.length || !!attachedCodexEntries.length;
+  const filteredReferences = (chapters ?? []).filter(chapter =>
+    (chapter.title || 'Bab Tanpa Judul').toLowerCase().includes(chapterSearch.trim().toLowerCase()));
   return (
     <div className="shrink-0 px-3 pb-3 pt-2 sm:px-6 bg-transparent">
-      <div className="max-w-3xl mx-auto relative group" ref={loreMenuRef}>
-        <div className="absolute -inset-1 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-2xl blur opacity-5 group-focus-within:opacity-15 transition-all duration-500" />
+      <div className="relative mx-auto max-w-3xl" ref={loreMenuRef}>
         
         {isMentionOpen && mentionSuggestions.length > 0 && (
           <MentionDropdown 
             suggestions={mentionSuggestions}
             selectedIndex={mentionSelectedIndex}
             onSelect={(item) => {
-              const newValue = selectMention(item, input);
-              setInput(newValue);
+              updateQuestion(current => selectMention(item, current));
               setIsMentionOpen(false);
               inputRef.current?.focus();
             }}
@@ -206,14 +306,28 @@ export function AssistantInputArea({
               />
             </div>
             <div className="max-h-48 overflow-y-auto custom-scrollbar space-y-0.5">
-              {(!filteredCodex?.length && !filteredRules?.length && !sessionChapterId) && (
+              {canAttachTimeline && !loreSearchQuery && (
+                <button
+                  type="button"
+                  disabled={timelineAttached}
+                  onClick={() => {
+                    setTimelineAttachment(true);
+                    setShowLoreMenu(false);
+                    inputRef.current?.focus();
+                  }}
+                  className="w-full rounded-lg px-2 py-1.5 text-left text-xs font-medium text-indigo-600 hover:bg-indigo-50 disabled:opacity-50 dark:text-indigo-400 dark:hover:bg-indigo-900/30"
+                >
+                  Lampirkan Linimasa
+                </button>
+              )}
+              {(!filteredCodex?.length && !filteredRules?.length && (!canAttachTimeline || loreSearchQuery)) && (
                 <p className="px-2 py-4 text-center text-[11px] text-slate-500 italic">Lore tidak ditemukan</p>
               )}
               {filteredRules?.map(rule => (
                 <button
                   key={rule.id}
                   onClick={() => {
-                    setInput(prev => prev + (prev ? ' ' : '') + `@rule:${rule.key} `);
+                    updateQuestion(current => current + (current ? ' ' : '') + `@rule:${rule.key} `);
                     setShowLoreMenu(false);
                     setLoreSearchQuery('');
                     inputRef.current?.focus();
@@ -239,88 +353,90 @@ export function AssistantInputArea({
                   <span className="opacity-60 truncate">{entry.description.substring(0, 40)}...</span>
                 </button>
               ))}
-              {sessionChapterId && !loreSearchQuery && (
-                <>
-                    <div className="px-2 py-1.5 border-t border-b border-slate-100 dark:border-slate-800 my-1">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Bab Saat Ini</p>
-                    </div>
-                    <button
-                      onClick={() => {
-                        setInput(prev => prev + (prev ? ' ' : '') + `@chapter-excerpt `);
-                        setShowLoreMenu(false);
-                        inputRef.current?.focus();
-                      }}
-                      className="w-full px-2 py-1.5 text-left text-xs hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-lg transition-colors flex flex-col gap-0.5 text-indigo-600 dark:text-indigo-400 font-medium"
-                    >
-                      @chapter-excerpt
-                    </button>
-                    {sessionChapter?.summary && (
-                      <button
-                        onClick={() => {
-                          setInput(prev => prev + (prev ? ' ' : '') + `@chapter-summary `);
-                          setShowLoreMenu(false);
-                          inputRef.current?.focus();
-                        }}
-                        className="w-full px-2 py-1.5 text-left text-xs hover:bg-emerald-50 dark:hover:bg-emerald-900/30 rounded-lg transition-colors flex flex-col gap-0.5 text-emerald-600 dark:text-emerald-400 font-medium"
-                      >
-                        @chapter-summary
-                      </button>
-                    )}
-                </>
-              )}
             </div>
           </div>
         )}
 
-        <div className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm flex flex-col focus-within:border-indigo-300 dark:focus-within:border-indigo-700">
-          {/* Persistent Context Header */}
+        <div className="relative flex flex-col rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-500/15 dark:border-slate-800 dark:bg-slate-900 dark:focus-within:border-indigo-600">
           <textarea
             ref={inputRef}
             rows={2}
-            value={input}
+            value={question}
             disabled={!isReady}
             onChange={e => {
               const val = e.target.value;
-              setInput(val);
+              updateQuestion(() => val);
               handleMentionInputChange(val, e.target.selectionStart ?? val.length);
             }}
             onKeyDown={e => {
-              if (handleMentionKeyDown(e, input, (val) => setInput(val))) {
+              if (handleMentionKeyDown(e, question, val => updateQuestion(() => val))) {
                 return;
               }
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
-                handleSend();
+                if (canSend && !isLoading) handleSend();
               }
             }}
             placeholder="Sampaikan ide liar Anda di sini..."
-            className="w-full rounded-t-2xl bg-transparent px-3 py-2 text-[15px] leading-6 focus:outline-none resize-none overflow-y-auto min-h-16 max-h-40 [field-sizing:content] dark:text-slate-200"
+            className="min-h-16 max-h-40 w-full resize-none overflow-y-auto rounded-t-2xl bg-transparent px-3 py-2 text-[15px] leading-6 focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 [field-sizing:content] dark:text-slate-200"
           />
-          {attachedCodexEntries.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 px-3 pb-2" role="group" aria-label="Lampiran Codex">
-              {attachedCodexEntries.map(entry => (
-                <button
-                  key={entry.id}
-                  type="button"
-                  aria-label={`Lepas lampiran ${entry.name}`}
-                  onClick={() => { if (entry.id !== undefined) onRemoveCodex(entry.id); }}
-                  className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/40 dark:text-indigo-300"
-                >
-                  <span className="break-words min-w-0">{entry.name}</span>
-                  <X size={12} className="shrink-0" />
-                </button>
+          {activeIncludedAsReference && <span id={chapterStatusId} className="sr-only">{chapterStatus}</span>}
+          {showAttachments && (
+            <div className="mx-2.5 mb-2 flex max-h-36 min-w-0 flex-wrap items-center gap-1.5 overflow-auto rounded-lg bg-slate-50 px-2 py-1.5 sm:max-h-24 dark:bg-slate-800/50" role="group" aria-label="Lampiran pesan">
+              {showChapterStatus && (manualChapterAttachment || contextPreview ? (
+                <AttachmentChip remove="Lepas konteks bab aktif" onRemove={() => {
+                  if (manualChapterAttachment) setChapterAttachment();
+                  else void updateChatSession(activeSessionId, { smartAutoEnabled: false });
+                }}>
+                  <BookOpen size={12} className="shrink-0 text-indigo-500" />
+                  <span id={chapterStatusId} className="truncate" aria-live="polite">{chapterStatus}</span>
+                  {contextPreview && <span className="truncate text-slate-500 dark:text-slate-400">· <span>{contextPreview.name}</span> · {contextPreview.wordCount} kata</span>}
+                </AttachmentChip>
+              ) : (
+                <span id={chapterStatusId} aria-live="polite" className="px-1 text-xs text-slate-500 dark:text-slate-400">{chapterStatus}</span>
               ))}
+              {!!attachedChapterIds.length && (
+                <div className="contents" role="group" aria-label="Bab rujukan">
+                  {chapters?.filter(chapter => attachedChapterIds.includes(chapter.id)).map(chapter => {
+                    const title = chapter.title || 'Bab Tanpa Judul';
+                    return <AttachmentChip key={chapter.id} remove={`Lepas rujukan ${title}`} onRemove={() => onToggleChapter(chapter.id)}>
+                      <BookOpen size={12} className="shrink-0 text-slate-400" /><span className="max-w-24 truncate sm:max-w-48">{title}</span>
+                    </AttachmentChip>;
+                  })}
+                </div>
+              )}
+              {attachedCodexEntries.length > 0 && (
+                <div className="contents" role="group" aria-label="Lampiran Codex">
+                  {attachedCodexEntries.map(entry => (
+                    <AttachmentChip key={entry.id} remove={`Lepas lampiran ${entry.name}`} onRemove={() => { if (entry.id !== undefined) onRemoveCodex(entry.id); }}>
+                      <Sparkles size={12} className="shrink-0 text-indigo-500" /><span className="max-w-24 truncate sm:max-w-48">{entry.name}</span>
+                    </AttachmentChip>
+                  ))}
+                </div>
+              )}
+              {timelineAttached && (
+                <AttachmentChip remove="Lepas Linimasa" onRemove={() => setTimelineAttachment(false)}>
+                  <CalendarDays size={12} className="shrink-0 text-indigo-500" /><span>Linimasa</span>
+                </AttachmentChip>
+              )}
             </div>
           )}
-          <div className="rounded-b-2xl px-2 py-1.5 bg-slate-50 dark:bg-slate-800/50 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 dark:border-slate-800">
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-slate-400">
+          <div role="group" aria-label="Kontrol pesan" className="flex min-w-0 items-center gap-2 rounded-b-2xl border-t border-slate-100 px-2 py-1.5 dark:border-slate-800">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 text-slate-400">
                 <div 
-                  className="relative group min-w-0 max-w-[170px] sm:max-w-[200px]"
+                  className="relative min-w-0 max-w-[210px]"
                   ref={chapterMenuRef}
                 >
                   <button
                     type="button"
-                    onClick={() => setShowChapterMenu(!showChapterMenu)}
+                    aria-expanded={showChapterMenu}
+                    aria-describedby={sessionChapterId ? chapterStatusId : undefined}
+                    disabled={updatingChapter}
+                    onClick={() => {
+                      setShowChapterReferences(false);
+                      setChapterSearch('');
+                      setShowChapterMenu(!showChapterMenu);
+                    }}
                     className={cn(
                       "flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-600 rounded-lg shadow-sm px-2.5 py-1.5 transition-all text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 max-w-full",
                       showChapterMenu && "border-indigo-300 dark:border-indigo-500 ring-2 ring-indigo-500/20"
@@ -328,19 +444,68 @@ export function AssistantInputArea({
                   >
                     <BookOpen size={14} className={cn("shrink-0 transition-colors", showChapterMenu ? "text-indigo-500" : "text-slate-400 group-hover:text-indigo-500")} />
                     <span className="truncate text-slate-700 dark:text-slate-300 font-medium">
-                      {sessionChapterId ? chapters?.find(c => c.id === sessionChapterId)?.title || 'Bab Tanpa Judul' : 'Umum (Seluruh Cerita)'}
+                      {sessionChapterId ? chapters?.find(c => c.id === sessionChapterId)?.title || 'Bab Tanpa Judul' : GENERAL_CONTEXT}
                     </span>
                     <ChevronDown size={14} className={cn("shrink-0 transition-all opacity-70", showChapterMenu ? "text-indigo-500 rotate-180" : "text-slate-400 group-hover:text-indigo-500")} />
                   </button>
 
                   {showChapterMenu && (
                     <div className="absolute bottom-full left-0 mb-2 w-64 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150 ring-1 ring-black/5 dark:ring-white/10">
+                      {showChapterReferences ? (
+                        <>
+                          <div className="border-b border-slate-100 p-2 dark:border-slate-700">
+                            <input type="search" placeholder="Cari bab…" aria-label="Cari bab rujukan"
+                              value={chapterSearch} onChange={event => setChapterSearch(event.target.value)}
+                              className="w-full rounded-md border bg-transparent px-2 py-1.5 text-xs text-slate-700 dark:text-slate-200" />
+                            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Cuplikan rujukan hingga {MAX_CHAPTER_REFERENCE_CHARS.toLocaleString('id-ID')} karakter per pesan.</p>
+                          </div>
+                          <div className="max-h-52 overflow-y-auto p-1.5">
+                            {filteredReferences.map(chapter => (
+                              <label key={chapter.id} className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-2 text-xs text-slate-700 hover:bg-indigo-50 dark:text-slate-200 dark:hover:bg-indigo-950">
+                                <input type="checkbox" checked={attachedChapterIds.includes(chapter.id)} onChange={() => onToggleChapter(chapter.id)} />
+                                <span className="min-w-0 break-words">{chapter.title || 'Bab Tanpa Judul'}</span>
+                              </label>
+                            ))}
+                            {!filteredReferences.length && <p className="p-2 text-xs text-slate-500">Bab tidak ditemukan.</p>}
+                          </div>
+                          <button type="button" onClick={() => { setShowChapterMenu(false); inputRef.current?.focus(); }}
+                            className="w-full border-t px-3 py-2 text-right text-xs font-medium text-indigo-700 dark:border-slate-700 dark:text-indigo-300">
+                            Selesai
+                          </button>
+                        </>
+                      ) : <>
+                      {sessionChapterId && (
+                        <div className="space-y-0.5 border-b border-slate-100 p-1.5 dark:border-slate-700">
+                          <button type="button" onClick={() => attachForMessage('excerpt')}
+                            disabled={manualChapterAttachment === 'excerpt'}
+                            className="w-full rounded-lg px-3 py-2 text-left text-xs font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50 dark:text-indigo-300 dark:hover:bg-indigo-950">
+                            Sertakan cuplikan untuk pesan ini
+                          </button>
+                          {sessionChapter?.summary && (
+                            <button type="button" onClick={() => attachForMessage('summary')}
+                              disabled={manualChapterAttachment === 'summary'}
+                              className="w-full rounded-lg px-3 py-2 text-left text-xs font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50 dark:text-indigo-300 dark:hover:bg-indigo-950">
+                              Sertakan ringkasan untuk pesan ini
+                            </button>
+                          )}
+                          {manualChapterAttachment && (
+                            <button type="button" onClick={() => attachForMessage()}
+                              className="w-full rounded-lg px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700">
+                              Lepas lampiran bab
+                            </button>
+                          )}
+                        </div>
+                      )}
+                      {!!chapters?.length && (
+                        <button type="button" onClick={() => setShowChapterReferences(true)}
+                          className="w-full border-b border-slate-100 px-4 py-2 text-left text-xs font-medium text-indigo-700 hover:bg-indigo-50 dark:border-slate-700 dark:text-indigo-300 dark:hover:bg-indigo-950">
+                          Tambah bab rujukan
+                        </button>
+                      )}
                       <div className="max-h-56 overflow-y-auto custom-scrollbar p-1.5 flex flex-col gap-0.5">
                         <button
-                          onClick={() => {
-                            if (activeSessionId) updateChatSession(activeSessionId, { activeChapterId: undefined });
-                            setShowChapterMenu(false);
-                          }}
+                          type="button"
+                          onClick={() => void chooseChapter()}
                           className={cn(
                             "w-full flex justify-between items-center px-3 py-2 text-left text-xs rounded-lg transition-all",
                             !sessionChapterId 
@@ -348,7 +513,7 @@ export function AssistantInputArea({
                               : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/50 hover:text-slate-900 dark:hover:text-slate-100 font-medium"
                           )}
                         >
-                          Umum (Seluruh Cerita)
+                          {GENERAL_CONTEXT}
                           {!sessionChapterId && <Check size={14} className="text-indigo-600 dark:text-indigo-400" />}
                         </button>
                         
@@ -358,10 +523,8 @@ export function AssistantInputArea({
                         {chapters?.map(c => (
                           <button
                             key={c.id}
-                            onClick={() => {
-                              if (activeSessionId) updateChatSession(activeSessionId, { activeChapterId: c.id });
-                              setShowChapterMenu(false);
-                            }}
+                            type="button"
+                            onClick={() => void chooseChapter(c.id)}
                             className={cn(
                               "w-full flex justify-between items-center px-3 py-2 text-left text-xs rounded-lg transition-all group",
                               sessionChapterId === c.id
@@ -374,30 +537,12 @@ export function AssistantInputArea({
                           </button>
                         ))}
                       </div>
+                      </>}
                     </div>
                   )}
                 </div>
 
-                {contextPreview && (
-                    <div className="flex items-center gap-2 min-w-0 text-indigo-700 dark:text-indigo-300 bg-indigo-100 dark:bg-indigo-900/50 px-2 py-1 rounded-md zoom-in-95 animate-in duration-200">
-                      <span className="font-bold truncate max-w-24 sm:max-w-[150px]">{contextPreview.name}</span>
-                      <span className="opacity-70 whitespace-nowrap">· {contextPreview.wordCount} kata</span>
-                      <button 
-                          onClick={() => {
-                            if (contextPreview.manualType) {
-                              setInput(prev => prev.replace(`@chapter-${contextPreview.manualType}`, '').trim());
-                            } else if (activeSessionId) {
-                              updateChatSession(activeSessionId, { smartAutoEnabled: false });
-                            }
-                          }} 
-                          className="hover:text-red-600 dark:hover:text-red-400 ml-1 transition-colors"
-                          title="Lepas Konteks"
-                      >
-                          <X size={14}/>
-                      </button>
-                    </div>
-                )}
-                <div className="relative">
+                <div className="relative shrink-0">
                   <button 
                     onClick={() => setShowLoreMenu(!showLoreMenu)}
                     className={cn(
@@ -411,7 +556,7 @@ export function AssistantInputArea({
                 </div>
                 
                 {/* Context Meter */}
-                <div className="flex items-center gap-2 group/meter relative cursor-help">
+                <div className="group/meter flex shrink-0 cursor-help items-center gap-1.5 sm:relative">
                   <div className="relative w-6 h-6 flex items-center justify-center">
                     <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
                       <path
@@ -440,55 +585,57 @@ export function AssistantInputArea({
                   </div>
                   
                   <div className="flex flex-col">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Konteks</span>
+                    <span className="hidden text-[10px] font-medium text-slate-500 sm:block dark:text-slate-400">Konteks</span>
                     <span className="text-[10px] tabular-nums text-slate-400 dark:text-slate-500 leading-none">
                       {tokenStats.total.toLocaleString()} tk
                     </span>
                   </div>
 
                   {/* Tooltip for Token Breakdown */}
-                  <div className="absolute bottom-full left-0 mb-3 w-56 p-3 bg-slate-900 border border-slate-700 rounded-lg shadow-xl opacity-0 group-hover/meter:opacity-100 transition-opacity pointer-events-none z-50">
-                    <div className="font-bold text-white text-xs mb-2 border-b border-slate-700 pb-1">Rincian Pemakaian Token</div>
-                    <div className="flex justify-between text-xs text-slate-300 mb-1">
+                  <div className="pointer-events-none absolute bottom-full left-2 z-50 mb-3 w-56 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3 text-[color:var(--text-secondary)] opacity-0 shadow-xl transition-opacity group-hover/meter:opacity-100 sm:left-0">
+                    <div className="mb-2 border-b border-[var(--border-primary)] pb-1 text-xs font-bold text-foreground">Rincian Pemakaian Token</div>
+                    <div className="mb-1 flex justify-between text-xs">
                       <span>Prompt/Teks:</span>
                       <span className="tabular-nums font-medium">{tokenStats.text.toLocaleString()}</span>
                     </div>
-                    <div className="flex justify-between text-xs text-slate-300 mb-1">
+                    <div className="mb-1 flex justify-between text-xs">
                       <span>Memori Lore{isCachingMode ? ' (penuh)' : ' (relevan)'}:</span>
                       <span className="tabular-nums font-medium">{tokenStats.codex.toLocaleString()}</span>
                     </div>
-                    <div className="flex justify-between text-xs text-slate-300 mb-2">
+                    <div className="mb-2 flex justify-between text-xs">
                       <span>Aturan Bible:</span>
                       <span className="tabular-nums font-medium">{tokenStats.rules.toLocaleString()}</span>
                     </div>
-                    <div className="flex justify-between text-xs text-indigo-300 border-t border-slate-700 pt-1 font-bold">
+                    <div className="flex justify-between border-t border-[var(--border-primary)] pt-1 text-xs font-bold text-indigo-700 dark:text-indigo-300">
                       <span>Total:</span>
                       <span className="tabular-nums">{tokenStats.total.toLocaleString()}</span>
                     </div>
-                    <div className="mt-2 pt-1.5 border-t border-slate-700 text-[10px] text-slate-400 leading-relaxed">
-                      Mode: <span className="font-bold text-slate-200">{isCachingMode ? 'Caching (lore penuh)' : 'RAG (lore terpilih)'}</span>
+                    <div className="mt-2 border-t border-[var(--border-primary)] pt-1.5 text-[10px] leading-relaxed">
+                      Mode: <span className="font-bold text-foreground">{isCachingMode ? 'Caching (lore penuh)' : 'RAG (lore terpilih)'}</span>
                       <br />
                       Jendela {providerLabel(provider)}: <span className="tabular-nums">{MAX_TOKENS.toLocaleString()}</span> tk
+                      {!!attachedChapterIds.length && <p>Estimasi belum menghitung cuplikan bab rujukan.</p>}
+                      {timelineAttached && <p>Estimasi belum menghitung ringkasan Linimasa.</p>}
                     </div>
-                    <div className="absolute bottom-[-5px] left-4 w-2 h-2 bg-slate-900 border-b border-r border-slate-700 transform rotate-45"></div>
+                    <div className="absolute -bottom-[5px] left-4 size-2 rotate-45 border-b border-r border-[var(--border-primary)] bg-[var(--bg-secondary)]" />
                   </div>
                 </div>
             </div>
             {isLoading ? (
               <button
                 onClick={onStop}
-                className="ml-auto shrink-0 px-3 py-1.5 text-sm bg-red-500 text-white rounded-xl font-bold hover:bg-red-600 transition-all flex items-center gap-2"
+                className="flex min-h-9 min-w-9 shrink-0 items-center justify-center gap-2 rounded-xl bg-red-500 px-2.5 text-sm font-bold text-white transition-colors hover:bg-red-600 sm:px-3"
                 title="Hentikan generasi"
               >
-                Hentikan <Square size={14} fill="currentColor" />
+                <span className="sr-only sm:not-sr-only">Hentikan</span><Square size={14} fill="currentColor" />
               </button>
             ) : (
               <button
                 onClick={handleSend}
-                disabled={!isReady || !providerReady || (!input.trim() && !attachedCodexEntries.length)}
-                className="ml-auto shrink-0 px-3 py-1.5 text-sm bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 disabled:bg-slate-400 transition-all flex items-center gap-2"
+                disabled={!canSend}
+                className="flex min-h-9 min-w-9 shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-2.5 text-sm font-bold text-white transition-colors hover:bg-indigo-700 disabled:bg-slate-400 sm:px-3"
               >
-                Kirim Ide <Send size={16} />
+                <span className="sr-only sm:not-sr-only">Kirim Ide</span><Send size={16} />
               </button>
             )}
           </div>

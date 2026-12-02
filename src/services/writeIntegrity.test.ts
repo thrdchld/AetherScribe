@@ -117,6 +117,7 @@ it('saves a Studio question without clearing a newer draft revision', async () =
   }, sent)).resolves.toBe(false);
   expect(await db.chatSessions.get(id)).toMatchObject({ draft: next, messages: [{ content: sent.input }] });
   await expect(updateChatSession(id, { draft: { ...next, attachedCodexIds: [2] } })).rejects.toThrow(/proyek lain/);
+  await expect(updateChatSession(id, { draft: { ...next, attachedChapterIds: [2] } })).rejects.toThrow(/proyek lain/);
   expect((await db.chatSessions.get(id))?.draft).toEqual(next);
 });
 

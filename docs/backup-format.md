@@ -5,7 +5,7 @@ Ekspor menggunakan **format v13**. Versi ini independen dari skema IndexedDB
 
 Urutan kejadian di `chapters[].planPoints` ikut dalam backup dan impor proyek sebagai daftar teks opsional.
 
-Versi 13 menyimpan draf Diskusi AI dan memetakan ulang ID lampiran Codex
+Versi 13 menyimpan draf Diskusi AI dan memetakan ulang ID lampiran bab dan Codex
 ketika proyek diimpor. Cadangan lama yang tidak memiliki draf tetap terbaca.
 
 Versi 12 mulai menyimpan `novelNotes` pada backup workspace dan ekspor proyek.
@@ -133,7 +133,7 @@ Teks naskah, isi pesan, judul, dan slug kategori dipertahankan sebagai string.
 | `codexCovers` | Satu pasangan sampul dan thumbnail per `codexId` di proyek yang sama. Cadangan lengkap menyimpan data URL dan hash untuk kedua varian. |
 | `bible`, `aiActions`, `glossary` | Aturan cerita, prompt, dan istilah milik proyek. `bible.key` dan `codexCategories.slug` unik dalam proyek masing-masing. |
 | `timeline`, `relationships` | Peristiwa dapat merujuk ke bab dan daftar ID Codex. Relasi merujuk ke dua ID Codex melalui `sourceId` dan `targetId`. |
-| `chatSessions`, `plotPromises` | Pesan, batas keluaran per sesi opsional (`maxOutputTokens`, bilangan bulat positif), tautan bab aktif, target Workshop `entry:<id>`, serta janji plot dengan referensi bab/Codex opsional. `messages[].requestSnapshot` bersifat opsional dan menyimpan judul bab, cuplikan dan nama lampiran sebagai teks. `draft` opsional menyimpan teks, revisi, dan ID lampiran Codex yang dipetakan ulang saat impor proyek. |
+| `chatSessions`, `plotPromises` | Pesan, batas keluaran per sesi opsional (`maxOutputTokens`, bilangan bulat positif), tautan bab aktif, target Workshop `entry:<id>`, serta janji plot dengan referensi bab/Codex opsional. `messages[].requestSnapshot` dapat menyimpan judul, cuplikan dan status bab rujukan, nama lampiran, serta ringkasan Linimasa. `sentContext` dan `continuationContext` pada balasan menyimpan rincian bahan yang dikirim sebagai teks. `draft` menyimpan teks, revisi, dan ID lampiran bab dan Codex yang dipetakan ulang saat impor proyek. Field bab rujukan bersifat opsional agar cadangan lama tetap terbaca. |
 | `maps`, `mapMarkers` | Dimensi peta dalam piksel dan gambar inline untuk ekspor lengkap. Penanda memakai koordinat relatif 0–1 dengan `mapId`, `linkedMapId`, dan `codexId` sesuai jenis relasinya. Bentuk rute opsional disimpan di `meta.routeStyle` (`straight` atau `curved`), dengan lurus sebagai bawaan untuk data lama. Pilihan tampilkan titik antara disimpan di `meta.showIntermediatePoints` (boolean opsional). |
 | `continuityTriage` | Status temuan kontinuitas. `findingId` unik dalam proyek dan ID yang termuat di dalamnya diremap ketika mengimpor. |
 

@@ -172,11 +172,30 @@ export interface ConsistencyFinding {
 
 export type SessionMode = 'prose-review' | 'plot-check' | 'brainstorm';
 
+export interface ChatChapterReference {
+  title: string;
+  text?: string;
+  status?: 'truncated' | 'empty' | 'limit' | 'unavailable';
+}
+
 export interface ChatRequestSnapshot {
   message?: string;
   chapterContext?: string;
   chapterTitle?: string;
+  chapterReferences?: ChatChapterReference[];
   loreNames?: string[];
+  timelineContext?: string;
+}
+
+export interface ChatSentContext {
+  provider: string;
+  model: string;
+  bible: string;
+  codex: string;
+  relationship: string;
+  history: { role: 'user' | 'model'; text: string }[];
+  manuscript?: string;
+  message?: string;
 }
 
 export interface ChatMessage {
@@ -190,11 +209,14 @@ export interface ChatMessage {
   isError?: boolean;
   /** Isi konteks dan lampiran pada saat pesan pengguna dikirim. */
   requestSnapshot?: ChatRequestSnapshot;
+  sentContext?: ChatSentContext;
+  continuationContext?: ChatSentContext;
 }
 
 export interface ChatSessionDraft {
   input: string;
   attachedCodexIds: number[];
+  attachedChapterIds?: number[];
   revision: string;
 }
 

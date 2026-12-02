@@ -241,6 +241,11 @@ export async function callProxy(provider: string, params: AIRenderParams, apiKey
   }
 
   try {
+    params.onRequestAccepted?.({
+      provider,
+      model: body.model,
+      history: history.map(item => ({ role: item.role === 'model' ? 'model' : 'user', text: historyText(item) })),
+    });
     let usageData: AIUsage | null = null;
 
     if (params.stream) {

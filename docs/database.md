@@ -270,7 +270,7 @@ format v12 menyimpan catatan, dan impor proyek memetakan ulang setiap tautan bab
   - `smartAutoEnabled` | `boolean` | Ya | `true` | Otomatis injeksi konteks relevan
   - `kind` | `'studio'|'scribble'|'workshop'` | Ya | `'studio'` | Jenis workspace chat
   - `workshopKey` | `string` | Ya | `undefined` | Kunci entri lokakarya (`entry:<id>` / `new:<name>`)
-- **Relasi:** `projectId` menunjuk ke proyek, `chapterId` dan `activeChapterId` ke bab, serta `draft.attachedCodexIds[]` ke entri Codex di proyek sesi. Penghapusan entri melepas lampiran dan mempertahankan teks draf.
+- **Relasi:** `projectId` menunjuk ke proyek, `chapterId`, `activeChapterId`, dan `draft.attachedChapterIds[]` ke bab, serta `draft.attachedCodexIds[]` ke entri Codex di proyek sesi. Penghapusan sumber melepas lampiran dari draf. Cuplikan yang sudah masuk riwayat disimpan sebagai teks.
 - **Index penting:** `++id`, `projectId`, `chapterId`, `activeChapterId`, `lastMessageAt`
 - **File migration terkait:** `src/db.ts` (v11, v13, v14)
 

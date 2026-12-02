@@ -2,12 +2,12 @@ import { expect, it, vi } from 'vitest';
 import type { CodexEntry } from '@/src/types';
 import { resolveContextBuilder } from '@/src/services/ai/context';
 import { readChapterList } from '@/src/services/chapterQueries';
-import { getRelevantContext } from '@/src/services/contextEngine';
+import { getRelevantBibleRules, getRelevantContext } from '@/src/services/contextEngine';
 
 vi.mock('@/src/services/chapterQueries', () => ({ readChapterList: vi.fn() }));
 vi.mock('@/src/services/contextEngine', () => ({
   getRelevantContext: vi.fn((_text: string, entries: CodexEntry[]) => Promise.resolve(entries)),
-  getRelevantBibleRules: () => Promise.resolve([]),
+  getRelevantBibleRules: vi.fn(() => Promise.resolve([])),
 }));
 
 const entries: CodexEntry[] = [{
@@ -42,6 +42,22 @@ it.each([true, false])('uses the chapter state and excludes private fields (cach
   expect(prompt).toContain('Kondisi: Terluka');
   expect(prompt).toContain('Asal: Pesisir');
   expect(prompt).not.toMatch(/Pulih|Label pribadi|SANDI PRIBADI|RIWAYAT PRIBADI|TERHAPUS/);
+});
+
+it.each([true, false])('reports the story material actually rendered in the request (cache %s)', async useCaching => {
+  setChapterOrder();
+  const rules = [{ id: 1, projectId: 1, key: 'Kronologi', instruction: 'Karakter pulih setelah pengobatan.' }];
+  if (!useCaching) vi.mocked(getRelevantBibleRules).mockResolvedValueOnce(rules);
+  const onSources = vi.fn();
+  const context = await resolveContextBuilder(useCaching, 'balanced', rules, entries,
+    [{ projectId: 1, sourceId: 1, targetId: 1, type: 'alias', description: 'Nama lama Raka.' }], 'Raka', { chapterId: 42 }, onSources);
+  const sources = onSources.mock.calls[0][0];
+  const prompt = context.contextBlock ?? context.cachedContext?.join('\n');
+  expect(sources.bible).toContain('Karakter pulih setelah pengobatan.');
+  expect(sources.codex).toContain('Kondisi: Terluka');
+  expect(sources.relationship).toContain('Raka (alias) -> Raka');
+  expect(Object.values(sources).every(text => typeof text === 'string' && prompt?.includes(text))).toBe(true);
+  expect(sources.codex).not.toContain('RIWAYAT PRIBADI');
 });
 
 it('includes chronological history for an audit and omits detached and private notes', async () => {

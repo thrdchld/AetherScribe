@@ -185,7 +185,10 @@ Untuk menjaga antarmuka penulisan tetap mulus (60 FPS) tanpa terblokir (*zero UI
 - Pertanyaan penulis disimpan sebelum panggilan AI.
   Penyimpanan pertanyaan dan pengosongan draf terjadi dalam satu transaksi
   IndexedDB, dengan pemeriksaan revisi agar perubahan draf berikutnya tetap
-  tersedia. ID lampiran dibatasi pada entri Codex dalam proyek sesi.
+  tersedia. ID lampiran bab dan Codex dibatasi pada proyek sesi. Cuplikan
+  dari bab rujukan dipilih dengan worker saat pengiriman. Snapshot pertanyaan
+  menyimpan judul, teks, dan status tiap rujukan untuk ditampilkan dan dipakai
+  ulang saat mengulang atau melanjutkan giliran.
 - Jika aliran Diskusi AI putus setelah mengirim teks, dispatcher mengakhiri
   percobaan agar penulis dapat melanjutkan balasan yang tersimpan. Sambungan
   baru diterapkan pada pesan asal setelah sukses disimpan.
@@ -193,6 +196,15 @@ Untuk menjaga antarmuka penulisan tetap mulus (60 FPS) tanpa terblokir (*zero UI
   pengiriman, regenerasi, dan kelanjutan. Instruksi jawaban per mode berada
   di `systemInstruction` dan terpisah dari `cachedContext`. Nova dan
   Lokakarya memakai instruksi chat umum.
+- Lampiran Linimasa di mode Plot & Konsistensi dibentuk saat pengiriman
+  oleh `buildTimelineSummary`, disimpan sebagai teks di snapshot pertanyaan,
+  dan dikirim pada pesan pengguna. Teks lampiran dipakai ulang saat
+  memulihkan atau melanjutkan giliran itu.
+- Pada Diskusi AI, penyusun konteks mengambil teks sumber dari hasil format
+  yang dipakai untuk prompt. Setelah menerima respons sukses dari proxy, klien
+  mencatat penyedia, model, dan potongan riwayat yang benar-benar dikirim.
+  Rincian disimpan pada balasan yang sesuai. Lampiran asli tetap disimpan pada
+  pertanyaan, dan sambungan terakhir punya rincian tersendiri.
 - Diskusi AI tetap terpasang setelah dibuka pada proyek aktif, sehingga stream
   dan penyimpanan tetap berjalan saat panel disembunyikan. Di Diskusi AI,
   buffer, status, dan kunci pembatalan masing-masing memakai ID sesi asal.

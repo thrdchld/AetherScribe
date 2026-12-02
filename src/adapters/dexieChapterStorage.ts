@@ -18,11 +18,12 @@ async function access<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-export function readEarlierChapterSummaries(projectId: number, beforeOrder: number) {
+export function readEarlierChapterSummaries(projectId: number, beforeOrder: number, excludeChapterIds: readonly number[] = []) {
   return access(async () => {
+    const excluded = new Set(excludeChapterIds);
     const summaries: { order: number; title: string; summary: string }[] = [];
     await db.chapters.where('projectId').equals(projectId).each(chapter => {
-      if (chapter.order < beforeOrder && chapter.summary?.trim()) {
+      if (chapter.order < beforeOrder && !excluded.has(chapter.id!) && chapter.summary?.trim()) {
         summaries.push({ order: chapter.order, title: chapter.title, summary: chapter.summary });
       }
     });

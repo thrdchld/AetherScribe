@@ -8,6 +8,7 @@ import { compareEvents } from '@/src/lib/timelinePeriods';
 import { formatDateRange } from '@/src/lib/worldCalendar';
 
 const MAX_SUMMARY_CHARS = 6000; // batasi agar tak membengkak token konteks
+export const TIMELINE_ATTACHMENT = '@linimasa';
 
 /**
  * Membangun ringkasan kronologis timeline (urut tanggal, lalu urutan manual) sebagai teks

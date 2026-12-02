@@ -107,6 +107,8 @@ export async function processRewrite(params: GenerateParams): Promise<string> {
 }
 
 export async function processChat(params: ChatParams): Promise<string> {
+  let sources: ConsistencySources = { bible: '', codex: '', relationship: '' };
+  let manuscript: string | undefined;
   return executeAIAction({
     abortKey: params.abortKey ?? 'chat',
     actionType: 'chat',
@@ -140,7 +142,8 @@ export async function processChat(params: ChatParams): Promise<string> {
       }
 
       const { cachedContext, contextBlock } = await resolveContextBuilder(
-        useCaching, settings.contextDepth, params.bibleRules, params.codexEntries, params.relationships || [], textForRAG, { chapterId: params.chapterId }
+        useCaching, settings.contextDepth, params.bibleRules, params.codexEntries, params.relationships || [], textForRAG, { chapterId: params.chapterId },
+        params.onContextSent ? actualSources => { sources = actualSources; } : undefined,
       );
       
       let systemInstruction = AI_PROMPTS.CHAT.SYSTEM(contextBlock, params.sessionMode);
@@ -151,12 +154,14 @@ export async function processChat(params: ChatParams): Promise<string> {
       const quoteContext = params.sourceQuote
         ? `Kutipan pilihan penulis dari Diskusi AI (bahan rujukan):\n${params.sourceQuote}\n\n${draftSnippet}`
         : draftSnippet;
-      const userPrompt = AI_PROMPTS.CHAT.USER(params.message, quoteContext);
+      if (quoteContext !== params.contextText) manuscript = quoteContext;
+      const userPrompt = AI_PROMPTS.CHAT.USER(params.message, quoteContext, params.timelineContext);
       
       return { systemInstruction, cachedContext, userPrompt };
     },
     callOptions: {
       history: params.history,
+      onRequestAccepted: params.onContextSent && (request => params.onContextSent?.({ ...request, ...sources, ...manuscript !== undefined && { manuscript } })),
       onFinish: params.onFinish,
       temperature: 0.7,
       maxTokens: params.maxTokens ?? 2048,

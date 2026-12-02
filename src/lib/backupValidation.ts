@@ -92,6 +92,11 @@ const markerGeometry: Check = (v, p) => {
     }
   }
 };
+const chatSentContext = object({
+  provider: text, model: text, bible: text, codex: text, relationship: text,
+  history: array(object({ role: choice('user', 'model'), text })),
+}, { manuscript: text, message: text });
+
 const backupSchemas = {
   projects: object({ id, name: text, description: text, createdAt: nonnegative, lastOpened: nonnegative }, {
     wordGoal: nonnegative, dailyGoal: nonnegative, lastWordCount: nonnegative, lastWordCountDate: text,
@@ -120,11 +125,15 @@ const backupSchemas = {
   chatSessions: object({ id, projectId: id, title: text, messages: array(object({ role: choice('user', 'model'), content: text, timestamp: nonnegative }, {
     id: text, isActionable: bool, isWelcome: bool, isError: bool,
     finishStatus: choice('complete', 'length', 'provider-stop', 'interrupted', 'stopped'),
-    requestSnapshot: object({}, { message: text, chapterContext: text, chapterTitle: text, loreNames: array(text) }),
+    requestSnapshot: object({}, {
+      message: text, chapterContext: text, chapterTitle: text, loreNames: array(text), timelineContext: text,
+      chapterReferences: array(object({ title: text }, { text, status: choice('truncated', 'empty', 'limit', 'unavailable') })),
+    }),
+    sentContext: chatSentContext, continuationContext: chatSentContext,
   })), lastMessageAt: nonnegative }, {
     chapterId: id, activeChapterId: id, mode: choice('prose-review', 'plot-check', 'brainstorm'), smartAutoEnabled: bool, maxOutputTokens: id,
     kind: choice('studio', 'scribble', 'workshop'), workshopKey: text,
-    draft: object({ input: text, attachedCodexIds: array(id), revision: text }),
+    draft: object({ input: text, attachedCodexIds: array(id), revision: text }, { attachedChapterIds: array(id) }),
   }),
   codexCategories: object({ id, projectId: id, slug: text, label: text, icon: text, color: text, order: nonnegative }, { fields }),
   plotPromises: object({ id, projectId: id, title: text, status: choice('open', 'paid', 'abandoned'), createdAt: nonnegative, updatedAt: nonnegative }, {
@@ -264,6 +273,9 @@ export function validateBackup(backup: unknown, scope?: BackupScope): asserts ba
     }
     for (const key of ['sourceId', 'targetId', 'codexId', 'payoffCodexId']) ref(row, key, codex, table);
     if (table === 'chatSessions') {
+      for (const chapterId of row.draft?.attachedChapterIds ?? []) {
+        ref({ projectId: row.projectId, chapterId }, 'chapterId', chapters, 'chatSessions.draft');
+      }
       for (const codexId of row.draft?.attachedCodexIds ?? []) {
         ref({ projectId: row.projectId, codexId }, 'codexId', codex, 'chatSessions.draft');
       }

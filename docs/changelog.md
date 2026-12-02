@@ -11,6 +11,16 @@ Pilihan bab di Gaya Prosa mengikuti daftar bab proyek. Memilih bab yang belum te
 
 ## 2026-12-02
 
+- Kolom obrolan Diskusi AI menampilkan semua lampiran dalam satu area dan menempatkan tombol kirim pada baris kontrol yang sama di desktop dan ponsel. Tooltip rincian token mengikuti tema aktif.
+
+- Diskusi AI dapat menyertakan cuplikan beberapa bab rujukan per pertanyaan. Pilihan tersimpan dalam draf, dan Konteks permintaan menampilkan cuplikan serta status cakupan tiap bab.
+
+- Diskusi AI menampilkan bahan yang dikirim ke model lewat Konteks permintaan. Satu dropdown memilih bab dan bisa menyertakan cuplikan atau ringkasan per pesan. Status cuplikan tampil di sebelah nama bab.
+
+- Mode Plot & Konsistensi meminta AI membuka penilaian dengan satu status yang didukung bukti dan menanyakan fakta penentu ketika bukti belum cukup.
+
+- Mode Plot & Konsistensi di Diskusi AI dapat melampirkan Linimasa per pertanyaan, menampilkan teks yang dikirim, dan memakai lampiran yang sama saat balasan dicoba ulang atau dilanjutkan.
+
 - Buku Cerita menyembunyikan aturan tambahan kosong, termasuk isian lama seperti “Tone”. Jika aturan terakhir dikosongkan lalu disimpan, bagiannya ikut hilang.
 
 - Pratinjau Cek AI menghitung isian Buku Cerita yang berisi nilai dan menyediakan tautan ke sumbernya. Di Buku Cerita, aturan tambahan dari proyek atau impor dapat dibaca dan dikoreksi.

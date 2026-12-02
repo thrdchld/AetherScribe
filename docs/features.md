@@ -485,8 +485,10 @@ peristiwa sekali per periode yang dicakup.
   Penulis bisa meminta bahasa lain. **Review Prosa** mengutip bagian yang
   dikritik, menjelaskan efeknya bagi pembaca, dan memberi satu contoh revisi
   bila berguna. AI meminta cuplikan bila diperlukan. **Plot & Konsistensi**
-  menyebut sumber tiap temuan dan menjelaskan bukti yang masih perlu diperiksa
-  untuk dugaan. **Tanya Bebas** memakai format sesuai pertanyaan dan menandai
+  meminta AI membuka penilaian konsistensi dengan **Konsisten**, **Kontradiksi**,
+  atau **Belum bisa dipastikan**, lalu memberi sumber yang mendukung statusnya.
+  Saat bukti kurang, AI diminta menyebut fakta yang perlu diperiksa. Pertanyaan
+  plot terbuka memakai format sesuai kebutuhan. **Tanya Bebas** menandai
   ide baru sebagai usulan. Sesi lama tanpa mode memakai **Tanya Bebas**.
 - Balasan Diskusi AI berjalan saat penulis berpindah ke panel lain dalam proyek
   yang sama. Setelah selesai, balasan tersimpan di percakapan asal. Kembali ke
@@ -516,9 +518,31 @@ peristiwa sekali per periode yang dicakup.
   **Kembali** membuka sesi Diskusi AI yang sama.
 - **Lampirkan Lore** menampilkan nama lengkap entri Codex yang dipilih. Klik
   lampiran di draf untuk melepasnya. Smart Auto memilih cuplikan dari pertanyaan
-  dan bab saat penulis menekan **Kirim**. Buka **Konteks permintaan** di bawah
-  pertanyaan untuk melihat judul dan teks bab yang digunakan. **Buat Ulang**
-  dan **Coba Lagi** memakai cuplikan dan lampiran yang tersimpan pada pesan asal.
+  dan bab saat penulis menekan **Kirim**. **Umum · tanpa bab terpilih** memulai
+  dari konteks proyek dan percakapan. Dropdown bab menunjukkan apakah cuplikan
+  otomatis aktif, belum disertakan, atau dilampirkan untuk pesan saat ini.
+  Untuk sekali kirim, pilih bab dari dropdown lalu pilih **Sertakan cuplikan
+  untuk pesan ini** atau **Sertakan ringkasan untuk pesan ini** jika tersedia.
+  Mengganti bab melepas lampiran bab untuk pesan yang belum dikirim.
+  **Buat Ulang** dan **Coba Lagi** memakai cuplikan dan lampiran yang tersimpan
+  pada pesan asal.
+- Cuplikan aktif, bab rujukan, entri Codex, dan Linimasa tampil di satu area
+  lampiran di bawah pertanyaan. Lepas lampiran dari chip terkait. Baris kontrol
+  menempatkan pilihan bab dan tombol kirim pada baris yang sama.
+- **Tambah bab rujukan** pada dropdown yang sama memungkinkan kamu memilih
+  beberapa bab untuk satu pertanyaan. Pilihan tersimpan bersama draf. Sistem
+  mengambil cuplikan relevan dari bab pilihan dalam urutan naskah, hingga
+  3.000 karakter per bab dan 12.000 karakter total untuk bab rujukan. Saat bab
+  aktif juga dipilih sebagai rujukan, cuplikan rujukan menggantikan konteks
+  Smart Auto dari bab aktif. Konteks permintaan menampilkan cuplikan tiap bab
+  dan menandai bab yang dipotong, kosong, atau melewati batas.
+- Buka **Konteks permintaan** di pertanyaan yang sudah menerima respons untuk
+  melihat penyedia, model, cuplikan atau ringkasan bab, rujukan yang dilampirkan,
+  Codex, Buku Cerita, relasi, Linimasa, dan riwayat yang ikut dikirim.
+  Rincian mengikuti hasil seleksi dan batas ukuran saat permintaan dikirim.
+  Riwayat lama tetap menampilkan cuplikan dan lampiran yang sempat tersimpan.
+  **Konteks sambungan terakhir** tersedia pada balasan yang dilanjutkan.
+- Di mode **Plot & Konsistensi**, buka **Lampirkan Lore → Lampirkan Linimasa** untuk menyertakan ringkasan peristiwa proyek sampai 6.000 karakter pada satu pertanyaan. Lampiran berlaku juga pada percakapan umum. Lepas melalui chip **Linimasa**. Bagian **Linimasa** di **Konteks permintaan** menampilkan teks yang dikirim dan dipakai kembali saat **Buat Ulang**, **Coba Lagi**, atau melanjutkan jawaban itu.
 
 ---
 

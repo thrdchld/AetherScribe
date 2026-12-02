@@ -31,7 +31,7 @@ export function AIAssistantPanel({ isVisible }: { isVisible: boolean }) {
   , [activeSessionId]);
   const activeSession = loadedSession?.id === activeSessionId && loadedSession.projectId === projectId
     ? loadedSession : undefined;
-  const { draft, input, attachedCodexIds, setInput, setAttachedCodexIds, markSent } = useAssistantDraft(activeSession);
+  const { draft, input, attachedCodexIds, attachedChapterIds, setInput, setAttachedCodexIds, setAttachedChapterIds, markSent } = useAssistantDraft(activeSession);
 
   const codexEntries = useOptimizedLiveQuery(() => 
     projectId ? db.codex.where('projectId').equals(projectId).toArray() : []
@@ -62,12 +62,14 @@ export function AIAssistantPanel({ isVisible }: { isVisible: boolean }) {
 
   useEffect(() => setIsMentionOpen(false), [activeSessionId, setIsMentionOpen]);
 
-  const isSmartAuto = activeSession?.smartAutoEnabled;
+  const isSmartAuto = activeSession?.smartAutoEnabled ?? false;
   const sessionChapterId = activeSession?.activeChapterId;
   const chapter = useChapter(sessionChapterId);
   const sessionChapter = chapter?.projectId === projectId ? chapter : undefined;
 
-  const contextPreview = useAssistantChunkEngine(input, isVisible && isSmartAuto, isVisible ? sessionChapter : undefined, codexEntries);
+  const contextPreview = useAssistantChunkEngine(input,
+    isVisible && isSmartAuto && (sessionChapterId === undefined || !attachedChapterIds.includes(sessionChapterId)),
+    isVisible ? sessionChapter : undefined, codexEntries);
 
   const {
     showModeSelector,
@@ -115,7 +117,7 @@ export function AIAssistantPanel({ isVisible }: { isVisible: boolean }) {
       />
 
       <div className={cn(
-        "flex-1 flex flex-col relative",
+        "relative flex min-w-0 flex-1 flex-col",
         !activeSessionId ? "hidden lg:flex" : "flex"
       )}>
         {!activeSessionId ? (
@@ -160,6 +162,7 @@ export function AIAssistantPanel({ isVisible }: { isVisible: boolean }) {
             />
 
             <AssistantInputArea
+              canAttachTimeline={activeSession?.mode === 'plot-check'}
               isVisible={isVisible}
               activeSessionId={activeSessionId}
               isReady={!!activeSession && (!attachedCodexIds.length || codexEntries !== undefined)}
@@ -172,7 +175,10 @@ export function AIAssistantPanel({ isVisible }: { isVisible: boolean }) {
               provider={selectedProvider}
               messages={messages}
               sessionChapterId={sessionChapterId}
+              smartAutoEnabled={isSmartAuto}
               chapters={chapters}
+              attachedChapterIds={attachedChapterIds}
+              onToggleChapter={id => setAttachedChapterIds(ids => ids.includes(id) ? ids.filter(current => current !== id) : [...ids, id])}
               contextPreview={contextPreview}
               codexEntries={codexEntries}
               bibleRules={bibleRules}

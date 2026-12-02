@@ -1,4 +1,6 @@
-import { StoryBibleRule, CodexEntry, SessionMode } from '@/src/types';
+import { StoryBibleRule, CodexEntry, SessionMode, type ChatSentContext } from '@/src/types';
+
+type AcceptedChatRequest = Pick<ChatSentContext, 'provider' | 'model' | 'history'>;
 
 export type StreamFinishStatus = 'complete' | 'length' | 'provider-stop';
 
@@ -41,6 +43,7 @@ export interface AIRenderParams {
   onFinish?: (status: StreamFinishStatus) => void;
   onChunk?: (chunk: string) => void;
   onRetry?: (attempt: number, error: unknown, provider: string) => void;
+  onRequestAccepted?: (request: AcceptedChatRequest) => void;
 }
 
 export type SnippetMode = 'rewrite' | 'feedback';
@@ -91,6 +94,8 @@ export interface ChatParams {
   maxTokens?: number;
   message: string;
   sourceQuote?: string;
+  timelineContext?: string;
+  onContextSent?: (context: ChatSentContext) => void;
   history: { role: 'user' | 'model', parts: { text: string }[] }[];
   bibleRules: StoryBibleRule[];
   codexEntries: CodexEntry[];

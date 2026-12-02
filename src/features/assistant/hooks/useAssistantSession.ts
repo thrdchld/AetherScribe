@@ -5,7 +5,9 @@ import { sessionOutput } from '@/src/lib/chatOutputLimit';
 import { useToast } from '@/src/hooks/useToast';
 import { useChatSession } from '@/src/hooks/useChatSession';
 import { formatCodexLore, resolveLoreTags } from '@/src/lib/loreUtils';
-import { prepareAssistantContext } from '@/src/features/assistant/hooks/useAssistantChunkEngine';
+import { chapterAttachmentType, prepareAssistantContext, prepareChapterReferences } from '@/src/features/assistant/hooks/useAssistantChunkEngine';
+import { buildTimelineSummary, TIMELINE_ATTACHMENT } from '@/src/lib/timelineSummary';
+import { readChapterList } from '@/src/services/chapterQueries';
 import { SessionMode, CodexEntry, StoryBibleRule, ChatMessage, ChatSession, ChatSessionDraft } from '@/src/types';
 
 export function useAssistantSession({
@@ -158,24 +160,48 @@ export function useAssistantSession({
   const handleSend = async () => {
     const textToSend = draft?.input ?? '';
     if ((!textToSend.trim() && !attachedCodexEntries.length) || isLoading || !sessionReady || !activeSessionId) return;
-    const resolved = resolveLoreTags(textToSend, codexEntries, bibleRules);
+    const attachTimeline = activeSession?.mode === 'plot-check' && textToSend.split(/\s+/).includes(TIMELINE_ATTACHMENT);
+    const question = attachTimeline ? textToSend.replace(/(^|\s)@linimasa(?=\s|$)/g, '$1').trim() : textToSend;
+    if (!question.trim() && attachTimeline) {
+      toast.error('Tulis pertanyaan yang ingin diperiksa dengan Linimasa.');
+      return;
+    }
+    const resolved = resolveLoreTags(question, codexEntries, bibleRules);
     const loreNames = attachedCodexEntries.map(entry => entry.name);
+    const attachedChapterIds = draft?.attachedChapterIds ?? [];
     const message = [resolved, ...attachedCodexEntries.map(formatCodexLore)].filter(Boolean).join('\n');
     try {
-      const title = textToSend.trim() || loreNames.join(', ');
+      const title = question.trim() || loreNames.join(', ');
       const newTitle = title.substring(0, 40) + (title.length > 40 ? '...' : '');
-      await sendMessage(textToSend, undefined, {
+      await sendMessage(question, undefined, {
         prepare: async signal => {
           const session = await db.chatSessions.get(activeSessionId);
           if (!session || session.projectId !== projectId) throw new Error('Percakapan tidak ditemukan.');
-          const context = await prepareAssistantContext(textToSend, session.projectId, session.activeChapterId, session.smartAutoEnabled, codexEntries, signal);
+          const activeId = session.activeChapterId;
+          const activeIsReference = activeId !== undefined && attachedChapterIds.includes(activeId) && !chapterAttachmentType(question);
+          const context = await prepareAssistantContext(question, session.projectId, activeIsReference ? undefined : activeId,
+            session.smartAutoEnabled, codexEntries, signal, attachedChapterIds);
+          const chapterReferences = await prepareChapterReferences(question, session.projectId, attachedChapterIds, codexEntries, signal);
+          let timelineContext: string | undefined;
+          if (attachTimeline) {
+            const [events, chapters, project] = await Promise.all([
+              db.timeline.where('projectId').equals(session.projectId).toArray(),
+              readChapterList(session.projectId),
+              db.projects.get(session.projectId),
+            ]);
+            timelineContext = buildTimelineSummary(events, chapters, codexEntries, project?.calendar);
+            if (!timelineContext) throw new Error('Linimasa proyek belum berisi peristiwa. Tambahkan peristiwa atau hapus lampiran @linimasa.');
+          }
+          signal.throwIfAborted();
           return {
             chapterId: session.activeChapterId,
             snapshot: {
-              ...(message !== textToSend && { message }),
+              ...(message !== question && { message }),
               chapterContext: context?.context ?? '',
               ...(context && { chapterTitle: context.chapterTitle }),
+              ...(chapterReferences.length > 0 && { chapterReferences }),
               ...(loreNames.length > 0 && { loreNames }),
+              ...(timelineContext && { timelineContext }),
             },
           };
         },

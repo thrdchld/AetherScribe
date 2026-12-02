@@ -69,20 +69,21 @@ export function buildCachedContextSegments(bibleRules: StoryBibleRule[], codexEn
   ];
 }
 
-export function buildContextBlock(rules: StoryBibleRule[], codex: CodexEntry[], relationships: Relationship[] = [], depth: ContextDepth = 'balanced', formatDetails?: FormatDetails): string {
+export function buildContextBlock(rules: StoryBibleRule[], codex: CodexEntry[], relationships: Relationship[] = [], depth: ContextDepth = 'balanced', formatDetails?: FormatDetails, onSources?: (sources: ConsistencySources) => void): string {
   // If depth is minimal, we only include the most core rules and no lore
   if (depth === 'minimal') {
     // Premis + Tema mengarahkan AI jauh lebih kuat daripada Judul; Judul sengaja
     // TIDAK disertakan di mode minimal (nyaris tak berguna untuk generasi).
     const coreKeys = ['__CORE_PREMISE__', '__GENRES__', '__TONES__', '__POV__', '__THEMES__'];
     const bible = formatBibleBlock(rules.filter(r => coreKeys.includes(r.key)));
+    onSources?.({ bible, codex: '', relationship: '' });
 
     return bible ? `CORE RULES:\n${bible}` : '';
   }
 
-  const bible = formatBibleBlock(rules) || 'No specific rules set.';
+  const bible = formatBibleBlock(rules);
 
-  let lore = 'No specific lore relevant to this passage.';
+  let sentLore = '';
   let graph = '';
 
   if (codex.length > 0) {
@@ -120,9 +121,7 @@ export function buildContextBlock(rules: StoryBibleRule[], codex: CodexEntry[], 
       }
     });
 
-    if (loreParts.length > 0) {
-      lore = loreParts.join('\n');
-    }
+    sentLore = loreParts.join('\n');
 
     // Build Relationship Graph (Graph-RAG format), hanya relasi yang menyentuh codex relevan.
     if (relationships && relationships.length > 0) {
@@ -133,7 +132,9 @@ export function buildContextBlock(rules: StoryBibleRule[], codex: CodexEntry[], 
     }
   }
 
-  let block = `STORY BIBLE:\n${bible}\n\nCODEX LORE:\n${lore}${graph}`;
+  onSources?.({ bible, codex: sentLore, relationship: graph.replace(/^\n\nRELATIONSHIP GRAPH:\n/, '') });
+  const lore = sentLore || 'No specific lore relevant to this passage.';
+  const block = `STORY BIBLE:\n${bible || 'No specific rules set.'}\n\nCODEX LORE:\n${lore}${graph}`;
   return block;
 }
 
@@ -162,7 +163,7 @@ export async function resolveContextBuilder(
         return current?.projectId === match.projectId ? [current] : [];
       });
       const relevantRules = await getRelevantBibleRules(ragTargetText, rules);
-      return { contextBlock: buildContextBlock(relevantRules, relevantCodex, rels, depth, formatDetails) };
+      return { contextBlock: buildContextBlock(relevantRules, relevantCodex, rels, depth, formatDetails, onSources) };
     } else {
       const kbSegments = buildCachedContextSegments(rules, codex, rels, formatDetails, onSources);
       return { contextBlock: kbSegments.join('\n\n') };

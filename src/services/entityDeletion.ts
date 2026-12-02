@@ -13,9 +13,13 @@ async function removeChapterReferences(chapterIds: number[]) {
   await db.snapshots.where('chapterId').anyOf(chapterIds).filter(row => row.orphaned !== true).delete();
   await db.sceneEmbeddings.where('chapterId').anyOf(chapterIds).delete();
   await db.timeline.filter(r => pointsToTarget(r.chapterId)).modify(r => { delete r.chapterId; });
-  await db.chatSessions.filter(r => pointsToTarget(r.chapterId) || pointsToTarget(r.activeChapterId)).modify(r => {
+  await db.chatSessions.filter(r => pointsToTarget(r.chapterId) || pointsToTarget(r.activeChapterId) ||
+    r.draft?.attachedChapterIds?.some(pointsToTarget) === true).modify(r => {
     if (pointsToTarget(r.chapterId)) delete r.chapterId;
     if (pointsToTarget(r.activeChapterId)) delete r.activeChapterId;
+    if (r.draft?.attachedChapterIds?.some(pointsToTarget)) {
+      r.draft.attachedChapterIds = r.draft.attachedChapterIds.filter(id => !targets.has(id));
+    }
   });
   await db.plotPromises.filter(r => pointsToTarget(r.plantedChapterId)).modify(r => { delete r.plantedChapterId; });
 }
