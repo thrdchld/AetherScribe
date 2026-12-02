@@ -437,7 +437,7 @@ peristiwa sekali per periode yang dicakup.
   Flow tidak menimpa warna.
 
 ## Heatmap Tensi & Pacing
-- **Deskripsi:** Grafik heatmap visual untuk memantau ritme ketegangan cerita bab demi bab, membandingkan tensi deklarasi penulis dengan estimasi rasio dialog otomatis.
+- **Deskripsi:** Grafik heatmap visual untuk memantau ritme ketegangan cerita bab demi bab, dengan nilai pilihan penulis atau perkiraan dari panjang kalimat, dialog, dan tanda baca. Kartu Pola antar bab membuka bab pertama dalam rangkaian. Cara menggunakan menautkan contoh revisi di Panduan.
 - **File terkait:** `src/features/consistency/components/PacingHeatmapPanel.tsx`, `src/lib/pacingHeatmap.ts`
 - **Tabel DB:** `chapters` (`tension`)
 - **Endpoint:** Tidak ada (lokal)

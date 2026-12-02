@@ -4,6 +4,8 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ---
 
+Heatmap memperjelas asal nilai tensi, menjelaskan pola antar bab, dan menautkan panduan membaca grafik.
+
 Pilihan bab di Gaya Prosa mengikuti daftar bab proyek. Memilih bab yang belum tercakup memperbarui laporan otomatis. Gaya Prosa menampilkan lima temuan per langkah, dengan pilihan seluruh naskah atau satu bab dan batas 40 temuan untuk masing-masing pilihan. Panel mendahulukan pengulangan berdekatan dan menyediakan panduan membaca hasil.
 
 

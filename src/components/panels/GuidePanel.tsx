@@ -12,7 +12,7 @@ import {
   featureMatches, smallMatches, type Feature, type CatId,
 } from './guide/guideContent';
 
-export function GuidePanel({ initialTopic }: { initialTopic?: 'promises' | 'continuity' | 'consistency' | 'prose' }) {
+export function GuidePanel({ initialTopic }: { initialTopic?: 'promises' | 'continuity' | 'consistency' | 'prose' | 'heatmap' }) {
   const [cat, setCat] = useState<CatId>(initialTopic ? 'analysis' : 'all');
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(initialTopic ? [initialTopic] : []));

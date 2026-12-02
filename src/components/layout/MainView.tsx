@@ -57,14 +57,14 @@ export function MainView() {
   const { viewMode: requestedMode, activeChapterId, chapterSelectionState, retryFirstChapter, workshopTarget, setViewMode } = useNavigation();
   const viewMode = normalizeViewMode(requestedMode, !!workshopTarget);
   const [discussionProjectId, setDiscussionProjectId] = useState<number | null>(null);
-  const [guideOrigin, setGuideOrigin] = useState<{ projectId: number; topic: 'continuity' | 'promises' | 'consistency' | 'prose' } | null>(null);
+  const [guideOrigin, setGuideOrigin] = useState<{ projectId: number; topic: 'continuity' | 'promises' | 'consistency' | 'prose' | 'heatmap' } | null>(null);
   const guideTopic = viewMode === 'guide' && guideOrigin?.projectId === projectId ? guideOrigin?.topic : undefined;
   const [bibleFromCheck, setBibleFromCheck] = useState<number | null>(null);
   const reviewingBible = viewMode === 'bible' && projectId != null && bibleFromCheck === projectId;
   useEffect(() => {
     if (!reviewingBible) setBibleFromCheck(null);
   }, [reviewingBible]);
-  const openGuide = (topic: 'continuity' | 'promises' | 'consistency' | 'prose') => {
+  const openGuide = (topic: 'continuity' | 'promises' | 'consistency' | 'prose' | 'heatmap') => {
     if (!projectId) return;
     setGuideOrigin({ projectId, topic });
     void setViewMode('guide');
@@ -296,7 +296,7 @@ export function MainView() {
           {viewMode === 'heatmap' && projectId && (
             <ViewContainer key="heatmap" className="z-20">
               <Suspense fallback={<LoadingFallback />}>
-                <PacingHeatmapPanel projectId={projectId} />
+                <PacingHeatmapPanel projectId={projectId} onOpenGuide={() => openGuide('heatmap')} />
               </Suspense>
             </ViewContainer>
           )}

@@ -24,6 +24,7 @@ import { cn } from '@/src/lib/utils';
 
 interface PacingHeatmapPanelProps {
   projectId: number;
+  onOpenGuide: () => void;
 }
 
 // Ramp "panas": tenang (biru) → tegang (merah). Konsisten light/dark.
@@ -37,7 +38,7 @@ const LEVEL_STYLES: Record<TensionLevel, { cell: string; solid: string; text: st
 
 const LEVELS: TensionLevel[] = [1, 2, 3, 4, 5];
 
-export function PacingHeatmapPanel({ projectId }: PacingHeatmapPanelProps) {
+export function PacingHeatmapPanel({ projectId, onOpenGuide }: PacingHeatmapPanelProps) {
   const { setActiveChapterId, setViewMode } = useNavigation();
 
   const chapters = usePlainChapters(projectId);
@@ -66,8 +67,14 @@ export function PacingHeatmapPanel({ projectId }: PacingHeatmapPanelProps) {
           Tensi &amp; Pacing
         </h1>
         <p className="text-slate-500 dark:text-slate-400 text-sm md:text-base max-w-2xl leading-relaxed">
-          Kurva naik-turun alur <span className="font-medium">seluruh manuskrip</span> untuk evaluasi makro — deteksi bagian yang <span className="font-medium">tegang terus-menerus</span> (pembaca jenuh) atau <span className="font-medium">melandai</span>. Alat menyarankan tensi dari sinyal prosa; Anda bisa menimpanya per bab. Sepenuhnya lokal — <span className="font-medium">tanpa AI, tanpa token</span>.
+          Setelah beberapa bab selesai, lihat di mana cerita terasa tenang dan di mana ketegangan bertahan. Pilih batang untuk membaca babnya.
         </p>
+        <details className="space-y-2 text-sm">
+          <summary className="cursor-pointer font-semibold">Cara menggunakan</summary>
+          <p>Baca grafik dari kiri ke kanan sesuai urutan bab. Batang yang lebih tinggi menunjukkan ketegangan yang lebih tinggi.</p>
+          <p>Di bagian Tensi per bab, pilih tingkat 1–5 untuk mencatat penilaianmu. Pilih Otomatis untuk kembali memakai perkiraan dari panjang kalimat, dialog, dan tanda baca.</p>
+          <button onClick={onOpenGuide} className="font-semibold text-indigo-600 underline">Baca panduan lengkap Heatmap</button>
+        </details>
       </header>
 
       {report === null ? (
@@ -86,7 +93,7 @@ export function PacingHeatmapPanel({ projectId }: PacingHeatmapPanelProps) {
               sub={report.peak ? TENSION_LABEL[report.peak.level] : undefined}
             />
             <StatCard
-              label="Masih otomatis"
+              label="Perkiraan dari teks"
               value={String(report.suggestedCount)}
               sub={report.suggestedCount === total ? 'semua bab' : `dari ${total}`}
             />
@@ -115,7 +122,7 @@ export function PacingHeatmapPanel({ projectId }: PacingHeatmapPanelProps) {
                   </div>
                 ))}
                 <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 dark:text-slate-500 sm:ml-auto">
-                  <Info size={12} /> Bar bergaris = tensi otomatis (belum disetel)
+                  <Info size={12} /> Batang bergaris: perkiraan dari teks. Batang polos: pilihanmu.
                 </span>
               </div>
             </div>
@@ -124,7 +131,7 @@ export function PacingHeatmapPanel({ projectId }: PacingHeatmapPanelProps) {
           {/* Peringatan pola */}
           {(report.plateaus.length > 0 || report.valleys.length > 0) && (
             <section className="space-y-3">
-              <h2 className="text-sm font-bold text-slate-700 dark:text-slate-300">Pola makro</h2>
+              <h2 className="text-sm font-bold text-slate-700 dark:text-slate-300">Pola antar bab</h2>
               <div className="space-y-2">
                 {report.plateaus.map((run, i) => (
                   <PatternCard
@@ -188,7 +195,7 @@ function TensionBar({ row, onOpen }: { row: TensionRow; onOpen: () => void }) {
   return (
     <button
       onClick={onOpen}
-      title={`Bab ${row.index + 1}: ${row.title || 'Tanpa judul'} — ${TENSION_LABEL[row.level]} (${row.score}/100)${row.suggested ? ' · otomatis' : ''}`}
+      title={`Bab ${row.index + 1}: ${row.title || 'Tanpa judul'} — ${TENSION_LABEL[row.level]} (${row.score}/100)${row.suggested ? ' · Perkiraan dari teks' : ' · Pilihanmu'}`}
       className="group relative flex-1 min-w-[10px] h-full flex flex-col justify-end rounded-t-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
     >
       <div
@@ -226,12 +233,12 @@ function PatternCard({ kind, run, onOpen }: { kind: 'plateau' | 'valley'; run: T
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-          {isPlateau ? 'Plateau tegang' : 'Lembah datar'} — Bab {from}–{to} ({run.length} bab)
+          Bab {from}–{to} sama-sama {isPlateau ? 'tegang' : 'tenang'}
         </p>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
           {isPlateau
-            ? 'Tensi tinggi tanpa jeda beberapa bab berturut-turut. Pertimbangkan momen tenang agar pembaca tak kelelahan.'
-            : 'Tensi rendah beberapa bab berturut-turut. Pertimbangkan konflik atau taruhan baru agar alur tak melandai.'}
+            ? 'Apakah tokoh masih berada dalam tekanan sepanjang rangkaian ini? Jika iya, ketegangan yang bertahan bisa sesuai dengan adegannya.'
+            : 'Apakah rangkaian ini memberi tokoh waktu untuk pulih? Baca kembali awalnya dan lihat apakah jedanya sesuai rencanamu.'}
         </p>
       </div>
       <button
@@ -239,7 +246,7 @@ function PatternCard({ kind, run, onOpen }: { kind: 'plateau' | 'valley'; run: T
         title="Buka bab awal rentang"
         className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/50 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors active:scale-95"
       >
-        Buka <ArrowUpRight size={12} />
+        Baca Bab {from} <ArrowUpRight size={12} />
       </button>
     </div>
   );
@@ -265,7 +272,7 @@ function ChapterTensionRow({
           </p>
           <p className={cn('text-[11px] font-semibold', LEVEL_STYLES[row.level].text)}>
             {TENSION_LABEL[row.level]}
-            {row.suggested && <span className="text-slate-400 dark:text-slate-500 font-normal"> · otomatis ({row.score})</span>}
+            <span className="text-slate-500 dark:text-slate-400 font-normal"> · {row.suggested ? 'Perkiraan dari teks' : 'Pilihanmu'}</span>
           </p>
         </div>
       </div>
@@ -273,6 +280,7 @@ function ChapterTensionRow({
       {/* Segmented control: Otomatis + 1–5 */}
       <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl shrink-0">
         <button
+          aria-pressed={row.suggested}
           onClick={() => onSet(undefined)}
           className={cn(
             'text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition-colors',
@@ -282,13 +290,14 @@ function ChapterTensionRow({
           )}
           title="Otomatis (saran dari sinyal prosa)"
         >
-          Auto
+          Otomatis
         </button>
         {LEVELS.map((lvl) => {
           const active = !row.suggested && row.level === lvl;
           return (
             <button
               key={lvl}
+              aria-pressed={active}
               onClick={() => onSet(lvl)}
               title={TENSION_LABEL[lvl]}
               className={cn(
