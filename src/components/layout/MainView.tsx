@@ -57,14 +57,14 @@ export function MainView() {
   const { viewMode: requestedMode, activeChapterId, chapterSelectionState, retryFirstChapter, workshopTarget, setViewMode } = useNavigation();
   const viewMode = normalizeViewMode(requestedMode, !!workshopTarget);
   const [discussionProjectId, setDiscussionProjectId] = useState<number | null>(null);
-  const [guideOrigin, setGuideOrigin] = useState<{ projectId: number; topic: 'continuity' | 'promises' | 'consistency' } | null>(null);
+  const [guideOrigin, setGuideOrigin] = useState<{ projectId: number; topic: 'continuity' | 'promises' | 'consistency' | 'prose' } | null>(null);
   const guideTopic = viewMode === 'guide' && guideOrigin?.projectId === projectId ? guideOrigin?.topic : undefined;
   const [bibleFromCheck, setBibleFromCheck] = useState<number | null>(null);
   const reviewingBible = viewMode === 'bible' && projectId != null && bibleFromCheck === projectId;
   useEffect(() => {
     if (!reviewingBible) setBibleFromCheck(null);
   }, [reviewingBible]);
-  const openGuide = (topic: 'continuity' | 'promises' | 'consistency') => {
+  const openGuide = (topic: 'continuity' | 'promises' | 'consistency' | 'prose') => {
     if (!projectId) return;
     setGuideOrigin({ projectId, topic });
     void setViewMode('guide');
@@ -288,7 +288,7 @@ export function MainView() {
           {viewMode === 'prose' && projectId && (
             <ViewContainer key="prose" className="z-20">
               <Suspense fallback={<LoadingFallback />}>
-                <ProseReportPanel projectId={projectId} />
+                <ProseReportPanel key={projectId} projectId={projectId} onOpenGuide={() => openGuide('prose')} />
               </Suspense>
             </ViewContainer>
           )}

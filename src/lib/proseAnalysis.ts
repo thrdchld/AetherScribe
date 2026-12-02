@@ -396,6 +396,7 @@ export interface ProseReport {
   totalLongSentences: number;
   echoWords: EchoWord[];
   proximityEchoes: ProximityEcho[];
+  chapterEchoes?: Record<number, ProximityEcho[]>;
   chapterCount: number;
 }
 
@@ -432,6 +433,16 @@ export function buildProseReport(
     totalLongSentences += r.metrics.longSentences;
   }
 
+  const chapterEchoes: Record<number, ProximityEcho[]> = {};
+  for (const [index, chapter] of tokenized.entries()) {
+    const matches = detectProximityEchoes([chapter], { language, excludeWords });
+    for (const match of matches) match.chapterIndex = index;
+    chapterEchoes[chapter.id] = matches;
+  }
+  const closest = Object.values(chapterEchoes).flat().sort((a, b) =>
+    a.distance - b.distance || a.chapterIndex - b.chapterIndex || a.word.localeCompare(b.word),
+  );
+
   return {
     chapters: rows,
     totalWords,
@@ -441,7 +452,8 @@ export function buildProseReport(
     totalAdverbs,
     totalLongSentences,
     echoWords: detectEchoWords(tokenized, { language, excludeWords }),
-    proximityEchoes: detectProximityEchoes(tokenized, { language, excludeWords }),
+    chapterEchoes,
+    proximityEchoes: closest.slice(0, 40),
     chapterCount: chapters.length,
   };
 }

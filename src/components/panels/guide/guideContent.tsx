@@ -546,16 +546,17 @@ export const FEATURES: Feature[] = [
   },
   {
     id: 'prose', group: 'analysis', Icon: BarChart3, color: 'cyan', view: 'prose',
-    title: 'Wawasan Prosa',
-    where: 'Menu: Wawasan Prosa',
-    what: 'Analitik gaya seluruh naskah (nol token): kalimat terlalu panjang, kalimat pasif, keterbacaan, dan kata berulang.',
+    title: 'Gaya Prosa',
+    where: 'Analisis & Naskah → Gaya Prosa',
+    what: 'Buka saat merevisi draf untuk membaca ulang pengulangan kata dan membandingkan gaya antar bab.',
     steps: [
-      'Buka panel untuk melihat ringkasan grafik gaya penulisan di seluruh bab.',
-      'Pakai temuannya untuk memoles ritme, memangkas kalimat pasif, dan menghindari pengulangan kata.',
+      'Pilih bahasa naskah dan tekan Analisis Prosa. Pilih Seluruh naskah atau satu bab. Lima temuan terdekat muncul lebih dulu. Gunakan Tampilkan lebih banyak untuk membaca lima berikutnya. Pilih satu pasangan kata berdekatan, lalu tekan Lihat di naskah.',
+      'Misalnya, “Nara perlahan membuka pintu. Ia perlahan melangkah masuk.” Baca dengan dan tanpa kata “perlahan” yang kedua. Pilih versi yang paling sesuai dengan gerakan Nara.',
+      'Setelah menyunting bab, tekan Analisis Ulang. Panel menyimpan hasil pemeriksaan terakhir.',
     ],
     detail: [
-      'Hasil analisis disimpan lokal (localStorage) sehingga tak dihitung ulang tiap buka panel.',
-      'Ada juga panel Prose Insights ringkas di sisi kanan editor untuk menyorot masalah gaya bab yang sedang dikerjakan.',
+      'Daftar seluruh naskah menghitung frekuensi. Kata “lonceng” bisa sering muncul karena penting bagi cerita, meski dua kemunculannya berjauhan.',
+      'Tabel per bab membantu membandingkan ritme. Jika satu bab banyak memakai kalimat panjang, baca satu paragraf untuk merasakan temponya. Kalimat panjang bisa cocok untuk adegan renungan.',
     ],
   },
   {

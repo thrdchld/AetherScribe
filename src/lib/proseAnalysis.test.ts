@@ -160,6 +160,16 @@ describe('dialogueRatio', () => {
 });
 
 describe('buildProseReport', () => {
+  it('keeps chapter matches outside the manuscript top 40', () => {
+    const report = buildProseReport([
+      { id: 1, title: 'Awal', content: 'lonceng '.repeat(60) },
+      { id: 2, title: 'Akhir', content: 'menara yang menara' },
+    ], 'id');
+    expect(report.proximityEchoes).toHaveLength(40);
+    expect(report.proximityEchoes.every(match => match.chapterId === 1)).toBe(true);
+    expect(report.chapterEchoes?.[2]?.[0]).toMatchObject({ word: 'menara', chapterIndex: 1 });
+  });
+
   const chapters = [
     { id: 1, title: 'Bab 1', content: 'Dia berlari. "Cepat!" katanya.' },
     { id: 2, title: 'Bab 2', content: 'Malam tiba. Angin dingin bertiup pelan.' },

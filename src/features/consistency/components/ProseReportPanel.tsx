@@ -19,6 +19,7 @@ import { cn } from '@/src/lib/utils';
 
 interface ProseReportPanelProps {
   projectId: number;
+  onOpenGuide: () => void;
 }
 
 // --- Persistensi hasil terakhir (localStorage, per-proyek) ---
@@ -74,7 +75,7 @@ function readabilityColor(score: number): string {
 }
 
 
-export function ProseReportPanel({ projectId }: ProseReportPanelProps) {
+export function ProseReportPanel({ projectId, onOpenGuide }: ProseReportPanelProps) {
   const { setActiveChapterId, setViewMode, jumpToText } = useNavigation();
   const { codexEntries } = useProjectData(projectId);
 
@@ -104,11 +105,17 @@ export function ProseReportPanel({ projectId }: ProseReportPanelProps) {
   };
 
   const scan = useCallback(async () => {
+    setChapterScope('');
+    setVisibleCount(5);
     const result = await doScan();
     if (result) {
       setSavedAt(saveStoredReport(projectId, language, result));
     }
   }, [doScan, projectId, language]);
+
+  const [chapterScope, setChapterScope] = useState('');
+  const [visibleCount, setVisibleCount] = useState(5);
+  const echoes = chapterScope ? report?.chapterEchoes?.[Number(chapterScope)] ?? [] : report?.proximityEchoes ?? [];
 
   const totalChapters = chapters?.length ?? 0;
 
@@ -121,11 +128,16 @@ export function ProseReportPanel({ projectId }: ProseReportPanelProps) {
           <span>Analitik Prosa</span>
         </div>
         <h1 className="text-3xl md:text-4xl font-serif text-slate-900 dark:text-slate-100 tracking-tight">
-          Wawasan Prosa
+          Gaya Prosa
         </h1>
         <p className="text-slate-500 dark:text-slate-400 text-sm md:text-base max-w-2xl leading-relaxed">
-          Rapor gaya <span className="font-medium">seluruh manuskrip</span>: keterbacaan &amp; ritme kalimat tiap bab, verba pasif, kata keterangan, rasio dialog (sinyal pacing), dan <span className="font-medium">kata muleti</span> yang terlalu sering muncul. Sepenuhnya lokal — <span className="font-medium">tanpa AI, tanpa token</span>.
+          Gunakan panel ini saat membaca ulang draf untuk menemukan kata yang berulang dan membandingkan ritme kalimat antar bab. Analisis berjalan di perangkatmu.
         </p>
+        <details className="text-sm space-y-2">
+          <summary className="cursor-pointer font-semibold">Cara menggunakan</summary>
+          <p>Pilih bahasa naskah, lalu tekan Analisis Prosa. Mulai dari satu pasangan kata berulang dan pilih Lihat di naskah untuk membaca kalimatnya. Setelah menyunting, tekan Analisis Ulang untuk memperbarui hasil.</p>
+          <button onClick={onOpenGuide} className="text-indigo-600 underline">Baca panduan lengkap Gaya Prosa</button>
+        </details>
       </header>
 
       {/* Kontrol */}
@@ -167,6 +179,73 @@ export function ProseReportPanel({ projectId }: ProseReportPanelProps) {
       {/* Hasil */}
       {report !== null && (
         <div className="space-y-8">
+          {/* Echo berdekatan */}
+          <section className="space-y-3">
+            <h2 className="text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
+              <Radar size={15} className="text-indigo-500" /> Kata yang berulang berdekatan
+            </h2>
+            <label className="flex flex-wrap items-center gap-2 text-sm">
+              Tampilkan pengulangan dari
+              <select className="rounded border bg-white p-2 dark:bg-slate-900" value={chapterScope}
+                onChange={event => { setChapterScope(event.target.value); setVisibleCount(5); }}>
+                <option value="">Seluruh naskah</option>
+                {report.chapterEchoes && report.chapters.map(chapter => (
+                  <option key={chapter.id} value={chapter.id}>{chapter.title || `Bab ${chapter.index + 1}`}</option>
+                ))}
+              </select>
+            </label>
+            {!report.chapterEchoes && <p className="text-sm">Pilih Analisis Ulang untuk melihat hasil per bab.</p>}
+            {echoes.length === 0 ? (
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm text-sm text-slate-500 dark:text-slate-400">
+                Analisis ini tidak menemukan pasangan kata yang berulang dalam jarak dekat.
+              </div>
+            ) : (
+              <>
+                <div className="space-y-2">
+                  {echoes.slice(0, visibleCount).map((e) => (
+                    <ProximityRow key={e.id} echo={e} onJump={() => jumpToText(e.chapterId, e.excerpt)} />
+                  ))}
+                </div>
+                <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                  Menampilkan {Math.min(visibleCount, echoes.length)} dari {echoes.length} temuan tersimpan (maksimal 40 per pilihan). Pasangan terdekat muncul lebih dulu. Baca kalimatnya dengan lantang dan pertahankan pengulangan jika penekanannya sesuai.
+                </p>
+                {visibleCount < echoes.length && (
+                  <button className="text-sm font-semibold text-indigo-600 underline" onClick={() => setVisibleCount(count => count + 5)}>Tampilkan lebih banyak</button>
+                )}
+              </>
+            )}
+          </section>
+          {/* Kata muleti */}
+          <section className="space-y-3">
+            <h2 className="text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
+              <Repeat size={15} className="text-indigo-500" /> Kata yang sering muncul di seluruh naskah
+            </h2>
+            {report.echoWords.length === 0 ? (
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm text-sm text-slate-500 dark:text-slate-400">
+                Belum ada kata yang memenuhi batas frekuensi daftar ini.
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap gap-2">
+                  {report.echoWords.map((e) => (
+                    <div
+                      key={e.word}
+                      title={`${e.total}× total · di ${e.chapters} bab · ${e.per1000}/1000 kata`}
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-sm text-sm"
+                    >
+                      <span className="font-medium text-slate-700 dark:text-slate-200">{e.word}</span>
+                      <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 tabular-nums">{e.total}× · {e.chapters} bab</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                  Diurut menurut kepadatan (per 1000 kata). Nama karakter/tempat di Kamus Data dikecualikan otomatis. Arahkan kursor untuk detail.
+                </p>
+              </>
+            )}
+          </section>
+
+
           {/* Ringkasan */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <StatCard label="Total kata" value={report.totalWords.toLocaleString('id-ID')} />
@@ -211,58 +290,7 @@ export function ProseReportPanel({ projectId }: ProseReportPanelProps) {
             </section>
           )}
 
-          {/* Kata muleti */}
-          <section className="space-y-3">
-            <h2 className="text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-              <Repeat size={15} className="text-indigo-500" /> Kata muleti (echo)
-            </h2>
-            {report.echoWords.length === 0 ? (
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm text-sm text-slate-500 dark:text-slate-400">
-                Tidak ada kata yang menonjol sebagai muleti. Bagus — kosakata Anda cukup bervariasi.
-              </div>
-            ) : (
-              <>
-                <div className="flex flex-wrap gap-2">
-                  {report.echoWords.map((e) => (
-                    <div
-                      key={e.word}
-                      title={`${e.total}× total · di ${e.chapters} bab · ${e.per1000}/1000 kata`}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-sm text-sm"
-                    >
-                      <span className="font-medium text-slate-700 dark:text-slate-200">{e.word}</span>
-                      <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 tabular-nums">{e.total}×</span>
-                    </div>
-                  ))}
-                </div>
-                <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                  Diurut menurut kepadatan (per 1000 kata). Nama karakter/tempat di Kamus Data dikecualikan otomatis. Arahkan kursor untuk detail.
-                </p>
-              </>
-            )}
-          </section>
 
-          {/* Echo berdekatan */}
-          <section className="space-y-3">
-            <h2 className="text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-              <Radar size={15} className="text-indigo-500" /> Echo berdekatan
-            </h2>
-            {report.proximityEchoes.length === 0 ? (
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm text-sm text-slate-500 dark:text-slate-400">
-                Tidak ada kata konten yang berulang dalam jarak dekat. Aliran prosa Anda bersih dari pengulangan janggal.
-              </div>
-            ) : (
-              <>
-                <div className="space-y-2">
-                  {report.proximityEchoes.map((e) => (
-                    <ProximityRow key={e.id} echo={e} onJump={() => jumpToText(e.chapterId, e.excerpt)} />
-                  ))}
-                </div>
-                <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                  Kata konten sama yang muncul dua kali dalam ≤40 kata — sering terdengar janggal saat dibaca. Diurut dari yang paling berdekatan. Klik untuk melompat ke lokasinya di editor.
-                </p>
-              </>
-            )}
-          </section>
         </div>
       )}
 
@@ -273,7 +301,7 @@ export function ProseReportPanel({ projectId }: ProseReportPanelProps) {
           </div>
           <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-1.5">Belum dianalisis</h3>
           <p className="text-slate-500 dark:text-slate-400 text-sm max-w-sm">
-            Klik <span className="font-medium">Analisis Prosa</span> untuk menghitung metrik gaya tiap bab dan menemukan kata yang terlalu sering dipakai.
+            Klik <span className="font-medium">Analisis Prosa</span> untuk menghitung metrik gaya tiap bab dan melihat kata yang sering muncul.
           </p>
         </div>
       )}
@@ -365,7 +393,7 @@ function ProximityRow({ echo, onJump }: { echo: ProximityEcho; onJump: () => voi
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-900/30 dark:text-indigo-400 dark:border-indigo-800/50">
-            {echo.word}
+            “{echo.word}” muncul dua kali berdekatan
           </span>
           <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums">jarak {echo.distance} kata</span>
           <span className="text-[11px] text-slate-400 dark:text-slate-500 truncate">· {echo.chapterTitle || `Bab ${echo.chapterIndex + 1}`}</span>
@@ -379,7 +407,7 @@ function ProximityRow({ echo, onJump }: { echo: ProximityEcho; onJump: () => voi
         title="Lompat ke lokasi di editor"
         className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/50 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors active:scale-95"
       >
-        Lompat <ArrowUpRight size={12} />
+        Lihat di naskah <ArrowUpRight size={12} />
       </button>
     </div>
   );
