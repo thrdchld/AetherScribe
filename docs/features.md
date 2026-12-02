@@ -658,6 +658,10 @@ Nova Assistant di sidebar editor menyimpan riwayat percakapan per bab di Indexed
 ---
 
 ## Pengecek Kontinuitas & Audit Konsistensi Batch (Prompt Caching)
+- Buku Cerita menampilkan **Aturan tambahan** selama ada aturan khusus yang berisi teks. Mengosongkan isi lalu menyimpannya menyembunyikan aturan dari panel dan mengecualikannya dari pembanding Cek AI.
+- Pada pratinjau, **Lihat di Buku Cerita** membuka sumber proyek. Bagian **Aturan tambahan** menampilkan aturan di luar kolom bawaan, termasuk aturan dari impor. **Simpan aturan** lalu **Kembali ke Cek AI** memperbarui pratinjau. Hitungan isian memakai penyaringan nilai yang sama dengan konteks AI, termasuk mengabaikan pilihan genre atau nada yang kosong. Hasil pemeriksaan lama tetap merujuk pada konteks saat pemeriksaan dijalankan.
+- Cek AI menampilkan panjang teks dan data proyek yang tersedia. Tiap permintaan membaca satu bab, maksimal 48.000 karakter awal. Kartu membedakan kutipan yang cocok dengan teks permintaan dari kutipan yang belum cocok. Tombol untuk membuka kutipan tersedia saat cocok. Pembanding ditampilkan bersama jenis sumber jika kutipannya ditemukan di bagian konteks yang sesuai. Kecocokan teks tetap memerlukan penilaian penulis atas maknanya.
+- **Cara menggunakan** membuka contoh dan topik Cek AI di Panduan. Tombol **Buka** pada topik mengembalikan hasil yang sedang ditinjau.
 - **Deskripsi:** Pengecekan konsistensi naskah dengan AI terhadap Story Bible, Codex Lore, Relasi Karakter, dan Linimasa Peristiwa. Menyediakan mode pemeriksaan bab tunggal dan mode **Audit Batch** (antrian berurutan untuk banyak bab sekaligus).
 - **File terkait:** `src/features/consistency/components/ConsistencyPanel.tsx`, `src/services/ai/index.ts`, `src/lib/timelineSummary.ts`
 - **Tabel DB:** `chapters`, `codex`, `bible`, `relationships`, `timeline`

@@ -4,6 +4,14 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ---
 
+## 2026-12-02
+
+- Buku Cerita menyembunyikan aturan tambahan kosong, termasuk isian lama seperti “Tone”. Jika aturan terakhir dikosongkan lalu disimpan, bagiannya ikut hilang.
+
+- Pratinjau Cek AI menghitung isian Buku Cerita yang berisi nilai dan menyediakan tautan ke sumbernya. Di Buku Cerita, aturan tambahan dari proyek atau impor dapat dibaca dan dikoreksi.
+
+- Cek AI menampilkan cakupan teks sebelum pemeriksaan. Kartu mencocokkan kutipan dengan bab dan pembanding dengan konteks pemeriksaan. Panduan menjelaskan cara menilai hasil serta kembali ke bab yang sedang ditinjau.
+
 ## 2026-12-01
 
 - Peta Kontinuitas memiliki petunjuk singkat dan panduan lengkap tentang jeda penyebutan, relasi, tanggal, dan keputusan pada kartu. Penulis bisa kembali dari Panduan untuk melanjutkan peninjauan.

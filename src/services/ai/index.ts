@@ -8,6 +8,7 @@ import { callProxy } from '@/src/services/ai/proxy';
 import { GenerateParams, ChatParams, ConsistencyParams, AIRenderParams, type StreamFinishStatus } from '@/src/services/ai/types';
 import { AI_PROMPTS, BIBLE_ASSIST_FIELD_GUIDE } from '@/src/lib/aiPrompts';
 import { cleanRewriteOutput } from '@/src/lib/cleanRewriteOutput';
+import { MAX_CONSISTENCY_CHARS, type ConsistencySources } from '@/src/lib/consistencyReview';
 import { getRewriteTemperature } from '@/src/lib/aiTuning';
 import { rewriteDedupKey, parseJsonArray } from '@/src/services/ai/resilience';
 import { AIError } from './dispatch';
@@ -167,25 +168,31 @@ export async function processChat(params: ChatParams): Promise<string> {
   });
 }
 
-// Plafon teks bab yang dikirim untuk pengecekan konsistensi (~12k token).
-// Bab lebih panjang dipotong; UI memberi tahu pengguna bila terjadi pemotongan.
-const MAX_CONSISTENCY_CHARS = 48000;
+export async function prepareConsistencyContext(params: Pick<ConsistencyParams, 'bibleRules' | 'codexEntries' | 'relationships' | 'chapterId' | 'includeDetailHistory'>) {
+  let sources: ConsistencySources = { bible: '', codex: '', relationship: '' };
+  const { cachedContext = [] } = await resolveContextBuilder(
+    true, 'balanced', params.bibleRules, params.codexEntries, params.relationships ?? [], undefined,
+    { chapterId: params.chapterId, history: params.includeDetailHistory },
+    result => { sources = result; },
+  );
+  return { segments: cachedContext, sources };
+}
 
-/** Membersihkan & memvalidasi satu temuan mentah dari model menjadi ConsistencyFinding. */
 export async function checkConsistency(params: ConsistencyParams): Promise<{ findings: ConsistencyFinding[]; truncated: boolean }> {
   const fullText = params.chapterText || '';
   const truncated = fullText.length > MAX_CONSISTENCY_CHARS;
   const chapterText = truncated ? fullText.slice(0, MAX_CONSISTENCY_CHARS) : fullText;
+  let knowledge: ConsistencySources = { bible: '', codex: '', relationship: '' };
 
   const res = await executeAIAction({
     abortKey: params.actionType || 'consistency',
     actionType: 'consistency',
     providerOverride: params.provider,
-    buildPrompts: async ({ useCaching, settings }) => {
-      const { cachedContext, contextBlock } = await resolveContextBuilder(
-        useCaching, settings.contextDepth, params.bibleRules, params.codexEntries, params.relationships || [], undefined,
-        { chapterId: params.chapterId, history: params.includeDetailHistory },
-      );
+    buildPrompts: async ({ useCaching }) => {
+      const { segments, sources } = await prepareConsistencyContext(params);
+      knowledge = sources;
+      const cachedContext = useCaching ? segments : undefined;
+      const contextBlock = useCaching ? undefined : segments.join('\n\n');
       
       const timelineBlock = params.timelineSummary && params.timelineSummary.trim()
         ? `\n\nSTORY TIMELINE (urutan kronologis peristiwa cerita):\n${params.timelineSummary.trim()}`
@@ -206,9 +213,11 @@ export async function checkConsistency(params: ConsistencyParams): Promise<{ fin
     }
   });
 
-  const findings = parseJsonArray(res)
-    .map(sanitizeFinding)
+  const rawFindings = parseJsonArray(res);
+  const findings = rawFindings
+    .map(raw => sanitizeFinding(raw, { chapter: chapterText, knowledge, timeline: params.timelineSummary ?? '' }))
     .filter((f): f is ConsistencyFinding => f !== null);
+  if (rawFindings.length && !findings.length) throw new Error('AI mengembalikan temuan tanpa kutipan atau penjelasan yang dapat dibaca. Coba periksa kembali.');
   return { findings, truncated };
 }
 

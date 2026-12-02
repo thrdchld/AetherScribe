@@ -57,9 +57,14 @@ export function MainView() {
   const { viewMode: requestedMode, activeChapterId, chapterSelectionState, retryFirstChapter, workshopTarget, setViewMode } = useNavigation();
   const viewMode = normalizeViewMode(requestedMode, !!workshopTarget);
   const [discussionProjectId, setDiscussionProjectId] = useState<number | null>(null);
-  const [guideOrigin, setGuideOrigin] = useState<{ projectId: number; topic: 'continuity' | 'promises' } | null>(null);
+  const [guideOrigin, setGuideOrigin] = useState<{ projectId: number; topic: 'continuity' | 'promises' | 'consistency' } | null>(null);
   const guideTopic = viewMode === 'guide' && guideOrigin?.projectId === projectId ? guideOrigin?.topic : undefined;
-  const openGuide = (topic: 'continuity' | 'promises') => {
+  const [bibleFromCheck, setBibleFromCheck] = useState<number | null>(null);
+  const reviewingBible = viewMode === 'bible' && projectId != null && bibleFromCheck === projectId;
+  useEffect(() => {
+    if (!reviewingBible) setBibleFromCheck(null);
+  }, [reviewingBible]);
+  const openGuide = (topic: 'continuity' | 'promises' | 'consistency') => {
     if (!projectId) return;
     setGuideOrigin({ projectId, topic });
     void setViewMode('guide');
@@ -141,6 +146,16 @@ export function MainView() {
           </ViewContainer>
         )}
 
+        {projectId && (viewMode === 'consistency' || guideTopic === 'consistency' || reviewingBible) && (
+          <ViewContainer hidden={viewMode !== 'consistency'} className="z-20">
+            <Suspense fallback={<LoadingFallback />}>
+              <ConsistencyPanel key={projectId} projectId={projectId} onOpenGuide={() => openGuide('consistency')} onOpenBible={() => {
+                setBibleFromCheck(projectId);
+                void setViewMode('bible');
+              }} />
+            </Suspense>
+          </ViewContainer>
+        )}
         <AnimatePresence mode="wait">
           {viewMode === 'notes' && projectId && (
             <ViewContainer key="notes" className="z-20 !p-0 !overflow-hidden">
@@ -185,7 +200,7 @@ export function MainView() {
           {viewMode === 'bible' && projectId && (
             <ViewContainer key="bible" className="z-20">
               <Suspense fallback={<LoadingFallback />}>
-                <BiblePanel projectId={projectId} />
+                <BiblePanel key={projectId} projectId={projectId} onReturnToCheck={reviewingBible ? () => { void setViewMode('consistency'); } : undefined} />
               </Suspense>
             </ViewContainer>
           )}
@@ -266,14 +281,6 @@ export function MainView() {
             <ViewContainer key="search" className="z-20">
               <Suspense fallback={<LoadingFallback />}>
                 <SemanticSearchPanel projectId={projectId} />
-              </Suspense>
-            </ViewContainer>
-          )}
-
-          {viewMode === 'consistency' && projectId && (
-            <ViewContainer key="consistency" className="z-20">
-              <Suspense fallback={<LoadingFallback />}>
-                <ConsistencyPanel projectId={projectId} />
               </Suspense>
             </ViewContainer>
           )}

@@ -480,16 +480,18 @@ export const FEATURES: Feature[] = [
   // ── ANALISIS & KONSISTENSI ─────────────────────────────────────────────────
   {
     id: 'consistency', group: 'analysis', Icon: ShieldCheck, color: 'green', view: 'consistency',
-    title: 'Cek Konsistensi (audit AI per-bab)',
-    where: 'Menu: Cek Konsistensi',
-    what: 'Audit satu bab terhadap Codex, Buku Cerita, relasi, dan Timeline untuk menemukan pertentangan kanon.',
+    title: 'Cek AI',
+    where: 'Analisis & Naskah → Cek AI',
+    what: 'Saat merevisi adegan, kamu bisa meminta AI membandingkan detailnya dengan catatan dunia cerita dan bagian lain dari bab yang sama. Gunakan hasilnya untuk memilih bagian yang ingin dibaca ulang.',
     steps: [
-      'Pilih bab, jalankan pemeriksaan, lalu telusuri daftar temuan (mis. ciri tokoh berubah, urutan waktu salah, relasi janggal).',
-      'Klik sebuah temuan untuk melompat ke kutipannya di editor (otomatis tersorot) dan perbaiki di tempat.',
+      'Pilih bab, lihat panjang teks yang akan dibaca, lalu buka “Lihat isi sumber pembanding” untuk memeriksa catatan yang tersedia. Kalau adegan ada setelah batas 48.000 karakter, pemeriksaan ini belum menjangkaunya. Mode beberapa bab memeriksa bab terpilih bergiliran.',
+      'Misalnya AI menyoroti “Raka menggenggam pena dengan tangan kanan”. Jika kutipannya ditemukan, pilih “Buka di editor” untuk membaca kalimat di sekitarnya.',
+      'Baca kutipan pembanding. Codex mungkin mencatat tangan kanan Raka pernah terluka. Tanyakan kapan cedera itu terjadi dan apakah ia sudah pulih. Selama waktunya masuk akal, kamu bisa melanjutkan menulis.',
     ],
-    detail: [
-      'Ini versi "audit satu bab penuh" — berbeda dari Konsistensi Inline yang bekerja per-paragraf di dalam editor.',
-      'Memakai token karena AI membandingkan prosa bab dengan seluruh data dunia; jalankan saat bab sudah cukup matang.',
+    questions: [
+      { question: 'Bagaimana jika sumber pembanding belum terverifikasi?', answer: 'Aplikasi belum menemukan kutipan pendukung yang cocok dalam sumber yang disebut AI. Periksa fakta asli di Codex, Story Bible, Linimasa, atau bab terkait sebelum memutuskan untuk menyunting. Jika kutipannya cocok sekalipun, penafsiran AI masih perlu kamu nilai.' },
+      { question: 'Apakah memilih Bab 2 dan Bab 8 akan membandingkan kedua naskah?', answer: 'AI membaca Bab 2 dan Bab 8 secara terpisah. Catatan dunia dapat membantu menghubungkan keduanya. Jika kejadian penting hanya tertulis di Bab 2, buka bab itu saat menilai dugaan tentang Bab 8.' },
+      { question: 'Bagaimana membaca hasil kosong?', answer: 'AI tidak melaporkan dugaan yang dapat ditampilkan untuk bahan yang diperiksa. Bagian bab di luar batas, detail yang belum dicatat, dan informasi yang tidak masuk dalam konteks tetap perlu kamu tinjau sendiri.' },
     ],
   },
   {

@@ -153,6 +153,9 @@ export interface WorkshopTarget {
  * cerita. Hasil bersifat ephemeral (tidak dipersist) untuk v1.
  */
 export interface ConsistencyFinding {
+  quoteMatched?: boolean;
+  comparisonEvidence?: { source: string; quote: string };
+  reviewQuestion?: string;
   /** Tingkat keparahan: high = kontradiksi nyata, low = kemungkinan/gaya. */
   severity: 'high' | 'medium' | 'low';
   /** Kategori temuan, mis. "Karakter", "Lore", "Timeline", "Plot", "Gaya". */

@@ -9,7 +9,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useBiblePanel } from '@/src/features/lore/hooks/useBiblePanel';
 import { useBibleAssist } from '@/src/features/lore/hooks/useBibleAssist';
 import { useToast } from '@/src/hooks/useToast';
-import { GENRES, TONES, POVS, PACINGS } from '@/src/lib/storyBible';
+import { BIBLE_KEY_LABELS, GENRES, TONES, POVS, PACINGS, hasBibleValue } from '@/src/lib/storyBible';
+import { saveBibleInstruction } from '@/src/services/loreOperations';
 import type { BibleAssistField, BibleContextInput } from '@/src/services/ai';
 import {
   BookOpen,
@@ -41,6 +42,7 @@ import {
 } from 'lucide-react';
 
 interface BiblePanelProps {
+  onReturnToCheck?: () => void;
   projectId: number;
 }
 
@@ -156,8 +158,9 @@ function AiAssistZone({ field, assist, canAppend, onGenerate, onCancel, onClose,
   );
 }
 
-export function BiblePanel({ projectId }: BiblePanelProps) {
+export function BiblePanel({ projectId, onReturnToCheck }: BiblePanelProps) {
   const {
+    allRules,
     formData,
     savedField,
     progress,
@@ -169,6 +172,24 @@ export function BiblePanel({ projectId }: BiblePanelProps) {
   } = useBiblePanel(projectId);
 
   const { toast } = useToast();
+  const extraRules = allRules?.filter(rule =>
+    !Object.prototype.hasOwnProperty.call(BIBLE_KEY_LABELS, rule.key) && hasBibleValue(rule.key, rule.instruction)
+  ) ?? [];
+  const [ruleDraft, setRuleDraft] = useState<{ key: string; text: string } | null>(null);
+  const [savingRule, setSavingRule] = useState(false);
+  const saveRule = async () => {
+    if (!ruleDraft || savingRule) return;
+    setSavingRule(true);
+    try {
+      await saveBibleInstruction(projectId, ruleDraft.key, ruleDraft.text);
+      setRuleDraft(null);
+      toast.success('Aturan tersimpan.');
+    } catch {
+      toast.error('Aturan belum tersimpan. Coba lagi.');
+    } finally {
+      setSavingRule(false);
+    }
+  };
   const { assist, generate, clear: clearAssist, cancel: cancelAssist } = useBibleAssist();
   const [activeTab, setActiveTab] = useState<'overview' | 'world' | 'narrative' | 'notes'>('overview');
 
@@ -305,6 +326,7 @@ export function BiblePanel({ projectId }: BiblePanelProps) {
     <div className="max-w-4xl mx-auto pb-40 pt-10 px-4 sm:px-8 lg:px-12 selection:bg-indigo-100 dark:selection:bg-indigo-950">
       
       {/* Static Integrated Progress Header */}
+      {onReturnToCheck && <button disabled={!!ruleDraft} onClick={onReturnToCheck} className="mb-3 text-sm font-semibold text-indigo-700 underline disabled:opacity-50 dark:text-indigo-300">Kembali ke Cek AI</button>}
       <div className="py-5 mb-8 border-b border-slate-200/50 dark:border-white/5 transition-all">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           
@@ -367,6 +389,25 @@ export function BiblePanel({ projectId }: BiblePanelProps) {
 
         </div>
       </div>
+
+      {extraRules.length > 0 && (
+        <section aria-label="Aturan tambahan" className="mb-6 space-y-3 rounded-2xl border border-slate-200 p-5 dark:border-slate-700">
+          <h2 className="font-semibold">Aturan tambahan</h2>
+          <p className="text-sm text-slate-600 dark:text-slate-300">Aturan ini tersimpan bersama proyek dan dapat ikut saat novel diimpor. Cek AI memakai aturan yang berisi teks.</p>
+          {extraRules.map(rule => (
+            <div key={rule.key} className="space-y-2 border-t pt-3">
+              <h3 className="break-words font-semibold">{rule.key}</h3>
+              {ruleDraft?.key === rule.key ? <>
+                <textarea aria-label={rule.key} autoFocus disabled={savingRule} value={ruleDraft.text} onChange={e => setRuleDraft({ key: rule.key, text: e.target.value })} className="w-full rounded-lg border bg-background p-2" />
+                <div className="flex gap-4 text-sm"><button disabled={savingRule} onClick={saveRule} className="font-semibold text-indigo-600">Simpan aturan</button><button disabled={savingRule} onClick={() => setRuleDraft(null)}>Batal</button></div>
+              </> : <>
+                <p className="whitespace-pre-wrap break-words text-sm">{rule.instruction}</p>
+                <button disabled={!!ruleDraft} onClick={() => setRuleDraft({ key: rule.key, text: rule.instruction })} className="text-sm font-semibold text-indigo-700 underline disabled:opacity-50 dark:text-indigo-300">Ubah aturan</button>
+              </>}
+            </div>
+          ))}
+        </section>
+      )}
 
       {/* Main Header Card (Title & Tagline) */}
       <div className="bg-white dark:bg-slate-950 border border-slate-200/50 dark:border-white/5 rounded-3xl p-6 sm:p-8 mb-8 shadow-sm relative overflow-hidden group">

@@ -1,4 +1,5 @@
 import { record } from '@/src/lib/dataContracts';
+import type { ConsistencySources } from '@/src/lib/consistencyReview';
 import type { ConsistencyFinding } from '@/src/types';
 
 export interface CodexAuditFinding {
@@ -9,7 +10,7 @@ export interface CodexAuditFinding {
   suggestion?: string;
 }
 
-export function sanitizeFinding(raw: unknown): ConsistencyFinding | null {
+export function sanitizeFinding(raw: unknown, context: { chapter: string; knowledge: ConsistencySources; timeline: string }): ConsistencyFinding | null {
   if (!record(raw)) return null;
   const quote = typeof raw.quote === 'string' ? raw.quote.trim() : '';
   const explanation = typeof raw.explanation === 'string' ? raw.explanation.trim() : '';
@@ -17,7 +18,31 @@ export function sanitizeFinding(raw: unknown): ConsistencyFinding | null {
   if (!quote || !explanation) return null;
 
   const severity = raw.severity === 'high' || raw.severity === 'low' ? raw.severity : 'medium';
+  const sourceQuote = typeof raw.sourceQuote === 'string' ? raw.sourceQuote.trim() : '';
+  let comparisonEvidence: ConsistencyFinding['comparisonEvidence'];
+  if (sourceQuote.length >= 8 && sourceQuote.length <= 1000) {
+    const sources = [
+      ['bible', 'Story Bible', context.knowledge.bible],
+      ['codex', 'Codex', context.knowledge.codex],
+      ['relationship', 'Relasi', context.knowledge.relationship],
+      ['timeline', 'Linimasa', context.timeline],
+      ['chapter', 'Bab yang diperiksa', context.chapter],
+    ];
+    const match = sources.find(([kind, , text]) => kind === raw.sourceKind && text.includes(sourceQuote));
+    if (match && !(raw.sourceKind === 'chapter' && (quote.includes(sourceQuote) || sourceQuote.includes(quote)))) {
+      let source = match[1];
+      if (raw.sourceKind === 'codex') {
+        const entries = match[2].split(/\n\n(?=\[[^\n]+\] \([^\n]+\):)/).filter(entry => entry.includes(sourceQuote));
+        const name = entries.length === 1 && entries[0].match(/^\[([^\n]+)\] \(/)?.[1];
+        if (name) source += ' · ' + name;
+      }
+      comparisonEvidence = { source, quote: sourceQuote };
+    }
+  }
   return {
+    quoteMatched: context.chapter.includes(quote),
+    comparisonEvidence,
+    reviewQuestion: typeof raw.reviewQuestion === 'string' ? raw.reviewQuestion.trim().slice(0, 500) : undefined,
     severity,
     type: typeof raw.type === 'string' && raw.type.trim() ? raw.type.trim() : 'Lainnya',
     quote: quote.slice(0, 500),

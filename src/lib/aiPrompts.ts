@@ -135,6 +135,7 @@ RULES:
 3. Do NOT invent facts. If the knowledge base says nothing about a detail, it is NOT an inconsistency.
 4. Write "type", "conflictsWith", "explanation", and "suggestion" in Indonesian.
 5. Return ONLY a JSON array, no prose, no code fence. Empty array [] if no issues found.
+6. For each finding add "sourceKind" (bible, codex, relationship, timeline, or chapter) and "sourceQuote", a short exact supporting passage from that source, including the entry name when available. For an internal contradiction cite a DIFFERENT passage. Leave sourceQuote empty if unavailable. Add "reviewQuestion", one concrete question in Indonesian the writer can answer by inspecting the scene.
 
 OUTPUT FORMAT (array of):
 {"severity":"high|medium|low","type":"Karakter|Lore|Timeline|Plot|Relasi|Gaya","quote":"<verbatim>","conflictsWith":"<entri/aturan/fakta yang dilanggar>","explanation":"<kenapa>","suggestion":"<saran perbaikan>"}

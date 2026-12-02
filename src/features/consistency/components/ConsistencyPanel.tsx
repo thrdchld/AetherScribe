@@ -7,6 +7,9 @@ import { readChapter } from '@/src/services/chapterQueries';
 import { useProjectChapters } from '@/src/hooks/useChapterQueries';
 import React, { useState, useEffect, useRef } from 'react';
 import { db } from '@/src/db';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { describeChapterScope } from '@/src/lib/consistencyReview';
+import { hasBibleValue } from '@/src/lib/storyBible';
 import {
   ShieldCheck, ScanSearch, Loader2, AlertTriangle, CheckCircle2, X, ChevronRight,
   ArrowUpRight, Layers, Sparkles, ChevronDown, ChevronUp, CheckSquare, Square,
@@ -15,7 +18,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigation } from '@/src/contexts/NavigationContext';
 import { useProjectData } from '@/src/hooks/useProjectData';
-import { checkConsistency, cancelAI } from '@/src/services/ai';
+import { checkConsistency, cancelAI, prepareConsistencyContext } from '@/src/services/ai';
 import { stripHtml } from '@/src/lib/editorUtils';
 import { buildTimelineSummary } from '@/src/lib/timelineSummary';
 import { ConsistencyFinding } from '@/src/types';
@@ -23,6 +26,8 @@ import { cn } from '@/src/lib/utils';
 
 interface ConsistencyPanelProps {
   projectId: number;
+  onOpenGuide: () => void;
+  onOpenBible: () => void;
 }
 
 export interface BatchResultItem {
@@ -57,11 +62,15 @@ const SEVERITY_META: Record<ConsistencyFinding['severity'], { label: string; bad
   }
 };
 
-export function ConsistencyPanel({ projectId }: ConsistencyPanelProps) {
+export function ConsistencyPanel({ projectId, onOpenGuide, onOpenBible }: ConsistencyPanelProps) {
   const { activeChapterId, jumpToText } = useNavigation();
   const { codexEntries, bibleRules, relationships } = useProjectData(projectId);
 
   const chapters = useProjectChapters(projectId, 'manuscript');
+  const eventCount = useLiveQuery(() => db.timeline.where('projectId').equals(projectId).count(), [projectId]);
+  const chapterScopes = React.useMemo(() => new Map(chapters?.map(ch => [
+    ch.id, describeChapterScope(stripHtml(ch.content || '').trim().length),
+  ])), [chapters]);
 
   const [mode, setMode] = useState<'single' | 'batch'>('single');
 
@@ -76,6 +85,20 @@ export function ConsistencyPanel({ projectId }: ConsistencyPanelProps) {
 
   // Batch mode state
   const [selectedBatchChapterIds, setSelectedBatchChapterIds] = useState<Set<number>>(new Set());
+  const [showSources, setShowSources] = useState(false);
+  const [previewId, setPreviewId] = useState<number | null>(null);
+  const batchPreviewId = previewId != null && selectedBatchChapterIds.has(previewId)
+    ? previewId : chapters?.find(ch => ch.id != null && selectedBatchChapterIds.has(ch.id))?.id;
+  const sourceChapterId = mode === 'single' ? selectedChapterId : batchPreviewId;
+  const preview = useLiveQuery(async () => {
+    if (!showSources || sourceChapterId == null) return null;
+    const [{ sources }, events, project] = await Promise.all([
+      prepareConsistencyContext({ bibleRules, codexEntries, relationships, chapterId: sourceChapterId, includeDetailHistory: mode === 'batch' }),
+      db.timeline.where('projectId').equals(projectId).toArray(),
+      db.projects.get(projectId),
+    ]);
+    return { ...sources, timeline: buildTimelineSummary(events, chapters ?? [], codexEntries, project?.calendar) };
+  }, [showSources, sourceChapterId, projectId, mode, bibleRules, codexEntries, relationships, chapters]);
   const [batchProgress, setBatchProgress] = useState<{
     running: boolean;
     currentChapterIndex: number;
@@ -316,11 +339,19 @@ export function ConsistencyPanel({ projectId }: ConsistencyPanelProps) {
           <span>Pengecek Konsistensi</span>
         </div>
         <h1 className="text-3xl md:text-4xl font-serif text-slate-900 dark:text-slate-100 tracking-tight">
-          Periksa Kontinuitas
+          Cek AI
         </h1>
         <p className="text-slate-500 dark:text-slate-400 text-sm md:text-base max-w-2xl leading-relaxed">
-          AI membandingkan bab naskah dengan Kamus Data, Buku Cerita, dan relasi karakter — lalu menandai detail yang bertentangan (warna mata, peran, timeline, plot). Mendukung pemeriksaan per-bab maupun batch beruntun hemat token dengan prompt caching.
+          Pilih bab yang ingin kamu baca ulang. AI mencari kemungkinan pertentangan dalam adegan atau dengan catatan cerita yang tersedia.
         </p>
+        <details className="text-sm">
+          <summary className="w-fit cursor-pointer py-1 font-semibold text-indigo-700 dark:text-indigo-300">Cara menggunakan</summary>
+          <div className="mt-2 max-w-2xl space-y-3 rounded-xl border p-4 leading-relaxed">
+            <p>Pilih bab dan baca cakupannya sebelum memulai. Jika memilih beberapa bab, AI menerima teks satu bab setiap kali.</p>
+            <p>Pada kartu hasil, baca kutipan dan sumber pembanding. Misalnya, catatan tentang cedera lama relevan jika tokoh masih cedera saat adegan berlangsung. Kamu yang memutuskan apakah perlu merevisi.</p>
+            <button onClick={onOpenGuide} className="font-semibold text-indigo-700 underline dark:text-indigo-300">Baca panduan lengkap Cek AI</button>
+          </div>
+        </details>
       </header>
 
       {/* Mode Switcher */}
@@ -349,8 +380,37 @@ export function ConsistencyPanel({ projectId }: ConsistencyPanelProps) {
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
           )}
         >
-          <Layers size={14} /> Audit Batch (Banyak Bab)
+          <Layers size={14} /> Beberapa bab
         </button>
+      </div>
+
+      <div className="space-y-1 text-sm text-slate-600 dark:text-slate-300">
+        <h2 className="font-semibold">Cakupan pemeriksaan</h2>
+        <p>AI membaca satu bab per pemeriksaan. Bahan pembanding di proyek ini mencakup {codexEntries.length} entri Codex, {bibleRules.filter(r => hasBibleValue(r.key, r.instruction)).length} isian Buku Cerita, {relationships.length} relasi, dan {eventCount ?? '…'} peristiwa Linimasa. Konteks Codex dibatasi ukurannya dan Linimasa dikirim sebagai ringkasan jika tersedia.</p>
+        <details onToggle={e => setShowSources(e.currentTarget.open)}>
+          <summary className="w-fit cursor-pointer font-semibold text-indigo-700 dark:text-indigo-300">Lihat isi sumber pembanding</summary>
+          {sourceChapterId == null ? <p>Pilih bab untuk melihat sumbernya.</p> : <>
+            {mode === 'batch' && <label>Pratinjau untuk bab <select className="rounded border bg-background" value={sourceChapterId} onChange={e => setPreviewId(Number(e.target.value))}>
+              {chapters?.filter(ch => ch.id != null && selectedBatchChapterIds.has(ch.id)).map(ch => <option key={ch.id} value={ch.id}>{ch.title}</option>)}
+            </select></label>}
+            {preview ? <dl className="mt-2 max-h-64 overflow-auto rounded-lg border p-3">
+              {Object.entries({ 'Story Bible': preview.bible, Codex: preview.codex, Relasi: preview.relationship, Linimasa: preview.timeline }).map(([name, value]) => (
+                <React.Fragment key={name}>
+                  <dt className="mt-2 font-semibold">{name === 'Story Bible' ? 'Buku Cerita (Story Bible)' : name}</dt>
+                  <dd className="whitespace-pre-wrap break-words">
+                    {name === 'Story Bible' && (
+                      <div className="mb-1">
+                        Cek AI membaca isian Buku Cerita proyek ini. Aturan dari novel yang diimpor juga bisa muncul di sini.{' '}
+                        <button onClick={onOpenBible} className="font-semibold text-indigo-700 underline dark:text-indigo-300">Lihat di Buku Cerita</button>
+                      </div>
+                    )}
+                    {value || 'Belum ada bahan.'}
+                  </dd>
+                </React.Fragment>
+              ))}
+            </dl> : <p>Memuat sumber…</p>}
+          </>}
+        </details>
       </div>
 
       {/* Kontrol Mode Tunggal */}
@@ -371,6 +431,7 @@ export function ConsistencyPanel({ projectId }: ConsistencyPanelProps) {
                 <option key={ch.id} value={ch.id}>{ch.title}</option>
               ))}
             </select>
+            {selectedChapterId != null && <p className="text-sm">{chapterScopes.get(selectedChapterId)}</p>}
           </div>
           {loading ? (
             <button
@@ -398,7 +459,7 @@ export function ConsistencyPanel({ projectId }: ConsistencyPanelProps) {
             <div>
               <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-base">Antrian Pemeriksaan Bab</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Pilih bab yang ingin diaudit secara berurutan.
+                Pilih bab yang ingin diperiksa secara berurutan.
               </p>
             </div>
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -436,7 +497,6 @@ export function ConsistencyPanel({ projectId }: ConsistencyPanelProps) {
             ) : (
               chapters?.map((ch) => {
                 const isSelected = ch.id != null && selectedBatchChapterIds.has(ch.id);
-                const wordCount = (ch.content ? stripHtml(ch.content).split(/\s+/).filter(Boolean).length : 0);
                 return (
                   <label
                     key={ch.id}
@@ -455,7 +515,7 @@ export function ConsistencyPanel({ projectId }: ConsistencyPanelProps) {
                       </span>
                     </div>
                     <span className="text-[11px] text-slate-400 shrink-0">
-                      ~{wordCount.toLocaleString('id-ID')} kata
+                      {chapterScopes.get(ch.id)}
                     </span>
                   </label>
                 );
@@ -467,9 +527,9 @@ export function ConsistencyPanel({ projectId }: ConsistencyPanelProps) {
           <div className="flex items-start gap-2.5 p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-800/40 text-xs text-indigo-900 dark:text-indigo-200">
             <Sparkles size={16} className="shrink-0 text-indigo-600 dark:text-indigo-400 mt-0.5" />
             <div className="space-y-0.5">
-              <span className="font-semibold text-indigo-700 dark:text-indigo-300">Prompt Caching Otomatis Aktif</span>
+              <span className="font-semibold text-indigo-700 dark:text-indigo-300">Urutan pemeriksaan</span>
               <p className="text-indigo-700/80 dark:text-indigo-300/80 leading-relaxed text-[11px]">
-                Kamus Data (Codex), Buku Cerita (Bible), dan Relasi Karakter dikirimkan sekaligus. Bab ke-2 dan seterusnya otomatis memanfaatkan prompt cache hit (~100% reusable context), menghemat hingga 90% biaya token dan mempercepat analisis.
+                Setiap bab memiliki hasil sendiri. Teks bab lain dalam pilihan ini tidak disertakan sebagai pembanding.
               </p>
             </div>
           </div>
@@ -492,7 +552,7 @@ export function ConsistencyPanel({ projectId }: ConsistencyPanelProps) {
                 disabled={selectedBatchChapterIds.size === 0}
                 className="flex items-center gap-2 px-6 py-2.5 bg-indigo-600 dark:bg-indigo-500 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 dark:hover:bg-indigo-600 disabled:opacity-50 transition-all active:scale-[0.98] shadow-sm hover:shadow-md cursor-pointer"
               >
-                <Layers size={16} /> Mulai Audit Batch ({selectedBatchChapterIds.size} Bab)
+                <Layers size={16} /> Periksa {selectedBatchChapterIds.size} bab
               </button>
             )}
           </div>
@@ -563,7 +623,7 @@ export function ConsistencyPanel({ projectId }: ConsistencyPanelProps) {
               <div className="w-16 h-16 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-emerald-200 dark:border-emerald-800 flex items-center justify-center mb-5">
                 <CheckCircle2 size={26} className="text-emerald-500" />
               </div>
-              <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-1.5">Tidak ada inkonsistensi terdeteksi</h3>
+              <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-1.5">AI tidak melaporkan temuan</h3>
               <p className="text-slate-500 dark:text-slate-400 text-sm max-w-sm">
                 AI tidak menemukan kontradiksi pada <span className="font-medium">{checkedTitle}</span> terhadap Kamus Data &amp; Buku Cerita saat ini.
               </p>
@@ -602,10 +662,10 @@ export function ConsistencyPanel({ projectId }: ConsistencyPanelProps) {
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div>
                   <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    Hasil Audit Batch ({batchStats.totalChapters} Bab)
+                    Hasil pemeriksaan · {batchStats.totalChapters} bab
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Total {batchStats.totalFindings} temuan inkonsistensi
+                    {batchStats.totalFindings} dugaan dari AI
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -630,7 +690,7 @@ export function ConsistencyPanel({ projectId }: ConsistencyPanelProps) {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 text-center">
                   <span className="block text-lg font-bold text-slate-800 dark:text-slate-200">{batchStats.totalChapters}</span>
-                  <span className="text-[10px] text-slate-400 font-semibold uppercase">Bab Diaudit</span>
+                  <span className="text-[10px] text-slate-400 font-semibold uppercase">Bab diproses</span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-red-50/60 dark:bg-red-900/20 border border-red-200/60 dark:border-red-800/40 text-center">
                   <span className="block text-lg font-bold text-red-600 dark:text-red-400">{batchStats.high}</span>
@@ -685,7 +745,7 @@ export function ConsistencyPanel({ projectId }: ConsistencyPanelProps) {
                         </span>
                       ) : !hasFindings ? (
                         <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 font-medium">
-                          ✓ Konsisten
+                          Tanpa temuan AI
                         </span>
                       ) : (
                         <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800 font-semibold">
@@ -721,7 +781,7 @@ export function ConsistencyPanel({ projectId }: ConsistencyPanelProps) {
                         {!r.error && !r.skipped && !hasFindings && (
                           <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400 py-2">
                             <CheckCircle2 size={16} className="shrink-0" />
-                            <span>Tidak ada kontradiksi terdeteksi pada bab ini terhadap basis pengetahuan cerita.</span>
+                            <span>AI tidak melaporkan temuan untuk teks dan catatan yang diperiksa.</span>
                           </div>
                         )}
 
@@ -768,12 +828,12 @@ function FindingCard({ finding, index, onJump }: { finding: ConsistencyFinding; 
       <div className="flex items-center gap-2 flex-wrap">
         <span className={cn('inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border', meta.badge)}>
           <span className={cn('w-1.5 h-1.5 rounded-full', meta.dot)} />
-          {meta.label}
+          Prioritas menurut AI · {meta.label}
         </span>
         <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
           {finding.type}
         </span>
-        {onJump && (
+        {onJump && finding.quoteMatched && (
           <button
             onClick={onJump}
             title="Buka kutipan ini di editor"
@@ -784,6 +844,7 @@ function FindingCard({ finding, index, onJump }: { finding: ConsistencyFinding; 
         )}
       </div>
 
+      <p className="text-sm font-semibold">{finding.quoteMatched ? 'Kutipan ditemukan dalam teks yang diperiksa' : 'Kutipan AI belum cocok dengan teks yang diperiksa'}</p>
       <blockquote className="border-l-2 border-slate-300 dark:border-slate-600 pl-3 text-sm text-slate-700 dark:text-slate-300 italic leading-relaxed">
         “{finding.quote}”
       </blockquote>
@@ -792,13 +853,17 @@ function FindingCard({ finding, index, onJump }: { finding: ConsistencyFinding; 
         {finding.explanation}
       </p>
 
+      {finding.comparisonEvidence ? (
+        <p className="text-sm"><strong>Pembanding ditemukan di {finding.comparisonEvidence.source}</strong><br />“{finding.comparisonEvidence.quote}”</p>
+      ) : <p className="text-sm font-semibold">Sumber pembanding belum terverifikasi.</p>}
       {finding.conflictsWith && (
         <p className="text-xs text-slate-500 dark:text-slate-500 leading-relaxed">
-          <span className="font-semibold text-slate-600 dark:text-slate-400">Bertentangan dengan: </span>
+          <span className="font-semibold text-slate-600 dark:text-slate-400">Dugaan AI · </span>
           {finding.conflictsWith}
         </p>
       )}
 
+      <p className="text-sm"><strong>Pertanyaan untuk penulis</strong><br />{finding.reviewQuestion || 'Apakah keadaan tokoh atau urutan peristiwa saat adegan ini berlangsung menjelaskan perbedaan tersebut?'}</p>
       {finding.suggestion && (
         <div className="flex items-start gap-2 text-sm text-emerald-700 dark:text-emerald-400 bg-emerald-50/60 dark:bg-emerald-900/15 p-3 rounded-xl border border-emerald-100 dark:border-emerald-800/40">
           <ChevronRight size={14} className="shrink-0 mt-0.5" />

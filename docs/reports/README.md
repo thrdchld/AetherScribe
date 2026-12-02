@@ -8,6 +8,7 @@ Gunakan [referensi aplikasi](../README.md) untuk perilaku saat ini dan
 
 | Periode | Laporan |
 | --- | --- |
+| Cek AI 2 Desember 2026 | [Cakupan, sumber pembanding, dan hasil pemeriksaan](audits/2026-12-02-cek-ai.md) |
 | Kontinuitas 1 Desember 2026 | [Kartu temuan dan navigasi ke bab pembanding](audits/2026-12-01-kartu-kontinuitas.md) |
 | Kalender Dunia 1 Desember 2026 | [Verifikasi tampilan tahunan dan rentang lintas era](audits/2026-12-01-pemeliharaan-ui-kalender.md) |
 | Bundle dan PWA 1 Desember 2026 | [Pengukuran paket, instalasi produksi, dan startup offline](audits/2026-12-01-bundle-dan-cache-pwa.md) |

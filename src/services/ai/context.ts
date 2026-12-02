@@ -1,3 +1,4 @@
+import type { ConsistencySources } from '@/src/lib/consistencyReview';
 import type { StoryBibleRule, CodexEntry, ContextDepth, Relationship } from '@/src/types';
 import { getRelevantContext, getRelevantBibleRules } from '@/src/services/contextEngine';
 import { formatBibleBlock } from '@/src/lib/storyBible';
@@ -40,11 +41,12 @@ export function getContextWindow(provider: string): number {
  * membatalkan segmen volatil; prefix Bible tetap hit (#P3). Join('\n\n') memulihkan blok
  * tunggal lama (dipakai jalur non-caching). Segmen stabil untuk cakupan detail yang sama.
  */
-export function buildCachedContextSegments(bibleRules: StoryBibleRule[], codexEntries: CodexEntry[], relationships: Relationship[] = [], formatDetails?: FormatDetails): string[] {
+export function buildCachedContextSegments(bibleRules: StoryBibleRule[], codexEntries: CodexEntry[], relationships: Relationship[] = [], formatDetails?: FormatDetails, onSources?: (sources: ConsistencySources) => void): string[] {
   const sortedRules = [...bibleRules].sort((a, b) => a.key.localeCompare(b.key));
   const sortedCodex = [...codexEntries].sort((a, b) => a.name.localeCompare(b.name));
 
-  const bibleString = formatBibleBlock(sortedRules) || 'No specific rules set.';
+  const bible = formatBibleBlock(sortedRules);
+  const bibleString = bible || 'No specific rules set.';
   // Format lore (entri `hidden` & `secret` TETAP diumpankan agar AI menangkap
   // kontradiksi/kebocoran) lewat SUMBER TUNGGAL `buildCodexLoreString` — dibagi dengan
   // meter token di contextWorker agar tak drift. Cap dipotong pada BATAS ENTRI.
@@ -59,6 +61,7 @@ export function buildCachedContextSegments(bibleRules: StoryBibleRule[], codexEn
   }
   const loreString = lore.text || 'No specific lore.';
   const graphString = buildRelationshipGraph(relationships, codexEntries);
+  onSources?.({ bible, codex: lore.text, relationship: graphString.replace(/^\n\nRELATIONSHIP GRAPH:\n/, '') });
 
   return [
     `STORY BIBLE:\n${bibleString}`,
@@ -142,12 +145,13 @@ export async function resolveContextBuilder(
   rels: Relationship[],
   ragTargetText?: string,
   detailScope?: CodexDetailScope,
+  onSources?: (sources: ConsistencySources) => void,
 ): Promise<{ cachedContext?: string[]; contextBlock?: string }> {
   const projects = new Set(codex.filter(hasSharedDetailHistory).map(entry => entry.projectId));
   const chapters = (await Promise.all([...projects].map(projectId => readChapterList(projectId)))).flat();
   const formatDetails = createCodexDetailFormatter(chapters, detailScope);
   if (useCaching) {
-    return { cachedContext: buildCachedContextSegments(rules, codex, rels, formatDetails) };
+    return { cachedContext: buildCachedContextSegments(rules, codex, rels, formatDetails, onSources) };
   } else {
     if (ragTargetText) {
       const matches = await getRelevantContext(ragTargetText, codex);
@@ -160,7 +164,7 @@ export async function resolveContextBuilder(
       const relevantRules = await getRelevantBibleRules(ragTargetText, rules);
       return { contextBlock: buildContextBlock(relevantRules, relevantCodex, rels, depth, formatDetails) };
     } else {
-      const kbSegments = buildCachedContextSegments(rules, codex, rels, formatDetails);
+      const kbSegments = buildCachedContextSegments(rules, codex, rels, formatDetails, onSources);
       return { contextBlock: kbSegments.join('\n\n') };
     }
   }
