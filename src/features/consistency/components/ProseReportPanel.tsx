@@ -105,7 +105,6 @@ export function ProseReportPanel({ projectId, onOpenGuide }: ProseReportPanelPro
   };
 
   const scan = useCallback(async () => {
-    setChapterScope('');
     setVisibleCount(5);
     const result = await doScan();
     if (result) {
@@ -187,14 +186,19 @@ export function ProseReportPanel({ projectId, onOpenGuide }: ProseReportPanelPro
             <label className="flex flex-wrap items-center gap-2 text-sm">
               Tampilkan pengulangan dari
               <select className="rounded border bg-white p-2 dark:bg-slate-900" value={chapterScope}
-                onChange={event => { setChapterScope(event.target.value); setVisibleCount(5); }}>
+                onChange={event => {
+                  const scope = event.target.value;
+                  setChapterScope(scope);
+                  setVisibleCount(5);
+                  if (scope && !report.chapterEchoes?.[Number(scope)]) void scan();
+                }}>
                 <option value="">Seluruh naskah</option>
-                {report.chapterEchoes && report.chapters.map(chapter => (
-                  <option key={chapter.id} value={chapter.id}>{chapter.title || `Bab ${chapter.index + 1}`}</option>
+                {chapters?.map((chapter, index) => (
+                  <option key={chapter.id} value={chapter.id}>{chapter.title || `Bab ${index + 1}`}</option>
                 ))}
               </select>
             </label>
-            {!report.chapterEchoes && <p className="text-sm">Pilih Analisis Ulang untuk melihat hasil per bab.</p>}
+            {!report.chapterEchoes && <p className="text-sm">Pilih bab untuk memperbarui laporan dan melihat pengulangannya.</p>}
             {echoes.length === 0 ? (
               <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm text-sm text-slate-500 dark:text-slate-400">
                 Analisis ini tidak menemukan pasangan kata yang berulang dalam jarak dekat.

@@ -4,7 +4,7 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ---
 
-Gaya Prosa menampilkan lima temuan per langkah, dengan pilihan seluruh naskah atau satu bab dan batas 40 temuan untuk masing-masing pilihan. Panel mendahulukan pengulangan berdekatan dan menyediakan panduan membaca hasil.
+Pilihan bab di Gaya Prosa mengikuti daftar bab proyek. Memilih bab yang belum tercakup memperbarui laporan otomatis. Gaya Prosa menampilkan lima temuan per langkah, dengan pilihan seluruh naskah atau satu bab dan batas 40 temuan untuk masing-masing pilihan. Panel mendahulukan pengulangan berdekatan dan menyediakan panduan membaca hasil.
 
 
 ## 2026-12-02

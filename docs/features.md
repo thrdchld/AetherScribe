@@ -808,4 +808,4 @@ Memori dibatasi; latency pencarian tidak dijanjikan selalu turun. Analisis yang
 memerlukan isi bab tetap membaca teks. Metodologi/hasil: [F23](reports/benchmarks/f23.md).
 
 
-Gaya Prosa menampilkan lima temuan per langkah, dengan pilihan seluruh naskah atau satu bab dan batas 40 temuan untuk masing-masing pilihan. Panel mendahulukan pasangan kata berdekatan dengan cuplikan dan tautan ke naskah. Cara menggunakan membuka panduan revisi.
+Pilihan bab di Gaya Prosa mengikuti daftar bab proyek. Memilih bab yang belum tercakup memperbarui laporan otomatis. Gaya Prosa menampilkan lima temuan per langkah, dengan pilihan seluruh naskah atau satu bab dan batas 40 temuan untuk masing-masing pilihan. Panel mendahulukan pasangan kata berdekatan dengan cuplikan dan tautan ke naskah. Cara menggunakan membuka panduan revisi.
