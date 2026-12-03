@@ -1,0 +1,6 @@
+model = "gpt-6.2-astra"
+model_reasoning_effort = "medium"
+developer_instructions = "Di thread utama Codex, ikuti skill aetherscribe-codex untuk menentukan delegasi pada implementasi signifikan atau analisis arsitektur mendalam."
+
+[agents]
+enabled = true
