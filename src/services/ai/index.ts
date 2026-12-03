@@ -454,3 +454,4 @@ export async function testConnection(provider: string, apiKey: string, model?: s
   }
 }
 
+export { suggestWorkshopUpdates, type WorkshopSuggestion } from './workshopUpdates';

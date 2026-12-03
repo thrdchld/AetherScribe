@@ -468,6 +468,11 @@ peristiwa sekali per periode yang dicakup.
 ---
 
 ## Lokakarya Codex (Codex Workshop)
+
+Dari detail entri yang sudah ada, buka **Perbarui dari naskah**. Lokakarya mencari nama dan alias di seluruh naskah secara lokal, menampilkan jumlah bab yang ditemukan, dan menyiapkan cuplikan yang bisa dipilih. Pemilihan dibatasi hingga delapan cuplikan per analisis. Kamu juga bisa menempelkan kutipan persis dari bab pilihan. Relasi langsung dipakai sebagai konteks dan rahasia penulis bersifat opsional.
+
+Tinjau judul bab dan kutipan untuk setiap usulan. Sunting usulan bila perlu, centang yang akan dipakai, lalu lihat pratinjau dan pilih **Simpan ke Codex**. Alur ini menambahkan pilihan ke deskripsi entri. **Diskusi bebas** membuka alur chat Lokakarya.
+
 - **Deskripsi:** Ruang diskusi interaktif khusus bersama AI untuk menggali dan merancang detail entri lore baru atau menyempurnakan entri yang sudah ada.
 - **File terkait:** `src/features/codex-workshop/components/CodexWorkshopPanel.tsx`, `src/features/codex-workshop/hooks/useCodexWorkshop.ts`
 - **Tabel DB:** `chatSessions` (`kind: 'workshop'`, `workshopKey`), `codex`

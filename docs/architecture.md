@@ -217,6 +217,11 @@ Untuk menjaga antarmuka penulisan tetap mulus (60 FPS) tanpa terblokir (*zero UI
   Beberapa sesi bisa menjawab bersamaan. Penghapusan sesi membatalkan
   permintaan sesi itu. Daftar bab membaca metadata dan pratinjau token dijeda
   saat panel tersembunyi.
+- Pembaruan entri dari naskah mencari nama dan alias melalui Web Worker,
+  dengan parser HTML pencarian bab. Permintaan AI memakai cuplikan yang dipilih
+  penulis. Setiap usulan memerlukan kutipan persis dari sumber yang dikirim.
+  Penyimpanan menambahkan usulan terpilih pada deskripsi dan memeriksa deskripsi
+  dasar dalam transaksi untuk mencegah penimpaan suntingan yang lebih baru.
 - Kutipan balasan yang dibawa ke Lokakarya ikut dalam prompt pengguna saat
   mengirim pesan dan melakukan regenerasi. Kutipan tetap utuh saat konteks
   draf diringkas dan berada di luar instruksi sistem serta cache lore.

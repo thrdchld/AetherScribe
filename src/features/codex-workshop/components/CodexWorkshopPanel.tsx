@@ -4,6 +4,7 @@ import { ArrowLeft, Bot, User, Send, Square, Loader2, Sparkles, RefreshCw, Flask
 import { cn } from '@/src/lib/utils';
 import { useNavigation } from '@/src/contexts/NavigationContext';
 import { useCodexWorkshop } from '@/src/features/codex-workshop/hooks/useCodexWorkshop';
+import { WorkshopManuscriptUpdate } from '@/src/features/codex-workshop/components/WorkshopManuscriptUpdate';
 import { WorkshopDraftPane } from '@/src/features/codex-workshop/components/WorkshopDraftPane';
 import { stripCodexDraft } from '@/src/lib/codexDraft';
 
@@ -17,6 +18,17 @@ interface CodexWorkshopPanelProps {
  * Penulisan ke DB hanya lewat tombol Simpan di kolom kanan.
  */
 export function CodexWorkshopPanel({ projectId }: CodexWorkshopPanelProps) {
+  const { workshopTarget } = useNavigation();
+  const [discussionTarget, setDiscussionTarget] = useState<number>();
+  if (workshopTarget?.mode === 'edit' && workshopTarget.entryId && workshopTarget.entryId !== discussionTarget) {
+    const entryId = workshopTarget.entryId;
+    return <WorkshopManuscriptUpdate key={`${projectId}:${entryId}`} projectId={projectId} entryId={entryId}
+      onDiscuss={() => setDiscussionTarget(entryId)} />;
+  }
+  return <WorkshopDiscussion projectId={projectId} />;
+}
+
+function WorkshopDiscussion({ projectId }: CodexWorkshopPanelProps) {
   const { workshopTarget, closeWorkshop } = useNavigation();
   const ws = useCodexWorkshop(projectId);
   const [input, setInput] = useState('');

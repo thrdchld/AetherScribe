@@ -11,6 +11,9 @@ Pilihan bab di Gaya Prosa mengikuti daftar bab proyek. Memilih bab yang belum te
 
 ## 2026-12-03
 
+- Lokakarya Codex dapat memperbarui deskripsi entri yang sudah ada dari cuplikan naskah. Usulan AI menyertakan kutipan yang dapat diperiksa dan dipilih sebelum disimpan.
+
+
 - Nova di sidebar editor memiliki tombol bantuan **?** dan petunjuk `@` di bawah kolom pesan untuk merujuk entri Codex atau aturan Buku Cerita.
 
 - Header Nova menjaga tombol tutup sejajar dengan kontrol lain di dalam panel. Pilihan penyedia tampil di bawah judul.

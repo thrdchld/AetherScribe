@@ -298,7 +298,7 @@ export function CodexDetailModal({
             <button
               onClick={() => { onClose(); openWorkshop({ mode: 'edit', entryId: entry.id!, seedName: entry.name }); }}
               className="p-2 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/50 rounded-xl transition-all"
-              title="Diskusikan & sempurnakan dengan AI (Lokakarya)"
+              title="Perbarui dari naskah (Lokakarya Codex)"
             >
               <FlaskConical size={20} />
             </button>
