@@ -144,9 +144,6 @@ export function NovelPanels({ projectId, chapterId, editor, codexEntries, codexC
                 chapterId={chapterId}
                 currentText={editor?.getText() || ''}
                 onClose={() => setActivePanel('none')}
-                onInsertText={(text) => {
-                  editor?.commands.insertContent('\n\n' + text);
-                }}
                 codexEntries={codexEntries}
                 bibleRules={bibleRules}
                 relationships={relationships}

@@ -553,6 +553,12 @@ menyediakan aksi **Ubah** dan **Hapus**.
 
 Nova Assistant di sidebar editor menyimpan riwayat percakapan per bab di IndexedDB. Saat panel dibuka kembali, pesan dimuat dari sesi Scribble bab tersebut. Gunakan tombol Atur panjang jawaban di header Nova untuk memilih batas per sesi. Balasan yang mencapai batas dapat disambung di pesan yang sama.
 
+Tombol **?** di header Nova menjelaskan penggunaan konteks dan pintasan kolom pesan. Ketik `@` di awal pesan atau setelah spasi, lalu pilih entri Codex atau aturan Buku Cerita untuk merujuknya dalam pertanyaan.
+
+Di bawah balasan baru, buka **Konteks permintaan** untuk melihat naskah dan sumber lain yang dikirim. Buka **Naskah · Cuplikan bab**, lalu pilih **Sorot di editor** untuk menggulir ke cuplikan dan menyorotnya sementara tanpa memindahkan kursor. Jika cuplikan sudah berubah atau muncul lebih dari sekali, teks yang dikirim tetap bisa dibaca di panel.
+
+Pilih **Tambah bab rujukan** di kolom obrolan Nova untuk mencari dan memilih satu bab lain dari proyek. Daftar bergulir di dalam panel. Nova menyiapkan cuplikan berdasarkan pertanyaan, lalu mengosongkan pilihan setelah pertanyaan tersimpan. **Konteks permintaan** menampilkan cuplikan bab aktif dan bab rujukan secara terpisah. Tombol sorot tersedia pada cuplikan bab aktif. Saat mencoba ulang atau melanjutkan balasan, Nova memakai cuplikan rujukan yang sama.
+
 **Coba Lagi** tersedia pada balasan terakhir yang gagal atau terputus. Nova mengirim ulang pertanyaan pada giliran itu dan mengganti balasannya pada riwayat sesi.
 - **Deskripsi:** Fitur penyuntingan dan penulisan ulang teks langsung dari seleksi editor (Tulis Ulang, Perpanjang, Cek Dialog, dll) dengan opsi preview perbandingan.
 - **File terkait:** `src/features/editor/components/ActionsPanel.tsx`, `src/services/ai/index.ts`, `src/lib/cleanRewriteOutput.ts`

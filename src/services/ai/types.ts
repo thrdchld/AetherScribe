@@ -103,6 +103,7 @@ export interface ChatParams {
   contextText: string;
   /** Cuplikan Diskusi AI yang sudah dipilih dan dibatasi sebelum pesan disimpan. */
   preparedChapterContext?: boolean;
+  chapterReferenceTexts?: string[];
   chapterId?: number; // Added/verified for chapter-specific AI context
   provider?: string;
   sessionMode?: SessionMode;

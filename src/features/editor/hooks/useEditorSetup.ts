@@ -6,6 +6,7 @@ import Mention from '@tiptap/extension-mention';
 import TextAlign from '@tiptap/extension-text-align';
 
 import { SearchAndReplace } from '@/src/features/editor/extensions/SearchAndReplace';
+import { NovaManuscriptHighlight } from '@/src/features/editor/extensions/NovaManuscriptHighlight';
 import { ChapterSearchHighlight } from '@/src/features/editor/extensions/ChapterSearchHighlight';
 import { SnippetInsertionHighlight } from '@/src/features/editor/extensions/SnippetInsertionHighlight';
 import { PassiveCodexHighlight } from '@/src/features/editor/extensions/PassiveCodexHighlight';
@@ -50,6 +51,7 @@ export function useEditorSetup(initialContent: string, bindings: RefObject<Edito
       }),
       CustomAIKeymap,
       ChapterSearchHighlight,
+      NovaManuscriptHighlight,
       SnippetInsertionHighlight,
       SearchAndReplace.configure({
         disableRegex: false,

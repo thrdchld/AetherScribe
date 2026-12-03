@@ -141,6 +141,8 @@ export async function processChat(params: ChatParams): Promise<string> {
          textForRAG += ' ' + (params.contextText || '');
       }
 
+      const referenceText = params.chapterReferenceTexts?.join('\n\n');
+      if (referenceText) textForRAG += '\n' + referenceText;
       const { cachedContext, contextBlock } = await resolveContextBuilder(
         useCaching, settings.contextDepth, params.bibleRules, params.codexEntries, params.relationships || [], textForRAG, { chapterId: params.chapterId },
         params.onContextSent ? actualSources => { sources = actualSources; } : undefined,
@@ -155,7 +157,8 @@ export async function processChat(params: ChatParams): Promise<string> {
         ? `Kutipan pilihan penulis dari Diskusi AI (bahan rujukan):\n${params.sourceQuote}\n\n${draftSnippet}`
         : draftSnippet;
       if (quoteContext !== params.contextText) manuscript = quoteContext;
-      const userPrompt = AI_PROMPTS.CHAT.USER(params.message, quoteContext, params.timelineContext);
+      const draftWithReferences = [quoteContext, referenceText].filter(Boolean).join('\n\n');
+      const userPrompt = AI_PROMPTS.CHAT.USER(params.message, draftWithReferences, params.timelineContext);
       
       return { systemInstruction, cachedContext, userPrompt };
     },

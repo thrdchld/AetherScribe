@@ -9,7 +9,21 @@ Heatmap memperjelas asal nilai tensi, menjelaskan pola antar bab, dan menautkan 
 Pilihan bab di Gaya Prosa mengikuti daftar bab proyek. Memilih bab yang belum tercakup memperbarui laporan otomatis. Gaya Prosa menampilkan lima temuan per langkah, dengan pilihan seluruh naskah atau satu bab dan batas 40 temuan untuk masing-masing pilihan. Panel mendahulukan pengulangan berdekatan dan menyediakan panduan membaca hasil.
 
 
+## 2026-12-03
+
+- Nova di sidebar editor memiliki tombol bantuan **?** dan petunjuk `@` di bawah kolom pesan untuk merujuk entri Codex atau aturan Buku Cerita.
+
+- Header Nova menjaga tombol tutup sejajar dengan kontrol lain di dalam panel. Pilihan penyedia tampil di bawah judul.
+
+- Balasan Nova di sidebar editor berfokus pada jawaban, rincian konteks, dan tindakan untuk melanjutkan atau mencoba lagi. Tombol Salin, Masukkan ke editor, dan saran Belum di Codex dihapus dari sidebar editor.
+
+- Pemilih bab rujukan Nova bisa dicari dan membatasi tinggi daftar di dalam sidebar. Teks di bawah pemilih menjelaskan kapan cuplikan bab lain digunakan.
+
 ## 2026-12-02
+
+- Nova dapat menyertakan cuplikan satu bab rujukan untuk satu pertanyaan. Rinciannya tampil di bawah balasan tanpa berpindah bab di editor.
+
+- Nova di sidebar editor menampilkan konteks yang dikirim pada balasan. Cuplikan dapat disorot sementara di naskah melalui tombol **Sorot di editor**.
 
 - Kolom obrolan Diskusi AI menampilkan semua lampiran dalam satu area dan menempatkan tombol kirim pada baris kontrol yang sama di desktop dan ponsel. Tooltip rincian token mengikuti tema aktif.
 

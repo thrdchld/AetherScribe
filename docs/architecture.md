@@ -205,6 +205,12 @@ Untuk menjaga antarmuka penulisan tetap mulus (60 FPS) tanpa terblokir (*zero UI
   mencatat penyedia, model, dan potongan riwayat yang benar-benar dikirim.
   Rincian disimpan pada balasan yang sesuai. Lampiran asli tetap disimpan pada
   pertanyaan, dan sambungan terakhir punya rincian tersendiri.
+- Nova di sidebar editor menyimpan konteks yang diterima proxy pada pesan
+  balasan sesi Scribble. Tindakan Sorot di editor mencocokkan cuplikan tersimpan
+  dengan teks bab aktif dan memakai dekorasi sementara tanpa mengubah naskah.
+  Satu bab rujukan opsional memakai worker dan batas cuplikan Diskusi AI.
+  Snapshot pertanyaan menyimpan rujukan untuk pengiriman ulang atau sambungan,
+  dan penyusun prompt menambahkan rujukan setelah memilih cuplikan bab aktif.
 - Diskusi AI tetap terpasang setelah dibuka pada proyek aktif, sehingga stream
   dan penyimpanan tetap berjalan saat panel disembunyikan. Di Diskusi AI,
   buffer, status, dan kunci pembatalan masing-masing memakai ID sesi asal.

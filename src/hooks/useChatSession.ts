@@ -38,6 +38,7 @@ interface UseChatSessionProps {
   /** Instruksi system tambahan untuk tiap pesan (mis. protokol codex-draft Lokakarya). */
   extraSystem?: string;
   sourceQuote?: string;
+  captureSentContext?: boolean;
   initialMessages?: ChatMessage[];
   /** Session ID (opsional). Digunakan untuk mencegah kebocoran state/persisten saat ganti sesi. */
   sessionId?: number | null;
@@ -61,6 +62,7 @@ export function useChatSession({
   provider = 'google',
   extraSystem,
   sourceQuote,
+  captureSentContext = false,
   initialMessages = [],
   sessionId,
   keepRunningOnSessionChange = false,
@@ -171,12 +173,12 @@ export function useChatSession({
         userMsg.requestSnapshot = prepared.snapshot;
       }
       const snapshot = retryMessages?.at(-1)?.requestSnapshot ?? prepared?.snapshot;
-      const originalContext = original && keepRunningOnSessionChange
+      const originalContext = original && (keepRunningOnSessionChange || captureSentContext)
         ? turn.slice(0, -1).reverse().find(message => message.role === 'user')?.requestSnapshot
         : undefined;
       const chapterSnapshot = originalContext ?? snapshot;
       const referenceTexts = chapterSnapshot?.chapterReferences?.flatMap(reference => reference.text ? [reference.text] : []) ?? [];
-      const requestManuscript = [chapterSnapshot?.chapterContext ?? (customContext || contextText), ...referenceTexts].filter(Boolean).join('\n\n');
+      const requestManuscript = [chapterSnapshot?.chapterContext ?? (customContext || contextText), ...(captureSentContext ? [] : referenceTexts)].filter(Boolean).join('\n\n');
       if (!retryMessages && !original) {
         if (options) {
           await options.saveQuestion(turn);
@@ -202,10 +204,15 @@ export function useChatSession({
           sourceQuote,
           timelineContext: chapterSnapshot?.timelineContext,
           contextText: requestManuscript,
-          preparedChapterContext: chapterSnapshot?.chapterTitle !== undefined || referenceTexts.length > 0,
+          preparedChapterContext: !captureSentContext && (chapterSnapshot?.chapterTitle !== undefined || referenceTexts.length > 0),
+          chapterReferenceTexts: captureSentContext ? referenceTexts : undefined,
           stream: true, maxTokens, preservePartialOnError: keepRunningOnSessionChange,
-          onContextSent: keepRunningOnSessionChange ? context => {
-            sentContext = !original && !snapshot?.message && requestMessage !== text ? { ...context, message: requestMessage } : context;
+          onContextSent: keepRunningOnSessionChange || captureSentContext ? context => {
+            sentContext = {
+              ...context,
+              ...(captureSentContext && context.manuscript === undefined && requestManuscript ? { manuscript: requestManuscript } : {}),
+              ...(!original && !snapshot?.message && requestMessage !== text ? { message: requestMessage } : {}),
+            };
           } : undefined,
           onFinish: status => { finishStatus = status; },
           onRetry: (attempt, _error, currentProvider) => {
@@ -272,7 +279,7 @@ export function useChatSession({
         return next;
       });
     }
-  }, [abortKeyPrefix, bibleRules, chapterId, codexEntries, contextText, extraSystem, initialMessages,
+  }, [abortKeyPrefix, bibleRules, captureSentContext, chapterId, codexEntries, contextText, extraSystem, initialMessages,
     keepRunningOnSessionChange, onError, onMessageAdded, onResponseReceived, maxTokens, provider,
     relationships, sessionId, sessionMode, showInlineErrors, sourceQuote]);
 

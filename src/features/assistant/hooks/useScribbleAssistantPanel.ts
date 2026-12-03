@@ -2,6 +2,8 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import { addChatSession, updateChatSession } from '@/src/services/chatSessionOperations';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { sessionOutput } from '@/src/lib/chatOutputLimit';
+import { readChapterList } from '@/src/services/chapterQueries';
+import { prepareChapterReferences } from '@/src/features/assistant/hooks/useAssistantChunkEngine';
 import { db } from '@/src/db';
 import { getActiveWindowText } from '@/src/lib/editorUtils';
 import { useAvailableProviders } from '@/src/hooks/useAvailableProviders';
@@ -49,6 +51,14 @@ export function useScribbleAssistantPanel({
   const [loadedSession, setLoadedSession] = useState<{ key: string; id: number }>();
   const sessionId = loadedSession?.key === sessionKey ? loadedSession.id : null;
 
+  const chapters = useLiveQuery(
+    () => viewMode === 'write' && chapterId !== undefined ? readChapterList(projectId) : [],
+    [projectId, chapterId, viewMode],
+  );
+  const [reference, setReference] = useState<{ sessionKey: string; id: number }>();
+  const referenceChapterId = reference?.sessionKey === sessionKey ? reference.id : undefined;
+  const referenceChapters = chapters?.filter(chapter => chapter.id !== chapterId) ?? [];
+
   const outputLimit = useLiveQuery(async () => sessionId ? (await db.chatSessions.get(sessionId))?.maxOutputTokens : undefined, [sessionId]);
 
   const {
@@ -68,6 +78,7 @@ export function useScribbleAssistantPanel({
     provider: selectedProvider,
     sessionId,
     showInlineErrors: true,
+    captureSentContext: viewMode === 'write',
     maxTokens: sessionOutput(outputLimit),
     onMessageAdded: async (newMessages, activeId) => {
       if (activeId) {
@@ -263,10 +274,25 @@ export function useScribbleAssistantPanel({
     const textToSend = textToProcess || input;
     if (!sessionId || !textToSend.trim() || isLoading || !canUseSelectedProvider()) return;
 
-    if (!textToProcess) setInput('');
+    const focusedContext = computeFocusedContext();
+    if (!textToProcess && referenceChapterId === undefined) setInput('');
 
     try {
-      await sendMessage(textToSend, computeFocusedContext());
+      await sendMessage(textToSend, focusedContext, referenceChapterId === undefined ? undefined : {
+        prepare: async signal => ({
+          chapterId,
+          snapshot: {
+            chapterContext: focusedContext,
+            chapterTitle: chapters?.find(chapter => chapter.id === chapterId)?.title.trim() || 'Bab aktif',
+            chapterReferences: await prepareChapterReferences(textToSend, projectId, [referenceChapterId], codexEntries, signal),
+          },
+        }),
+        saveQuestion: async messages => {
+          await updateChatSession(sessionId, { messages, lastMessageAt: Date.now() });
+          setReference(current => current === reference ? undefined : current);
+          if (!textToProcess) setInput(current => current === textToSend ? '' : current);
+        },
+      });
     } catch (err: any) {
       reportError(err);
     }
@@ -304,6 +330,9 @@ export function useScribbleAssistantPanel({
     isLoading,
     input,
     setInput,
+    referenceChapters,
+    referenceChapterId,
+    setReferenceChapterId: (id?: number) => setReference(id === undefined ? undefined : { sessionKey, id }),
     copiedId,
     mentionState,
     messagesEndRef,

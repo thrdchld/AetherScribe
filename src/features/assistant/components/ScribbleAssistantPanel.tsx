@@ -3,12 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useMemo, useState } from 'react';
-import { Send, Bot, User, Loader2, Sparkles, X, Copy, Check, Hash, Trash2, Square, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import React, { useId, useMemo, useState } from 'react';
+import { Send, Bot, User, Loader2, Sparkles, X, Copy, Check, CircleHelp, Hash, Trash2, Square, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { ChatOutputControl } from '@/src/features/assistant/components/ChatOutputControl';
 import { getModelForProvider } from '@/src/services/ai/proxy';
 import ReactMarkdown from 'react-markdown';
-import { PANEL_WIDTH } from '@/src/lib/constants';
 import { cn } from '@/src/lib/utils';
 import { Editor } from '@tiptap/core';
 import { CodexEntry, StoryBibleRule, Relationship } from '@/src/types';
@@ -17,6 +16,9 @@ import { MentionDropdown } from '@/src/components/common/MentionDropdown';
 import { useScribbleAssistantPanel } from '@/src/features/assistant/hooks/useScribbleAssistantPanel';
 import { scanNewEntities } from '@/src/lib/chatEntityScan';
 import { EntitySuggestionChips } from '@/src/features/codex-workshop/components/EntitySuggestionChips';
+import { NovaChapterPicker } from '@/src/features/assistant/components/NovaChapterPicker';
+import { AssistantRequestContext } from '@/src/features/assistant/components/AssistantRequestContext';
+import { useNovaManuscriptHighlight } from '@/src/features/assistant/hooks/useNovaManuscriptHighlight';
 import { useNavigation } from '@/src/contexts/NavigationContext';
 
 interface ScribbleAssistantPanelProps {
@@ -24,7 +26,6 @@ interface ScribbleAssistantPanelProps {
   chapterId?: number;
   currentText: string;
   onClose: () => void;
-  onInsertText?: (text: string) => void;
   viewMode?: string;
   codexEntries?: CodexEntry[];
   bibleRules?: StoryBibleRule[];
@@ -37,13 +38,22 @@ export function ScribbleAssistantPanel({
   chapterId,
   currentText, 
   onClose, 
-  onInsertText, 
   viewMode = 'write',
   codexEntries = [],
   bibleRules = [],
   editor
 }: ScribbleAssistantPanelProps) {
+  const showManuscript = useNovaManuscriptHighlight(editor, chapterId);
+  const manuscriptAction = editor && chapterId !== undefined ? (text: string) => (
+    <button type="button" onClick={() => showManuscript(text)}
+      className="mt-2 rounded-md border px-2 py-1 font-medium text-indigo-700 dark:text-indigo-300">
+      Sorot di editor
+    </button>
+  ) : undefined;
   const [showOutputSettings, setShowOutputSettings] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  const helpId = useId();
+  const mentionHintId = useId();
   const {
     sessionId,
     outputLimit,
@@ -56,6 +66,9 @@ export function ScribbleAssistantPanel({
     isLoading,
     input,
     setInput,
+    referenceChapters,
+    referenceChapterId,
+    setReferenceChapterId,
     copiedId,
     mentionState,
     messagesEndRef,
@@ -91,65 +104,89 @@ export function ScribbleAssistantPanel({
   } = mentionState;
 
   const { openWorkshop } = useNavigation();
+  const showCodexActions = viewMode === 'codex';
   // Nama-diri baru (belum di Codex) per balasan AI → chip "Buka di Lokakarya".
   const detections = useMemo(() => {
     const map = new Map<string, string[]>();
+    if (!showCodexActions) return map;
     for (const m of messages) {
       if (m.role !== 'model' || m.isError || m.isWelcome || !m.content) continue;
       const names = scanNewEntities(m.content, codexEntries);
       if (names.length) map.set(m.id ?? '', names);
     }
     return map;
-  }, [messages, codexEntries]);
+  }, [messages, codexEntries, showCodexActions]);
 
   return (
-    <div style={{ width: PANEL_WIDTH }} className="bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col h-full shadow-2xl relative z-30 shrink-0">
-      <div className="h-14 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between px-5 bg-slate-50 dark:bg-slate-800/50 backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 bg-indigo-100 text-indigo-600 rounded-md flex items-center justify-center shadow-sm">
+    <div className="relative z-30 flex h-full w-full min-w-0 flex-col border-l border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+      <header className="shrink-0 border-b border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/50">
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-indigo-100 text-indigo-600 shadow-sm">
               <Sparkles size={14} />
             </div>
-            <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200 tracking-tight">Nova Assistant</h3>
+            <h3 className="truncate text-sm font-bold tracking-tight text-slate-800 dark:text-slate-200">Nova Assistant</h3>
+            {viewMode === 'write' && (
+              <button type="button" aria-label="Cara kerja Nova" title="Cara kerja Nova"
+                aria-expanded={showHelp} aria-controls={helpId}
+                onClick={() => setShowHelp(open => !open)}
+                onKeyDown={event => {
+                  if (event.key === 'Escape' && showHelp) setShowHelp(false);
+                }}
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-slate-200 dark:text-slate-400 dark:hover:bg-slate-700">
+                <CircleHelp size={16} aria-hidden="true" />
+              </button>
+            )}
           </div>
-          
-          {(availableProviders.length > 1 || (!providerReady && availableProviders.length > 0)) && (
-            <div className="flex bg-slate-200/50 dark:bg-slate-700/50 p-0.5 rounded-lg ml-2">
-              {availableProviders.map(p => (
-                <button
-                  key={p}
-                  onClick={() => setSelectedProvider(p)}
-                  className={cn(
-                    "px-2 py-0.5 text-[9px] font-bold rounded-md transition-all uppercase",
-                    selectedProvider === p 
-                      ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm" 
-                      : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-                  )}
-                >
-                  {p === 'google' ? 'Gemini' : p}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="flex shrink-0 items-center gap-1">
+            <button type="button" disabled={!sessionId} aria-label="Atur panjang jawaban" aria-expanded={showOutputSettings}
+              onClick={() => setShowOutputSettings(open => !open)}
+              className="grid h-8 w-8 place-items-center rounded-md text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700">
+              <SlidersHorizontal size={16} />
+            </button>
+            <button type="button" onClick={handleClear} title="Hapus riwayat chat"
+              className="grid h-8 w-8 place-items-center rounded-md text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-slate-400 dark:hover:bg-red-900/20">
+              <Trash2 size={16} />
+            </button>
+            <button type="button" onClick={onClose} aria-label="Tutup asisten" title="Tutup asisten"
+              className="grid h-8 w-8 place-items-center rounded-md text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200">
+              <X size={16} />
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button type="button" disabled={!sessionId} aria-label="Atur panjang jawaban" aria-expanded={showOutputSettings}
-            onClick={() => setShowOutputSettings(open => !open)}
-            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700">
-            <SlidersHorizontal size={16} />
-          </button>
-          <button 
-            onClick={handleClear}
-            title="Hapus riwayat chat"
-            className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
-          >
-            <Trash2 size={16} />
-          </button>
-          <button onClick={onClose} aria-label="Tutup asisten" className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:text-slate-200 hover:bg-slate-200 rounded-md transition-colors">
-            <X size={16} />
-          </button>
-        </div>
-      </div>
+
+        {(availableProviders.length > 1 || (!providerReady && availableProviders.length > 0)) && (
+          <div role="group" aria-label="Penyedia AI" className="mt-1 flex w-fit max-w-full flex-wrap gap-0.5 rounded-lg bg-slate-200/50 p-0.5 dark:bg-slate-700/50">
+            {availableProviders.map(p => (
+              <button
+                key={p}
+                type="button"
+                aria-pressed={selectedProvider === p}
+                onClick={() => setSelectedProvider(p)}
+                className={cn(
+                  'rounded-md px-2 py-1 text-[10px] font-bold uppercase transition-colors',
+                  selectedProvider === p
+                    ? 'bg-white text-indigo-600 shadow-sm dark:bg-slate-800 dark:text-indigo-400'
+                    : 'text-slate-500 hover:text-slate-700 dark:text-slate-300 dark:hover:text-white'
+                )}
+              >
+                {p === 'google' ? 'Gemini' : p}
+              </button>
+            ))}
+          </div>
+        )}
+        {viewMode === 'write' && (
+          <div id={helpId} hidden={!showHelp} className="mt-2 max-h-[35dvh] space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5 text-xs leading-relaxed text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+            <h4 className="font-semibold">Cara kerja Nova</h4>
+            <ul className="list-disc space-y-1 pl-4">
+              <li>Nova memakai cuplikan di sekitar kursor pada bab aktif. Pilih <strong>Tambah bab rujukan</strong> untuk menyertakan satu bab lain.</li>
+              <li>Ketik <kbd>@</kbd>, lalu pilih entri Codex atau aturan Buku Cerita untuk menyertakannya sebagai rujukan di pesan.</li>
+              <li>Buka <strong>Konteks permintaan</strong> untuk memeriksa sumber yang dikirim. Pilih <strong>Sorot di editor</strong> untuk menemukan cuplikan bab aktif.</li>
+            </ul>
+            <p><kbd>Shift+Enter</kbd> untuk membuat baris baru.</p>
+          </div>
+        )}
+      </header>
 
       {providerNotice && <p role="status" className="bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{providerNotice}</p>}
 
@@ -158,7 +195,7 @@ export function ScribbleAssistantPanel({
           model={localStorage.getItem(`ai_model_${selectedProvider}`) || getModelForProvider(selectedProvider)} />
       )}
 
-      <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50 dark:bg-slate-800/50 custom-scrollbar">
+      <div className="min-h-0 flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50 dark:bg-slate-800/50 custom-scrollbar">
         {messages.map((m, index) => (
           <div key={m.id} className={`flex gap-3 ${m.role === 'user' ? 'flex-row-reverse' : ''}`}>
              <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 shadow-sm ${m.role === 'user' ? 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400' : 'bg-indigo-600 text-white'}`}>
@@ -197,6 +234,10 @@ export function ScribbleAssistantPanel({
                    <div className="markdown-body">
                      <ReactMarkdown>{m.content}</ReactMarkdown>
                    </div>
+                   {(m.sentContext || m.continuationContext) && <div className="font-sans">
+                     {m.sentContext && <AssistantRequestContext sent={m.sentContext} snapshot={messages[index - 1]?.requestSnapshot} manuscriptAction={manuscriptAction} />}
+                     {m.continuationContext && <AssistantRequestContext sent={m.continuationContext} snapshot={messages[index - 1]?.requestSnapshot} continuation manuscriptAction={manuscriptAction} />}
+                   </div>}
                    {m.finishStatus === 'length' && (
                      <div className="mt-2 space-y-1 text-xs">
                        <p>Jawaban mencapai batas panjang.</p>
@@ -206,7 +247,7 @@ export function ScribbleAssistantPanel({
                        </button>
                      </div>
                    )}
-                   {!m.isError && !m.isWelcome && (m.isActionable || m.finishStatus) && (
+                   {showCodexActions && !m.isError && !m.isWelcome && (m.isActionable || m.finishStatus) && (
                       <div className="mt-3 flex flex-wrap gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
                         <button 
                           onClick={() => handleCopy(m.id || '', m.content)}
@@ -224,15 +265,6 @@ export function ScribbleAssistantPanel({
                             </>
                           )}
                         </button>
-                        
-                        {onInsertText && (
-                          <button 
-                            onClick={() => onInsertText(m.content)}
-                            className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-indigo-600 hover:text-indigo-800 transition-colors"
-                          >
-                            Masukkan ke editor
-                          </button>
-                        )}
                       </div>
                     )}
                     {canRetry && index === messages.length - 1 && (
@@ -244,7 +276,7 @@ export function ScribbleAssistantPanel({
                         Coba Lagi
                       </button>
                     )}
-                    {!m.isError && (
+                    {showCodexActions && !m.isError && (
                       <EntitySuggestionChips
                         names={detections.get(m.id ?? '') ?? []}
                         onOpen={(name) => openWorkshop({ mode: 'create', seedName: name })}
@@ -293,6 +325,10 @@ export function ScribbleAssistantPanel({
             ))}
           </div>
         )}
+        {(referenceChapters.length > 0 || referenceChapterId !== undefined) && (
+          <NovaChapterPicker key={sessionId} chapters={referenceChapters} selectedId={referenceChapterId}
+            onSelect={setReferenceChapterId} disabled={isLoading} />
+        )}
         <div className="relative">
           {isMentionOpen && mentionSuggestions.length > 0 && (
             <MentionDropdown 
@@ -309,6 +345,7 @@ export function ScribbleAssistantPanel({
           )}
           <textarea
             ref={inputRef}
+            aria-describedby={mentionHintId}
             value={input}
             onChange={e => {
               const val = e.target.value;
@@ -346,12 +383,9 @@ export function ScribbleAssistantPanel({
             </button>
           )}
         </div>
-        <div className="flex justify-between items-center mt-3 px-1">
-          <p className="text-[9px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-[0.2em] flex items-center gap-1">
-            <Sparkles size={10} className="text-amber-400" /> Uses Codex Context
-          </p>
-          <p className="text-[9px] text-slate-400 dark:text-slate-500 uppercase tracking-widest">Shift+Enter to add line</p>
-        </div>
+        <p id={mentionHintId} className="mt-1.5 px-1 text-xs text-slate-600 dark:text-slate-300">
+          Ketik <kbd className="font-semibold">@</kbd> untuk merujuk Codex atau Buku Cerita.
+        </p>
       </div>
     </div>
   );

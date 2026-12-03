@@ -14,10 +14,11 @@ function SourceText({ children }: { children: string }) {
   return <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-words font-sans">{children}</pre>;
 }
 
-export function AssistantRequestContext({ sent, snapshot, continuation = false }: {
+export function AssistantRequestContext({ sent, snapshot, continuation = false, manuscriptAction }: {
   sent: ChatSentContext;
   snapshot?: ChatRequestSnapshot;
   continuation?: boolean;
+  manuscriptAction?: (text: string) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const manuscript = sent.manuscript ?? snapshot?.chapterContext;
@@ -34,6 +35,7 @@ export function AssistantRequestContext({ sent, snapshot, continuation = false }
         {manuscript && (
           <ContextSection label={`Naskah · ${snapshot?.chapterTitle || 'Cuplikan bab'}`}>
             <SourceText>{manuscript}</SourceText>
+            {manuscriptAction?.(manuscript)}
           </ContextSection>
         )}
         {!manuscript && !chapterReferences.some(reference => reference.text) && <p>Tidak ada cuplikan atau ringkasan bab yang dikirim.</p>}
