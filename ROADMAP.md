@@ -9,7 +9,7 @@ sudah ditangani.
 
 ### Lokakarya Codex
 
-**Status per 4 Desember 2026 — Prioritas 1 selesai. Prioritas 2, pembuatan entitas baru melalui diskusi, belum dijadwalkan.**
+**Status per 4 Desember 2026 — Prioritas 1 selesai. Prioritas 2 mencakup halaman Lokakarya, riwayat per entitas, serta rujukan dan kendali draf. Pengerjaannya belum dijadwalkan.**
 Lokakarya menjadi ruang diskusi AI untuk mengembangkan satu entitas berdasarkan
 apa yang sudah ditulis di naskah. Penulis boleh selesai setelah mendapat ide.
 Jika ingin memperbarui Codex, penulis mengedit formulir sendiri lalu menyimpan.
@@ -39,16 +39,51 @@ mendapat saran yang merujuk adegan tersebut, lalu menutup Lokakarya dengan isi
 entri tetap utuh. Jika penulis mengedit formulir dan memilih **Simpan**, hanya
 edit penulis yang masuk ke Codex.
 
-#### Prioritas 2 — Buat entitas baru melalui diskusi
+#### Prioritas 2 — Halaman Lokakarya dan percakapan per entitas
 
-- [ ] **Buka diskusi dengan formulir entri baru.** Penulis bisa mendiskusikan
-  calon entitas sebelum menentukan nama atau mengisi formulir. Entitas lain
-  atau bab pilihan dapat dipakai sebagai rujukan sesuai pertanyaan.
+**Tahap 1 — Akses, riwayat, dan draf**
 
-**Patokan selesai.** Saat membahas “Saya ingin membuat guru untuk Raka”, profil
-Raka menjadi rujukan dan formulir ditujukan untuk sang guru. Saat membahas
-“Saya ingin membuat kota di bab ini”, diskusi memakai bab pilihan. Penulis
-memutuskan detail yang akan ditulis dan kapan menyimpan entri baru.
+- [ ] **Buka halaman Lokakarya dari sidebar.** Tampilkan entitas yang memiliki
+  percakapan dan bagian **Draf entri**, dengan aktivitas terbaru lebih dahulu.
+  Sediakan **Buat entri baru** dan pencarian melalui **Kembangkan entri**.
+- [ ] **Kelompokkan diskusi menurut entitas yang dikembangkan.** Membuka Raka
+  menampilkan topik percakapannya dan pilihan **Mulai diskusi baru**. Dari
+  detail Codex, langsung buka diskusi jika Raka belum memiliki riwayat.
+- [ ] **Pulihkan percakapan dan draf bersama.** Setiap **Buat entri baru**
+  membuka pekerjaan tersendiri, termasuk sebelum penulis menentukan nama.
+  Draf “Guru untuk Raka” memiliki riwayat sendiri meskipun Raka dilampirkan.
+  Saat guru disimpan sebagai Aruna, semua diskusi draf bisa dibuka dari Aruna.
+- [ ] **Tempatkan Kemunculan di naskah di halaman entitas.** Saat penulis
+  membuka Raka, tampilkan tab **Percakapan** terlebih dahulu. Di sebelahnya,
+  tab **Kemunculan di naskah** menampilkan daftar bab yang menyebut nama atau
+  alias Raka. Pilih satu bab untuk membaca ringkasan dan kutipan aslinya.
+- [ ] **Buka kemunculan dari obrolan saat diperlukan.** Sediakan tombol
+  **Lihat kemunculan** di dekat nama entitas. Penulis bisa membaca kutipan,
+  memilih **Gunakan sebagai rujukan** bila ingin membahasnya dengan AI,
+  lalu kembali ke posisi obrolan semula. Tampilkan **Bab yang dipakai**
+  pada pesan terkait agar penulis bisa memeriksa sumbernya.
+
+**Tahap 2 — Rujukan dan kendali draf untuk entri baru**
+
+Mode **Buat entri baru** sudah menyediakan obrolan, pengisian otomatis draf,
+dan penyimpanan manual. Penulis dapat langsung berdiskusi sebelum menentukan
+nama. Tanpa lampiran, AI tetap memakai konteks bawaan Codex, Story Bible,
+dan relasi proyek sesuai pengaturan AI.
+
+- [ ] **Lampirkan rujukan opsional di percakapan.** Penulis dapat memilih entri
+  Codex, bab, atau kutipan naskah yang ingin dijadikan rujukan AI. Tampilkan
+  lampiran di percakapan agar penulis dapat melihat rujukan yang dipakai.
+- [ ] **Tambahkan sakelar Isi draf otomatis di panel kanan.** Sakelar aktif
+  secara bawaan. Saat dinonaktifkan, AI tetap menjawab di percakapan dan isi
+  draf tetap utuh. Penulis bisa mengisi formulir sendiri atau memilih
+  **Tarik dari diskusi** untuk mengisinya saat siap.
+
+**Patokan selesai.** Penulis bisa mulai membahas calon guru tanpa lampiran,
+lalu melampirkan profil Raka saat ingin menjadikannya rujukan. Formulir di
+kanan tetap untuk calon guru. Saat membahas kota baru, AI memakai bab atau
+kutipan yang dilampirkan. Setelah isi otomatis dinonaktifkan, balasan berikutnya
+tetap muncul di percakapan dan formulir mempertahankan isinya. Entri baru
+dibuat saat penulis memilih **Simpan ke Codex**.
 
 ## Verifikasi terbuka
 

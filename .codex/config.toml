@@ -1,6 +1,13 @@
 model = "gpt-6.2-astra"
 model_reasoning_effort = "medium"
-developer_instructions = "Di thread utama Codex, ikuti skill aetherscribe-codex untuk menentukan delegasi pada implementasi signifikan atau analisis arsitektur mendalam."
+developer_instructions = """
+Kerjakan sendiri diskusi, perencanaan, implementasi, pengujian, dan review, termasuk
+pekerjaan kompleks. Gunakan subagent hanya jika pengguna secara eksplisit meminta
+atau menyetujui delegasi untuk tugas tersebut. Jika manfaatnya besar, boleh usulkan
+delegasi dan tunggu persetujuan sebelum memanggil subagent. Setelah disetujui,
+ikuti skill aetherscribe-codex. Manfaatkan konteks yang tersedia dan batasi
+pembacaan ulang pada informasi yang perlu diperbarui atau diverifikasi.
+"""
 
 [agents]
 enabled = true
