@@ -215,8 +215,10 @@ fokus ke kursor atau seleksi editor aktif.
   pada render kanvas kustom. Pertahankan callback ref untuk memasang
   observer ukuran ketika kanvas muncul setelah data termuat.
 - Workshop memakai `chatSessions.kind = 'workshop'` dan kunci per target
-  untuk melanjutkan diskusi. Parsing dan penyembunyian blok draf
-  ditangani `codexDraft.ts`. Simpan entri lewat aksi pengguna dan
+  untuk melanjutkan diskusi. Mode buat dapat mengisi draf melalui
+  `codexDraft.ts`. Pada diskusi entri yang sudah ada, formulir hanya
+  menerima edit penulis, termasuk ketika sesi lama dibuka kembali.
+  Simpan entri lewat aksi pengguna dan
   pertahankan instruksi tambahan Workshop di luar cache pengetahuan.
 
 ## Hubungan Karakter & Entitas (Relationship Mapper)
@@ -468,6 +470,35 @@ peristiwa sekali per periode yang dicakup.
 ---
 
 ## Lokakarya Codex (Codex Workshop)
+
+Dari detail entri, pilih **Kembangkan [nama entri] di Lokakarya** untuk berdiskusi
+tentang entri tersebut. Di desktop, diskusi berada di kiri dan formulir di kanan.
+Di ponsel, gunakan tab untuk berpindah antara keduanya. Kamu bisa kembali ke
+Codex setelah berdiskusi, atau menulis sendiri perubahan pada formulir. Pilih
+**Simpan perubahan**, periksa ringkasan edit, lalu pilih **Terapkan & Simpan**.
+
+**Kemunculan di naskah** mencari nama dan alias entri di bab proyek. Kamu bisa
+membuka bab yang ditemukan, membaca kutipan asli, dan melihat ringkasan yang
+diambil dari kalimat naskah. Pemeriksaan ini berjalan lokal dan bisa digunakan
+sebelum mengirim pertanyaan.
+
+Saat kamu bertanya, Lokakarya memilih cuplikan untuk dibaca bersama profil
+entri dan relasi yang sudah tercatat. Jika ingin membahas bagian tertentu,
+batasi bab yang digunakan atau tambahkan kutipan dari bab pilihan. Ini berguna
+untuk adegan yang menyebut Raka sebagai “murid itu”. Periksa sumber pada
+giliran percakapan untuk melihat bahan yang dikirim. **Regenerasi** memakai
+kembali sumber pertanyaan semula.
+
+Untuk menelusuri hubungan, tanyakan misalnya “Bagaimana hubungan Raka dengan
+karakter lain?” atau sebutkan tokoh yang ingin dibahas. Lokakarya mencari
+kutipan yang memperlihatkan kemungkinan interaksi, termasuk dengan karakter
+yang belum ditautkan di Codex. AI diminta menyebut tindakan atau dialog beserta
+kutipan dan judul babnya, lalu menandai tafsir yang masih terbuka. Dua nama
+dalam satu bab saja belum cukup untuk menyimpulkan hubungan.
+
+Di bawah balasan, buka **Relasi tercatat saat dikirim** untuk melihat data
+Codex yang dipakai dan **Bab yang dipakai** untuk membaca adegannya.
+Pembahasan hubungan tidak menambahkan relasi ke Codex.
 
 Dari detail entri yang sudah ada, buka **Perbarui dari naskah**. Lokakarya mencari nama dan alias di seluruh naskah secara lokal, menampilkan jumlah bab yang ditemukan, dan menyiapkan cuplikan yang bisa dipilih. Pemilihan dibatasi hingga delapan cuplikan per analisis. Kamu juga bisa menempelkan kutipan persis dari bab pilihan. Relasi langsung dipakai sebagai konteks dan rahasia penulis bersifat opsional.
 

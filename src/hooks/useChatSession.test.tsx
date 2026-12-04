@@ -3,6 +3,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useChatSession } from './useChatSession';
 import type { ChatParams } from '@/src/services/ai/types';
+import type { ChatMessage, ChatRequestSnapshot } from '@/src/types';
 const { chat, cancel } = vi.hoisted(() => ({ chat: vi.fn(), cancel: vi.fn() }));
 vi.mock('@/src/services/ai', () => ({ processChat: chat, cancelAI: cancel }));
 vi.mock('@/src/services/contextEngine', () => ({}));
@@ -102,6 +103,36 @@ it('preserves the original answer during failed, limited and stopped replacement
   await act(() => result.current.regenerate());
   expect(saved).toHaveBeenCalledTimes(1);
   expect(result.current.messages).toEqual([original[0], expect.objectContaining({ content: 'Pengganti lengkap', finishStatus: 'complete' })]);
+});
+
+it('uses the saved Workshop chapter excerpts when regenerating a reopened turn', async () => {
+  const snapshot: ChatRequestSnapshot = {
+    message: 'Kembangkan Raka',
+    chapterContext: 'Profil tercatat dan relasi langsung saat dikirim',
+    chapterReferences: [{ title: 'Pintu Air', text: 'Raka menahan pintunya.' }],
+    workshopEvidenceStatus: 'included',
+  };
+  let stored: ChatMessage[] = [];
+  const saveQuestion = async (messages: ChatMessage[]) => { stored = messages; };
+  const props = { projectId: 1, sessionId: 7, codexEntries: [], bibleRules: [], onMessageAdded: saveQuestion };
+  const sent = renderHook(() => useChatSession(props));
+  chat.mockImplementationOnce(async () => {
+    expect(stored.at(-1)?.requestSnapshot).toEqual(snapshot);
+    return 'Balasan awal';
+  });
+  await act(() => sent.result.current.sendMessage('Kembangkan Raka', undefined, { prepare: async () => ({ snapshot }), saveQuestion }));
+  sent.unmount();
+
+  const reopened = renderHook(() => useChatSession({ ...props, initialMessages: stored }));
+  chat.mockResolvedValueOnce('Balasan baru');
+  await act(() => reopened.result.current.regenerate('Bab lain dan profil baru'));
+  const expected = {
+    message: 'Kembangkan Raka', preparedChapterContext: true,
+    contextText: 'Profil tercatat dan relasi langsung saat dikirim\n\n[Bab: Pintu Air]\nRaka menahan pintunya.',
+  };
+  expect(chat).toHaveBeenNthCalledWith(1, expect.objectContaining(expected));
+  expect(chat).toHaveBeenNthCalledWith(2, expect.objectContaining(expected));
+  expect(stored[0].requestSnapshot).toEqual(snapshot);
 });
 
 it('saves the received text if a retry disconnects before its first chunk', async () => {

@@ -37,6 +37,8 @@ interface UseChatSessionProps {
   provider?: string;
   /** Instruksi system tambahan untuk tiap pesan (mis. protokol codex-draft Lokakarya). */
   extraSystem?: string;
+  /** Bersihkan teks balasan yang dikirim sebagai riwayat tanpa mengubah pesan tersimpan. */
+  transformModelHistory?: (content: string) => string;
   sourceQuote?: string;
   captureSentContext?: boolean;
   initialMessages?: ChatMessage[];
@@ -61,6 +63,7 @@ export function useChatSession({
   sessionMode,
   provider = 'google',
   extraSystem,
+  transformModelHistory,
   sourceQuote,
   captureSentContext = false,
   initialMessages = [],
@@ -177,8 +180,15 @@ export function useChatSession({
         ? turn.slice(0, -1).reverse().find(message => message.role === 'user')?.requestSnapshot
         : undefined;
       const chapterSnapshot = originalContext ?? snapshot;
-      const referenceTexts = chapterSnapshot?.chapterReferences?.flatMap(reference => reference.text ? [reference.text] : []) ?? [];
-      const requestManuscript = [chapterSnapshot?.chapterContext ?? (customContext || contextText), ...(captureSentContext ? [] : referenceTexts)].filter(Boolean).join('\n\n');
+      const referenceTexts = chapterSnapshot?.chapterReferences?.flatMap(reference => reference.text
+        ? [chapterSnapshot.workshopEvidenceStatus ? `[Bab: ${reference.title}]\n${reference.text}` : reference.text]
+        : []) ?? [];
+      const recorded = chapterSnapshot?.workshopRecordedRelations;
+      const requestManuscript = [
+        chapterSnapshot?.chapterContext ?? (customContext || contextText),
+        recorded !== undefined && `[Relasi langsung tercatat]\n${recorded || 'Belum ada relasi langsung yang tercatat.'}`,
+        ...(captureSentContext ? [] : referenceTexts),
+      ].filter(Boolean).join('\n\n');
       if (!retryMessages && !original) {
         if (options) {
           await options.saveQuestion(turn);
@@ -190,9 +200,13 @@ export function useChatSession({
         }
       }
       if (running.stopped) return;
-      const history = (original ? turn : turn.slice(0, -1)).filter(m => !m.isError).slice(-10).map(m => ({
-        role: m.role, parts: [{ text: [stripLoreTags(m.content), ...(m.requestSnapshot?.loreNames ?? [])].filter(Boolean).join('\n') }],
-      }));
+      const history = (original ? turn : turn.slice(0, -1)).filter(m => !m.isError).slice(-10).flatMap(m => {
+        const content = m.role === 'model' && transformModelHistory ? transformModelHistory(m.content) : m.content;
+        if (m.role === 'model' && transformModelHistory && !content.trim()) return [];
+        return [{
+          role: m.role, parts: [{ text: [stripLoreTags(content), ...(m.requestSnapshot?.loreNames ?? [])].filter(Boolean).join('\n') }],
+        }];
+      });
       const requestMessage = snapshot?.message ?? resolveLoreTags(text, codexEntries, bibleRules);
       let reply: string;
       try {
@@ -204,7 +218,8 @@ export function useChatSession({
           sourceQuote,
           timelineContext: chapterSnapshot?.timelineContext,
           contextText: requestManuscript,
-          preparedChapterContext: !captureSentContext && (chapterSnapshot?.chapterTitle !== undefined || referenceTexts.length > 0),
+          preparedChapterContext: !captureSentContext && (chapterSnapshot?.chapterTitle !== undefined ||
+            chapterSnapshot?.workshopEvidenceStatus !== undefined || referenceTexts.length > 0),
           chapterReferenceTexts: captureSentContext ? referenceTexts : undefined,
           stream: true, maxTokens, preservePartialOnError: keepRunningOnSessionChange,
           onContextSent: keepRunningOnSessionChange || captureSentContext ? context => {
@@ -281,7 +296,7 @@ export function useChatSession({
     }
   }, [abortKeyPrefix, bibleRules, captureSentContext, chapterId, codexEntries, contextText, extraSystem, initialMessages,
     keepRunningOnSessionChange, onError, onMessageAdded, onResponseReceived, maxTokens, provider,
-    relationships, sessionId, sessionMode, showInlineErrors, sourceQuote]);
+    relationships, sessionId, sessionMode, showInlineErrors, sourceQuote, transformModelHistory]);
 
   const sendMessage = useCallback((text: string, customContext?: string, options?: SendTurnOptions) =>
     runTurn(text, customContext, undefined, undefined, options), [runTurn]);

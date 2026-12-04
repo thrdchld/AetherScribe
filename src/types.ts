@@ -141,6 +141,8 @@ export interface WorkshopTarget {
   mode: 'create' | 'edit';
   /** Diisi pada mode 'edit' (Fase 2): id entri Codex yang sedang dibahas. */
   entryId?: number;
+  /** Jalur pembaruan deskripsi dengan cuplikan naskah untuk entri yang sudah ada. */
+  updateFromManuscript?: boolean;
   /** Prefill nama saat membuka dari deteksi chat atau tombol cepat. */
   seedName?: string;
   /** Kutipan balasan yang dipilih penulis di Diskusi AI. */
@@ -183,6 +185,9 @@ export interface ChatRequestSnapshot {
   chapterContext?: string;
   chapterTitle?: string;
   chapterReferences?: ChatChapterReference[];
+  workshopEvidenceStatus?: 'included' | 'empty' | 'unavailable';
+  /** Recorded direct edges as shown to the writer for a relationship question. Empty means none recorded. */
+  workshopRecordedRelations?: string;
   loreNames?: string[];
   timelineContext?: string;
 }

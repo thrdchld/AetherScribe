@@ -222,6 +222,15 @@ Untuk menjaga antarmuka penulisan tetap mulus (60 FPS) tanpa terblokir (*zero UI
   penulis. Setiap usulan memerlukan kutipan persis dari sumber yang dikirim.
   Penyimpanan menambahkan usulan terpilih pada deskripsi dan memeriksa deskripsi
   dasar dalam transaksi untuk mencegah penimpaan suntingan yang lebih baru.
+- Dalam diskusi entri Lokakarya, worker mencari kemunculan nama dan alias
+  serta menyiapkan cuplikan untuk dibaca. Saat mengirim pertanyaan,
+  Lokakarya menyimpan profil, relasi langsung, status ketersediaan sumber,
+  dan kutipan bab terpilih pada `requestSnapshot`. Panel memakai snapshot
+  pertanyaan untuk menampilkan sumber balasan dan mengulang pertanyaan.
+- Untuk pertanyaan hubungan, pemilihan cuplikan mempertimbangkan nama dan
+  alias karakter lain dalam adegan. Prompt meminta kutipan tindakan atau dialog
+  untuk setiap interaksi yang dilaporkan. Relasi langsung pada saat pengiriman
+  dapat dibaca kembali dari snapshot yang sama.
 - Kutipan balasan yang dibawa ke Lokakarya ikut dalam prompt pengguna saat
   mengirim pesan dan melakukan regenerasi. Kutipan tetap utuh saat konteks
   draf diringkas dan berada di luar instruksi sistem serta cache lore.

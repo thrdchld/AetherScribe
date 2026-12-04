@@ -127,6 +127,8 @@ const backupSchemas = {
     finishStatus: choice('complete', 'length', 'provider-stop', 'interrupted', 'stopped'),
     requestSnapshot: object({}, {
       message: text, chapterContext: text, chapterTitle: text, loreNames: array(text), timelineContext: text,
+      workshopEvidenceStatus: choice('included', 'empty', 'unavailable'),
+      workshopRecordedRelations: text,
       chapterReferences: array(object({ title: text }, { text, status: choice('truncated', 'empty', 'limit', 'unavailable') })),
     }),
     sentContext: chatSentContext, continuationContext: chatSentContext,

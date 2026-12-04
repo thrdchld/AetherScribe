@@ -4,9 +4,51 @@
 
 ## Prioritas implementasi
 
-Belum ada tugas implementasi terbuka atau pekerjaan yang dijadwalkan.
 Seluruh 17 temuan P1–P3 pada [audit 30 November 2026](#audit-30-november-2026)
 sudah ditangani.
+
+### Lokakarya Codex
+
+**Status per 4 Desember 2026 — Prioritas 1 selesai. Prioritas 2, pembuatan entitas baru melalui diskusi, belum dijadwalkan.**
+Lokakarya menjadi ruang diskusi AI untuk mengembangkan satu entitas berdasarkan
+apa yang sudah ditulis di naskah. Penulis boleh selesai setelah mendapat ide.
+Jika ingin memperbarui Codex, penulis mengedit formulir sendiri lalu menyimpan.
+
+#### Prioritas 1 — Kembangkan entitas yang sudah ada
+
+- [x] **Buka diskusi dari detail entitas.** Dari entri Raka, penulis bisa memilih
+  **Kembangkan Raka di Lokakarya** dan langsung bertanya. Pertahankan obrolan
+  di kiri dan formulir entri di kanan. Hapus pengisian atau penyalinan hasil
+  obrolan ke formulir secara otomatis. [Verifikasi desktop dan ponsel](docs/reports/audits/2026-12-03-lokakarya-edit-manual.md).
+- [x] **Pertahankan kemunculan di naskah sebagai referensi baca-saja.** Gunakan
+  pencarian nama dan alias yang sudah tersedia. Tampilkan bab dan kutipan asli
+  serta sediakan ringkasan singkat peran entitas di bab yang dipilih. Penulis
+  bisa memeriksa semuanya tanpa harus memulai diskusi atau mengedit entri.
+- [x] **Gunakan konteks naskah saat menjawab.** Untuk pertanyaan seperti
+  “Bagaimana cara mengembangkan Raka?”, gunakan profil, relasi tercatat, dan
+  cuplikan relevan. Tunjukkan bab yang dipakai. Pemilihan bab bersifat opsional:
+  penulis bisa membatasi konteks atau menambahkan bab secara manual, termasuk
+  adegan yang menyebut Raka hanya sebagai “murid itu”. [Verifikasi sumber obrolan](docs/reports/audits/2026-12-03-lokakarya-konteks-naskah.md).
+- [x] **Telusuri hubungan melalui relasi dan adegan.** Untuk pertanyaan
+  “Bagaimana hubungan Raka dengan karakter lain?”, bedakan relasi yang tercatat,
+  interaksi yang didukung kutipan, dan tafsir AI. Kemunculan dalam bab yang
+  sama saja belum cukup sebagai bukti hubungan. [Verifikasi penelusuran hubungan](docs/reports/audits/2026-12-04-lokakarya-hubungan.md).
+
+**Patokan selesai.** Penulis dapat membuka Raka, menemukan adegan yang relevan,
+mendapat saran yang merujuk adegan tersebut, lalu menutup Lokakarya dengan isi
+entri tetap utuh. Jika penulis mengedit formulir dan memilih **Simpan**, hanya
+edit penulis yang masuk ke Codex.
+
+#### Prioritas 2 — Buat entitas baru melalui diskusi
+
+- [ ] **Buka diskusi dengan formulir entri baru.** Penulis bisa mendiskusikan
+  calon entitas sebelum menentukan nama atau mengisi formulir. Entitas lain
+  atau bab pilihan dapat dipakai sebagai rujukan sesuai pertanyaan.
+
+**Patokan selesai.** Saat membahas “Saya ingin membuat guru untuk Raka”, profil
+Raka menjadi rujukan dan formulir ditujukan untuk sang guru. Saat membahas
+“Saya ingin membuat kota di bab ini”, diskusi memakai bab pilihan. Penulis
+memutuskan detail yang akan ditulis dan kapan menyimpan entri baru.
 
 ## Verifikasi terbuka
 

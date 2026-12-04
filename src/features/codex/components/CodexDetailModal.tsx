@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
-import { Tag, Link2, X, Edit2, Trash2, FlaskConical, Crosshair, EyeOff, Dices, Quote, CornerDownRight, ListChecks, MapPin, Map as MapIcon, CalendarDays } from 'lucide-react';
+import { Tag, Link2, X, Edit2, Trash2, FlaskConical, ScanText, Crosshair, EyeOff, Dices, Quote, CornerDownRight, ListChecks, MapPin, Map as MapIcon, CalendarDays } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/src/db';
 import { CodexEntry, Relationship, PlotPromise } from '@/src/types';
@@ -296,13 +296,6 @@ export function CodexDetailModal({
               <Dices size={20} />
             </button>
             <button
-              onClick={() => { onClose(); openWorkshop({ mode: 'edit', entryId: entry.id!, seedName: entry.name }); }}
-              className="p-2 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/50 rounded-xl transition-all"
-              title="Perbarui dari naskah (Lokakarya Codex)"
-            >
-              <FlaskConical size={20} />
-            </button>
-            <button
               onClick={() => { onClose(); management.onEdit(entry); }}
               className="p-2 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/50 rounded-xl transition-all"
               title="Ubah Entri"
@@ -336,6 +329,28 @@ export function CodexDetailModal({
             <X size={24} />
           </button>
         </header>
+
+        {management && entry.id !== undefined && (
+          <div className="flex shrink-0 flex-wrap gap-2 border-b border-slate-100 px-4 py-2 sm:px-6 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => { onClose(); openWorkshop({ mode: 'edit', entryId: entry.id, seedName: entry.name }); }}
+              className="flex max-w-full items-center gap-2 rounded-xl bg-indigo-50 px-3 py-2 text-left text-sm font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/50"
+            >
+              <FlaskConical size={16} className="shrink-0" aria-hidden="true" />
+              <span className="min-w-0 wrap-anywhere">Kembangkan {entry.name} di Lokakarya</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { onClose(); openWorkshop({ mode: 'edit', entryId: entry.id, seedName: entry.name, updateFromManuscript: true }); }}
+              className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+              title="Perbarui dari naskah (Lokakarya Codex)"
+            >
+              <ScanText size={16} className="shrink-0" aria-hidden="true" />
+              Perbarui dari naskah
+            </button>
+          </div>
+        )}
 
         <div
           role="tablist"

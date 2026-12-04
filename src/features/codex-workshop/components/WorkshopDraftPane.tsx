@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId, useState } from 'react';
 import { Wand2, Check, AlertTriangle, Loader2, Database, ShieldCheck, ScanText } from 'lucide-react';
 import { CodexEntry, CodexCategory } from '@/src/types';
 import { cn } from '@/src/lib/utils';
@@ -36,9 +36,7 @@ function ChangedBadge() {
 }
 
 /**
- * Kolom kanan Lokakarya: field draf entitas Codex. Mengikuti susunan & validasi
- * CodexForm (nama wajib, deskripsi wajib, peringatan nama ganda), tapi vertikal
- * dan hidup berdampingan dengan chat. Fase 1: hanya mode buat-baru.
+ * Formulir draf Codex di samping diskusi. Mode edit dimuat dari entri yang sudah ada.
  */
 export function WorkshopDraftPane({
   draft,
@@ -59,6 +57,12 @@ export function WorkshopDraftPane({
   mode,
   changedFields,
 }: WorkshopDraftPaneProps) {
+  const inputId = useId();
+  const isEdit = mode === 'edit';
+  // Simpan teks saat mengetik agar koma terakhir tetap ada sebelum nilai berikutnya.
+  const [aliasInput, setAliasInput] = useState(() => draft.aliases?.join(', ') ?? '');
+  const [tagInput, setTagInput] = useState(() => draft.tags?.join(', ') ?? '');
+  const hasOriginalCategory = categories.some(category => category.slug === draft.category);
   return (
     <div className="w-full md:w-[380px] shrink-0 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col h-full">
       <div className="h-14 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 px-5 bg-slate-50 dark:bg-slate-800/50 shrink-0">
@@ -66,12 +70,18 @@ export function WorkshopDraftPane({
         <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200 tracking-tight">Draf Entitas</h3>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-5 space-y-4 custom-scrollbar">
+      <fieldset disabled={isEdit && isSaving} className="min-w-0 flex-1 overflow-y-auto p-5 space-y-4 custom-scrollbar">
+        {isEdit && (
+          <p className="text-xs text-slate-600 dark:text-slate-300">
+            Sunting sendiri kolom yang ingin kamu ubah. Usulan AI muncul di Diskusi.
+          </p>
+        )}
         <div>
-          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+          <label htmlFor={`${inputId}-name`} className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
             Nama Entri * {changedFields.has('name') && <ChangedBadge />}
           </label>
           <input
+            id={`${inputId}-name`}
             className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-shadow dark:text-slate-100"
             placeholder="misal: Aldric"
             value={draft.name ?? ''}
@@ -86,14 +96,18 @@ export function WorkshopDraftPane({
         </div>
 
         <div>
-          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+          <label htmlFor={`${inputId}-category`} className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
             Kategori {changedFields.has('category') && <ChangedBadge />}
           </label>
           <select
+            id={`${inputId}-category`}
             className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-shadow dark:text-slate-100"
-            value={draft.category}
+            value={isEdit ? draft.category ?? '' : draft.category}
             onChange={(e) => setDraft((d) => ({ ...d, category: e.target.value as CodexCategory }))}
           >
+            {isEdit && !hasOriginalCategory && (
+              <option value={draft.category ?? ''} disabled>{draft.category || 'Kategori belum dipilih'}</option>
+            )}
             {categories.map((cat) => (
               <option key={cat.slug} value={cat.slug}>{cat.label}</option>
             ))}
@@ -101,35 +115,45 @@ export function WorkshopDraftPane({
         </div>
 
         <div>
-          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+          <label htmlFor={`${inputId}-aliases`} className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
             Alias {changedFields.has('aliases') && <ChangedBadge />}
           </label>
           <input
+            id={`${inputId}-aliases`}
             className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-shadow dark:text-slate-100"
             placeholder="Pisahkan dengan koma"
-            value={draft.aliases?.join(', ') ?? ''}
-            onChange={(e) => setDraft((d) => ({ ...d, aliases: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) }))}
+            value={isEdit ? aliasInput : draft.aliases?.join(', ') ?? ''}
+            onChange={(e) => {
+              const text = e.target.value;
+              if (isEdit) setAliasInput(text);
+              setDraft(d => ({ ...d, aliases: text.split(',').map(alias => alias.trim()).filter(Boolean) }));
+            }}
           />
         </div>
 
         <div>
-          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+          <label htmlFor={`${inputId}-tags`} className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
             Tag {changedFields.has('tags') && <ChangedBadge />}
           </label>
           <input
+            id={`${inputId}-tags`}
             className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-shadow dark:text-slate-100"
             placeholder="Pisahkan dengan koma (misal: protagonis)"
-            value={draft.tags?.join(', ') ?? ''}
-            onChange={(e) => setDraft((d) => ({ ...d, tags: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) }))}
+            value={isEdit ? tagInput : draft.tags?.join(', ') ?? ''}
+            onChange={(e) => {
+              const text = e.target.value;
+              if (isEdit) setTagInput(text);
+              setDraft(d => ({ ...d, tags: text.split(',').map(tag => tag.trim()).filter(Boolean) }));
+            }}
           />
         </div>
 
         <div className="flex flex-col">
           <div className="flex items-center justify-between mb-1.5">
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Deskripsi (Markdown) * {changedFields.has('description') && <ChangedBadge />}
+            <label htmlFor={`${inputId}-description`} className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Deskripsi (Markdown){!isEdit && ' *'} {changedFields.has('description') && <ChangedBadge />}
             </label>
-            <button
+            {!isEdit && <button
               type="button"
               onClick={onHarvest}
               disabled={isHarvesting || !draft.name?.trim()}
@@ -143,16 +167,17 @@ export function WorkshopDraftPane({
             >
               <Wand2 size={12} className={isHarvesting ? 'animate-spin' : ''} />
               {isHarvesting ? 'Menarik...' : 'Tarik dari diskusi'}
-            </button>
+            </button>}
           </div>
           <textarea
+            id={`${inputId}-description`}
             className="w-full min-h-[200px] bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-shadow dark:text-slate-100 resize-y font-serif leading-relaxed"
-            placeholder="Hasil diskusi muncul di sini — atau tulis sendiri. Deskripsi inilah yang dibaca AI sebagai lore."
+            placeholder={isEdit ? 'Tulis deskripsi entri.' : 'Hasil diskusi muncul di sini — atau tulis sendiri. Deskripsi inilah yang dibaca AI sebagai lore.'}
             value={draft.description ?? ''}
             onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
           />
         </div>
-      </div>
+      </fieldset>
 
       <div className="p-4 border-t border-slate-200 dark:border-slate-800 shrink-0 space-y-2">
         <div className="flex gap-2">

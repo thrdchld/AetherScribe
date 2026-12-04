@@ -9,7 +9,15 @@ Heatmap memperjelas asal nilai tensi, menjelaskan pola antar bab, dan menautkan 
 Pilihan bab di Gaya Prosa mengikuti daftar bab proyek. Memilih bab yang belum tercakup memperbarui laporan otomatis. Gaya Prosa menampilkan lima temuan per langkah, dengan pilihan seluruh naskah atau satu bab dan batas 40 temuan untuk masing-masing pilihan. Panel mendahulukan pengulangan berdekatan dan menyediakan panduan membaca hasil.
 
 
+## 2026-12-04
+
+- Pertanyaan tentang hubungan di Lokakarya Codex memakai relasi langsung dan cuplikan adegan bersama karakter lain, termasuk karakter yang belum ditautkan. Penulis bisa memeriksa relasi tercatat dan kutipan yang menyertai jawaban.
+
 ## 2026-12-03
+
+- Diskusi entri di Lokakarya Codex memakai kutipan naskah yang dapat diperiksa. Penulis bisa membaca kemunculan nama dan alias, membatasi bab untuk pertanyaan berikutnya, atau menambahkan rujukan dari bab yang menyebut tokoh secara tersirat.
+
+- Detail entri Codex kini membuka diskusi pengembangan langsung dari tombol **Kembangkan [nama entri] di Lokakarya**. Penulis mengedit formulir sendiri dan meninjau perubahan sebelum menyimpan. **Perbarui dari naskah** tetap tersedia untuk meninjau cuplikan.
 
 - Lokakarya Codex dapat memperbarui deskripsi entri yang sudah ada dari cuplikan naskah. Usulan AI menyertakan kutipan yang dapat diperiksa dan dipilih sebelum disimpan.
 

@@ -11,36 +11,8 @@ import { cancelAI, suggestWorkshopUpdates, type WorkshopSuggestion } from '@/src
 import { updateCodexEntry } from '@/src/services/codexOperations';
 import { invalidateContextCache } from '@/src/services/contextEngine';
 import { buildRelationshipGraph } from '@/src/lib/loreFormat';
-import { MAX_WORKSHOP_EXCERPT, MAX_WORKSHOP_SOURCES, type WorkshopChapterSources, type WorkshopScanRequest } from '@/src/lib/workshopSources';
-
-type ScanResponse = { chapters: WorkshopChapterSources[] } | { error: true };
-
-function scanSources(request: WorkshopScanRequest, signal: AbortSignal): Promise<WorkshopChapterSources[]> {
-  return new Promise((resolve, reject) => {
-    signal.throwIfAborted();
-    const worker = new Worker(new URL('../../../workers/workshopSourcesWorker.ts', import.meta.url), { type: 'module' });
-    const cleanup = () => {
-      worker.terminate();
-      signal.removeEventListener('abort', cancel);
-    };
-    const cancel = () => {
-      cleanup();
-      reject(signal.reason);
-    };
-    const fail = () => {
-      cleanup();
-      reject(new Error('Cuplikan naskah gagal diperiksa.'));
-    };
-    signal.addEventListener('abort', cancel, { once: true });
-    worker.onerror = fail;
-    worker.onmessage = ({ data }: MessageEvent<ScanResponse>) => {
-      if ('error' in data) return fail();
-      cleanup();
-      resolve(data.chapters);
-    };
-    worker.postMessage(request);
-  });
-}
+import { MAX_WORKSHOP_EXCERPT, MAX_WORKSHOP_SOURCES, type WorkshopChapterSources } from '@/src/lib/workshopSources';
+import { scanWorkshopSources } from '@/src/lib/workshopSourcesClient';
 
 const fieldClass = 'rounded-md border border-(--border-primary) bg-background px-3 py-2 text-sm';
 const secondaryClass = 'rounded-md border border-(--border-primary) px-3 py-2 text-sm font-medium hover:bg-(--bg-tertiary) disabled:opacity-50';
@@ -99,7 +71,7 @@ export function WorkshopManuscriptUpdate({ projectId, entryId, onDiscuss }: {
   const collect = () => run('scan', async signal => {
     if (!entry) return;
     const rows = await readProjectChapters(projectId, 'manuscript');
-    const found = await scanSources({
+    const found = await scanWorkshopSources({
       names: [entry.name, ...(entry.aliases || [])],
       chapters: rows.flatMap(row => row.id === undefined ? [] : [{ id: row.id, title: row.title, content: row.content }]),
     }, signal);
@@ -115,7 +87,7 @@ export function WorkshopManuscriptUpdate({ projectId, entryId, onDiscuss }: {
     const id = Number(manualChapter);
     const row = await readChapter(id);
     if (!row || row.projectId !== projectId) throw new Error('Bab rujukan tidak tersedia.');
-    const [found] = await scanSources({
+    const [found] = await scanWorkshopSources({
       names: [],
       chapters: [{ id, title: row.title, content: row.content }],
       manual: { chapterId: id, text: manualText },

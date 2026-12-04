@@ -5,6 +5,7 @@ import { backupService } from './backupService';
 import { remapTriage } from '@/src/lib/importRemap';
 import { deleteCodexEntry } from './entityDeletion';
 import { addChatSession, findWorkshopSession, updateChatSession } from './chatSessionOperations';
+import type { ChatRequestSnapshot } from '@/src/types';
 
 beforeEach(async () => {
   await db.projects.add({ id: 1, name: 'Source', description: '', createdAt: 1, lastOpened: 1 });
@@ -21,6 +22,14 @@ afterEach(async () => { vi.restoreAllMocks(); for (const table of db.tables) awa
 afterAll(async () => { await db.delete(); });
 
 it('exports/imports triage and workshop references with new IDs and preserves literal texts', async () => {
+  const session = (await findWorkshopSession(1, 'entry:10'))!;
+  const snapshot: ChatRequestSnapshot = {
+    chapterContext: 'Profil dan relasi saat dikirim',
+    chapterReferences: [{ title: 'Chapter', text: 'Text entry:10 gap-10' }],
+    workshopEvidenceStatus: 'included',
+    workshopRecordedRelations: 'Entity (self) -> Entity',
+  };
+  await updateChatSession(session.id!, { messages: [{ ...session.messages[0], requestSnapshot: snapshot }] });
   const backup = JSON.parse(JSON.stringify(await backupService.collectProjectData(1)));
   expect(backup.data.continuityTriage).toHaveLength(7);
   const { projectId } = await backupService.importProjectData(backup);
@@ -34,6 +43,7 @@ it('exports/imports triage and workshop references with new IDs and preserves li
   const sessions = await db.chatSessions.where('projectId').equals(projectId).toArray();
   expect(sessions.map(s => s.workshopKey)).toEqual([`entry:${entry.id}`, 'new:entry:10']);
   expect(sessions[0].messages[0].content).toBe('Literal entry:10 gap-10');
+  expect(sessions[0].messages[0].requestSnapshot).toEqual(snapshot);
   expect(sessions[0].chapterId).toBe(chapter.id);
   expect(chapter.content).toBe('Text entry:10 gap-10');
   expect(await db.continuityTriage.where('projectId').equals(1).count()).toBe(7);

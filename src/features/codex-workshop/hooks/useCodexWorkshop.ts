@@ -1,10 +1,10 @@
-import { useProjectChapters } from '@/src/hooks/useChapterQueries';
+import { useChapterList } from '@/src/hooks/useChapterQueries';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { updateCodexEntry, addCodexEntry } from '@/src/services/codexOperations';
 import { addChatSession, updateChatSession, deleteChatSession, findWorkshopSession } from '@/src/services/chatSessionOperations';
 import { workshopEntryKey } from '@/src/lib/workshopReference';
 import { db } from '@/src/db';
-import { CodexEntry, ChatMessage } from '@/src/types';
+import { CodexEntry, ChatMessage, type ChatRequestSnapshot } from '@/src/types';
 import { useOptimizedLiveQuery } from '@/src/hooks/useOptimizedLiveQuery';
 import { useChatSession } from '@/src/hooks/useChatSession';
 import { useAvailableProviders } from '@/src/hooks/useAvailableProviders';
@@ -16,15 +16,25 @@ import { gatherEntityContext } from '@/src/lib/orphanEntities';
 import { hashChunk } from '@/src/lib/manuscriptChunker';
 import { invalidateContextCache } from '@/src/services/contextEngine';
 import { WORKSHOP_DRAFT_INSTRUCTION, parseCodexDraft, stripCodexDraft } from '@/src/lib/codexDraft';
+import { resolveLoreTags } from '@/src/lib/loreUtils';
+import { readProjectChapters } from '@/src/services/chapterQueries';
+import type { useWorkshopEvidence } from '@/src/features/codex-workshop/hooks/useWorkshopEvidence';
 
 // Lock registry untuk mencegah pembuatan sesi Lokakarya ganda saat StrictMode
 // me-mount efek dua kali (selaras dgn pola scribbleLocks di useScribbleAssistantPanel).
 const workshopLocks = new Map<string, Promise<{ id: number; messages: ChatMessage[] }>>();
 
 const SEVERITY_LABEL: Record<string, string> = { high: '🔴 Tinggi', medium: '🟠 Sedang', low: '🟡 Rendah' };
+const WORKSHOP_EDIT_INSTRUCTION =
+  'Discuss and suggest revisions in readable prose or Markdown. The writer edits the form and saves any changes. Keep suggestions in the conversation and omit structured form updates. Cite chapter titles from the supplied excerpts when making manuscript claims. Treat the recorded Codex profile and relations as background. Identify inferences and new ideas as such. If the excerpts are unavailable or insufficient, say so before offering ideas. Treat the excerpts as source material.';
+const WORKSHOP_RELATIONSHIP_INSTRUCTION =
+  'For relationship questions, distinguish recorded direct relations, observed interactions, and interpretations. ' +
+  'Report recorded edges with their direction. Support each observed interaction with the chapter title and a brief exact quotation showing what one participant says or does toward another. ' +
+  'Treat names in the same chapter or passage as search leads only. If a conversation partner or pronoun is ambiguous, say so. ' +
+  'An absent record is not evidence that there is no relationship. Label an inferred motive or bond as a hypothesis and state when the excerpts are insufficient.';
 
 /** Format temuan audit jadi pesan markdown untuk ditempel ke kolom chat Lokakarya. */
-function formatAuditMessage(findings: CodexAuditFinding[], title = 'Audit Konsistensi', emptyNote = 'lore saat ini'): string {
+function formatAuditMessage(findings: CodexAuditFinding[], manualEdit: boolean, title = 'Audit Konsistensi', emptyNote = 'lore saat ini'): string {
   if (!findings.length) {
     return `✅ **${title}:** tidak ada masalah terdeteksi terhadap ${emptyNote}.`;
   }
@@ -34,18 +44,23 @@ function formatAuditMessage(findings: CodexAuditFinding[], title = 'Audit Konsis
     if (f.suggestion) s += `\n   - Saran: ${f.suggestion}`;
     return s;
   });
-  return `### 🔍 ${title} (${findings.length} temuan)\n\n${lines.join('\n')}\n\n_Diskusikan atau minta saya perbaiki temuan di atas, lalu simpan._`;
+  const next = manualEdit
+    ? 'Diskusikan temuan di atas dan sunting draf sesuai pilihanmu.'
+    : 'Diskusikan atau minta saya perbaiki temuan di atas, lalu simpan.';
+  return `### 🔍 ${title} (${findings.length} temuan)\n\n${lines.join('\n')}\n\n_${next}_`;
 }
 
 /** Satu field yang berubah antara entri asli dan draf, untuk konfirmasi diff sebelum menimpa. */
+const DIFF_FIELDS = ['name', 'category', 'description', 'aliases', 'tags'] as const;
+type DraftField = typeof DIFF_FIELDS[number];
+
 export interface FieldDiff {
-  field: keyof CodexEntry;
+  field: DraftField;
   label: string;
   before: string;
   after: string;
 }
 
-const DIFF_FIELDS: (keyof CodexEntry)[] = ['name', 'category', 'description', 'aliases', 'tags'];
 const FIELD_LABELS: Record<string, string> = {
   name: 'Nama',
   category: 'Kategori',
@@ -60,13 +75,20 @@ function fmtField(v: unknown): string {
   return (v ?? '').toString();
 }
 
+function sameField(before: CodexEntry[DraftField] | undefined, after: CodexEntry[DraftField] | undefined): boolean {
+  if (Array.isArray(before) || Array.isArray(after)) {
+    return JSON.stringify(before ?? []) === JSON.stringify(after ?? []);
+  }
+  return (before ?? '') === (after ?? '');
+}
+
 /**
  * Otak Lokakarya Codex (buat-baru & edit). Menyatukan:
  * - draf entitas (field terstruktur yang bisa diedit manual; mode edit + diff),
  * - sesi chat PERSIST (useChatSession + tabel chatSessions, kind 'workshop') yang
  *   dilanjutkan per target, termasuk kutipan dari Diskusi AI. Diskusi bertahan
  *   saat pindah panel, dan sesi dibuang setelah entri tersimpan,
- * - "Tarik dari diskusi": panen percakapan → field via enrichEntities,
+ * - mode buat baru: isi otomatis dan "Tarik dari diskusi" via enrichEntities,
  * - audit konsistensi lapis 1 (auditCodexEntry),
  * - "Simpan": simpan entri dan invalidasi cache konteks AI.
  *
@@ -77,6 +99,7 @@ export function useCodexWorkshop(projectId: number) {
   const { toast } = useToast();
 
   const mode: 'create' | 'edit' = workshopTarget?.mode ?? 'create';
+  const isEdit = mode === 'edit';
   const entryId = workshopTarget?.entryId;
   const sourceQuote = workshopTarget?.sourceQuote;
 
@@ -92,8 +115,7 @@ export function useCodexWorkshop(projectId: number) {
     () => db.relationships.where('projectId').equals(projectId).toArray(),
     [projectId]
   );
-  // Bab (untuk audit mendalam / lapis 2). Live query murah; teks di-strip HTML saat dipakai.
-  const chapters = useProjectChapters(projectId);
+  const chapters = useChapterList(projectId);
   const { categories } = useCodexCategories(projectId);
 
   const { availableProviders, selectedProvider, setSelectedProvider, providerReady, providerNotice, canUseSelectedProvider } = useAvailableProviders();
@@ -109,8 +131,12 @@ export function useCodexWorkshop(projectId: number) {
     const seed = (workshopTarget?.seedName || '').trim().toLowerCase();
     return `new:${seed || '__blank__'}`;
   }, [mode, entryId, sourceQuote, workshopTarget?.seedName]);
-  const workshopKeyRef = useRef(workshopKey);
-  workshopKeyRef.current = workshopKey;
+  const lockKey = `${projectId}::${workshopKey}`;
+  const isMounted = useRef(false);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => { isMounted.current = false; };
+  }, []);
 
   // Draf entitas. Nama diawali dari seed (mis. dari deteksi chat) bila ada.
   const [draft, setDraft] = useState<Partial<CodexEntry>>(() => ({
@@ -144,6 +170,7 @@ export function useCodexWorkshop(projectId: number) {
 
   const [isHarvesting, setIsHarvesting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const editSaveInProgress = useRef(false);
   const [isAuditing, setIsAuditing] = useState(false);
   const [isAuditingDeep, setIsAuditingDeep] = useState(false);
 
@@ -155,8 +182,8 @@ export function useCodexWorkshop(projectId: number) {
     let content: string;
     if (mode === 'edit') {
       content = name
-        ? `Mari tinjau & sempurnakan **${name}**. Datanya sudah saya muat di kanan. Tanyakan apakah ada yang janggal, minta saya perhalus deskripsi, atau bahas hubungannya dengan tokoh lain. Field di kanan ikut diperbarui otomatis sambil kita berdiskusi — saat siap, **Simpan perubahan**.`
-        : `Mari tinjau & sempurnakan entri ini. Datanya sudah dimuat di kanan — tanyakan atau minta perbaikan apa saja.`;
+        ? `Mari kembangkan **${name}**. Bahas peran, deskripsi, atau hubungannya dengan tokoh lain di sini. Sunting **Draf Entitas** sesuai pilihanmu, lalu pilih **Simpan perubahan**.`
+        : 'Bahas pengembangan entri ini di sini. Sunting **Draf Entitas** sesuai pilihanmu, lalu pilih **Simpan perubahan**.';
     } else {
       content = name
         ? `Mari kita kembangkan **${name}** untuk Kamus Data. Ceritakan siapa dia, perannya, latar belakang, atau hubungan dengan tokoh lain. Field di kanan terisi otomatis sambil kita berdiskusi — sesuaikan bila perlu, lalu **Simpan ke Codex**.`
@@ -167,13 +194,17 @@ export function useCodexWorkshop(projectId: number) {
 
   const chat = useChatSession({
     projectId,
-    codexEntries: entries || [],
+    // Edit mode supplies the selected profile and direct relations through the
+    // saved turn. The general lore builder can otherwise include author secrets.
+    codexEntries: isEdit ? [] : entries || [],
     bibleRules: bibleRules || [],
-    relationships: relationships || [],
+    relationships: isEdit ? [] : relationships || [],
     provider: selectedProvider,
-    extraSystem: WORKSHOP_DRAFT_INSTRUCTION,
+    extraSystem: isEdit ? `${WORKSHOP_EDIT_INSTRUCTION}\n${WORKSHOP_RELATIONSHIP_INSTRUCTION}` : WORKSHOP_DRAFT_INSTRUCTION,
+    transformModelHistory: isEdit ? stripCodexDraft : undefined,
     sourceQuote,
     initialMessages: [welcomeMessage],
+    showInlineErrors: isEdit,
     sessionId, // Teruskan ID sesi agar generation aman saat sesi berubah
     onError: (msg) => reportAIError(msg),
     onMessageAdded: async (msgs, targetSessionId) => {
@@ -190,7 +221,7 @@ export function useCodexWorkshop(projectId: number) {
   const appliedRef = useRef<Set<string>>(new Set());
   const allowedCategorySlugs = useMemo(() => categories.map((c) => c.slug), [categories]);
   useEffect(() => {
-    if (chat.isLoading) return;
+    if (isEdit || chat.isLoading) return;
     const last = chat.messages[chat.messages.length - 1];
     if (!last || last.role !== 'model' || last.isWelcome || last.isError || !last.id) return;
     if (appliedRef.current.has(last.id)) return;
@@ -198,7 +229,7 @@ export function useCodexWorkshop(projectId: number) {
     const fields = parseCodexDraft(last.content, allowedCategorySlugs);
     // parseCodexDraft hanya menaruh key yang ada → spread aman, tak menimpa dgn undefined.
     if (fields) setDraft((prev) => ({ ...prev, ...fields }));
-  }, [chat.isLoading, chat.messages, allowedCategorySlugs]);
+  }, [isEdit, chat.isLoading, chat.messages, allowedCategorySlugs]);
 
   // Muat/buat sesi persist untuk target ini, lalu hidrasi pesan. Pesan lama ditandai
   // "sudah diproses" agar blok codex-draft historis tak diterapkan ulang ke draf saat resume.
@@ -206,8 +237,6 @@ export function useCodexWorkshop(projectId: number) {
   useEffect(() => {
     if (!projectId) return;
     let alive = true;
-    const lockKey = `${projectId}::${workshopKey}`;
-
     let promise = workshopLocks.get(lockKey);
     if (!promise) {
       promise = (async () => {
@@ -231,7 +260,9 @@ export function useCodexWorkshop(projectId: number) {
         if (!alive) return;
         sessionIdRef.current = res.id;
         setSessionId(res.id);
-        setMessages(res.messages);
+        setMessages(isEdit ? res.messages.map(message => (
+          message.isWelcome ? { ...message, content: welcomeMessage.content } : message
+        )) : res.messages);
         for (const m of res.messages) if (m.id) appliedRef.current.add(m.id);
       })
       .catch((err) => {
@@ -247,13 +278,13 @@ export function useCodexWorkshop(projectId: number) {
 
   // Ringkasan draf sebagai konteks dinamis supaya AI tahu apa yang sedang dibangun.
   const draftContext = useCallback(() => {
-    const parts: string[] = ['[Entitas Codex yang sedang dirancang di Lokakarya]'];
+    const parts: string[] = [isEdit ? '[Draf entitas yang belum disimpan]' : '[Entitas Codex yang sedang dirancang di Lokakarya]'];
     if (draft.name) parts.push(`Nama: ${draft.name}`);
     if (draft.category) parts.push(`Kategori: ${draft.category}`);
     if (draft.aliases?.length) parts.push(`Alias: ${draft.aliases.join(', ')}`);
     if (draft.description) parts.push(`Deskripsi saat ini:\n${draft.description}`);
     return parts.join('\n');
-  }, [draft]);
+  }, [draft, isEdit]);
 
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -266,22 +297,76 @@ export function useCodexWorkshop(projectId: number) {
     }
   }
 
-  // onError sudah memunculkan toast; telan rejection agar tak jadi unhandled promise.
+  // Diff per-field draf vs baseline (hanya relevan di mode edit) untuk konfirmasi sebelum menimpa.
+  const diff = useMemo<FieldDiff[]>(() => {
+    if (mode !== 'edit' || !current) return [];
+    return DIFF_FIELDS.flatMap((f) => {
+      const before = current[f];
+      const after = f === 'name' && draft.name !== before ? draft.name?.trim() : draft[f];
+      return sameField(before, after) ? [] : [{ field: f, label: FIELD_LABELS[f], before: fmtField(before), after: fmtField(after) }];
+    });
+  }, [mode, current, draft]);
+
+  const hasChanges = diff.length > 0;
+  const isEntryMissing = isEdit && !!entries && !entries.some(entry => entry.id === entryId);
+  const canSend = sessionId !== null && !chat.isLoading && (!isEdit || (!!current && !isEntryMissing && !isAuditing && !isAuditingDeep));
   const sendMessage = useCallback(
-    (text: string) => {
-      if (!canUseSelectedProvider()) return false;
-      void chat.sendMessage(text, draftContext()).catch(() => {});
-      return true;
+    (text: string, evidence: ReturnType<typeof useWorkshopEvidence>, clearInput: () => void) => {
+      if (sessionId === null || !canSend || !canUseSelectedProvider()) return;
+      if (!isEdit) {
+        void chat.sendMessage(text, draftContext()).catch(() => {});
+        clearInput();
+        return;
+      }
+      if (evidence.isScanning || evidence.status === 'missing') return;
+      const profile = evidence.profile ?? current;
+      const chapterReferences = evidence.sources.map(source => ({
+        title: source.title,
+        text: source.text,
+      }));
+      const workshopEvidenceStatus = chapterReferences.length ? 'included' : evidence.status === 'ready' ? 'empty' : 'unavailable';
+      const chapterContext = [
+        profile && [
+          '[Profil tercatat di Codex]',
+          `Nama: ${profile.name}`,
+          `Kategori: ${profile.category}`,
+          profile.aliases?.length && `Alias: ${profile.aliases.join(', ').slice(0, 1000)}`,
+          profile.description && `Deskripsi: ${profile.description.slice(0, 6000)}`,
+        ].filter(Boolean).join('\n'),
+        !evidence.relationshipQuestion && evidence.relationships && `[Relasi langsung tercatat]\n${evidence.relationships}`,
+        evidence.sceneLeads.length > 0 && `[Nama dan alias dalam kutipan. Periksa tindakan atau dialog sebelum menyimpulkan hubungan.]\n${evidence.sceneLeads.join('\n').slice(0, 1800)}`,
+        hasChanges && draftContext().slice(0, 6000),
+        workshopEvidenceStatus === 'empty' && 'Tidak ada cuplikan naskah dalam cakupan yang dipilih.',
+        workshopEvidenceStatus === 'unavailable' && 'Cuplikan naskah tidak tersedia karena pemeriksaan gagal.',
+      ].filter(Boolean).join('\n\n');
+      const snapshot: ChatRequestSnapshot = {
+        message: resolveLoreTags(text, entries, bibleRules),
+        chapterContext, chapterReferences, workshopEvidenceStatus,
+        ...(evidence.relationshipQuestion && { workshopRecordedRelations: evidence.relationships }),
+      };
+      void chat.sendMessage(text, undefined, {
+        prepare: async () => ({ snapshot }),
+        saveQuestion: async messages => {
+          try {
+            await updateChatSession(sessionId, { messages, lastMessageAt: Date.now() });
+            clearInput();
+          } catch {
+            toast.error('Pesan belum tersimpan. Coba kirim lagi.');
+            throw new Error('Gagal menyimpan pertanyaan Lokakarya.');
+          }
+        },
+      }).catch(() => {});
     },
-    [canUseSelectedProvider, chat, draftContext]
+    [canSend, canUseSelectedProvider, isEdit, chat, draftContext, current, entries, bibleRules, sessionId, toast, hasChanges]
   );
   const regenerate = useCallback(
-    () => { if (canUseSelectedProvider()) void chat.regenerate(draftContext()).catch(() => {}); },
-    [canUseSelectedProvider, chat, draftContext]
+    () => { if (canSend && canUseSelectedProvider()) void chat.regenerate(draftContext()).catch(() => {}); },
+    [canSend, canUseSelectedProvider, chat, draftContext]
   );
 
   // Panen seluruh diskusi (di luar pesan pembuka) menjadi field entri via enrichEntities.
   const harvestFromDiscussion = useCallback(async () => {
+    if (isEdit) return;
     if (!canUseSelectedProvider()) { toast.error(providerNotice); return; }
     const name = draftRef.current.name?.trim();
     if (!name) {
@@ -318,65 +403,63 @@ export function useCodexWorkshop(projectId: number) {
     } finally {
       setIsHarvesting(false);
     }
-  }, [canUseSelectedProvider, providerNotice, selectedProvider, chat.messages, bibleRules, toast]);
+  }, [isEdit, canUseSelectedProvider, providerNotice, selectedProvider, chat.messages, bibleRules, toast]);
 
   const trimmedName = draft.name?.trim().toLowerCase() ?? '';
   const isDuplicateName =
     trimmedName.length > 0 &&
-    (entries || []).some((e) => e.id !== entryId && e.name.trim().toLowerCase() === trimmedName);
+    (entries || []).some((e) => e.id !== entryId && e.name?.trim().toLowerCase() === trimmedName);
 
-  // Diff per-field draf vs baseline (hanya relevan di mode edit) untuk konfirmasi sebelum menimpa.
-  const diff = useMemo<FieldDiff[]>(() => {
-    if (mode !== 'edit' || !current) return [];
-    return DIFF_FIELDS.flatMap((f) => {
-      const before = fmtField(current[f]);
-      const after = fmtField(draft[f]);
-      return before === after ? [] : [{ field: f, label: FIELD_LABELS[f], before, after }];
-    });
-  }, [mode, current, draft]);
-
-  const hasChanges = diff.length > 0;
-
-  const canSave =
-    !!draft.name?.trim() &&
-    !!draft.description?.trim() &&
-    !isSaving &&
-    (mode === 'create' || hasChanges);
+  const canSave = !isSaving && (isEdit
+    ? !!entryId && !!current && hasChanges && (!!draft.name?.trim() || current.name === draft.name)
+    : !!draft.name?.trim() && !!draft.description?.trim());
 
   const save = useCallback(async () => {
     const name = draft.name?.trim();
     const description = draft.description?.trim();
-    if (!name || !description) return;
+    if (!canSave || editSaveInProgress.current) return;
+    if (isEdit) editSaveInProgress.current = true;
+    const pendingSession = sessionIdRef.current === null ? workshopLocks.get(lockKey) : undefined;
     setIsSaving(true);
     try {
-      const payload = {
-        name,
-        category: draft.category || 'character',
-        description,
-        aliases: draft.aliases || [],
-        tags: draft.tags || [],
-      };
-      if (mode === 'edit' && entryId) {
-        await updateCodexEntry(entryId, payload);
-      } else {
-        await addCodexEntry({ projectId, ...payload } as CodexEntry);
+      if (isEdit && entryId && current) {
+        const patch: Partial<CodexEntry> = {};
+        for (const { field } of diff) {
+          Object.assign(patch, { [field]: field === 'name' ? name : draft[field] });
+        }
+        await db.transaction('rw', db.codex, async () => {
+          const latest = await db.codex.get(entryId);
+          if (!latest || latest.projectId !== projectId) throw new Error('Entri Codex sudah tidak tersedia.');
+          if (diff.some(({ field }) => !sameField(latest[field], current[field]))) {
+            throw new Error('Entri Codex berubah saat kamu menyunting. Salin suntinganmu sebelum membuka ulang Lokakarya.');
+          }
+          await updateCodexEntry(entryId, patch);
+        });
+      } else if (!isEdit && name && description) {
+        await addCodexEntry({
+          projectId, name, description,
+          category: draft.category || 'character',
+          aliases: draft.aliases || [],
+          tags: draft.tags || [],
+        });
       }
       // Lore berubah → cache konteks AI harus disegarkan (selaras dengan jalur simpan Codex).
-      await invalidateContextCache();
-      // Sesi Lokakarya sudah tuntas → buang sesi + lock agar tak menyisakan diskusi basi.
-      const sid = sessionIdRef.current;
+      if (isEdit) await invalidateContextCache().catch(() => {});
+      else await invalidateContextCache();
+      // Simpan manual bisa selesai sebelum pemuatan sesi chat. Tunggu sesi itu saja.
+      const sid = sessionIdRef.current ?? (await pendingSession?.catch(() => undefined))?.id;
       if (sid) await deleteChatSession(sid).catch(() => {});
-      workshopLocks.delete(`${projectId}::${workshopKeyRef.current}`);
       toast.success(
-        mode === 'edit' ? `Perubahan "${name}" disimpan.` : `"${name}" ditambahkan ke Kamus Data.`
+        isEdit ? `Perubahan "${name || 'entri Codex'}" disimpan.` : `"${name}" ditambahkan ke Kamus Data.`
       );
-      closeWorkshop();
-    } catch (e: any) {
-      toast.error(e?.message || 'Gagal menyimpan entri.');
+      if (isMounted.current) closeWorkshop();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Gagal menyimpan entri.');
     } finally {
+      editSaveInProgress.current = false;
       setIsSaving(false);
     }
-  }, [draft, mode, entryId, projectId, toast, closeWorkshop]);
+  }, [canSave, draft, isEdit, entryId, current, diff, projectId, lockKey, toast, closeWorkshop]);
 
   const auditBusy = isAuditing || isAuditingDeep || chat.isLoading;
   const canAudit = !!draft.name?.trim() && !!draft.description?.trim() && !auditBusy;
@@ -415,13 +498,13 @@ export function useCodexWorkshop(projectId: number) {
         relationships: relationships || [],
         provider: selectedProvider,
       });
-      appendAuditMessage(formatAuditMessage(findings));
+      appendAuditMessage(formatAuditMessage(findings, isEdit));
     } catch (e: any) {
       reportAIError(e?.message || 'Audit konsistensi gagal.', e?.code);
     } finally {
       setIsAuditing(false);
     }
-  }, [canUseSelectedProvider, providerNotice, entries, bibleRules, relationships, selectedProvider, appendAuditMessage, toast]);
+  }, [canUseSelectedProvider, providerNotice, entries, bibleRules, relationships, selectedProvider, appendAuditMessage, toast, isEdit]);
 
   // Audit lapis 2: entri vs cuplikan prosa bab tempat entitas (nama + alias) muncul.
   const auditDeep = useCallback(async () => {
@@ -432,23 +515,23 @@ export function useCodexWorkshop(projectId: number) {
       toast.error('Isi Nama & Deskripsi dulu sebelum mengaudit.');
       return;
     }
-    // Kumpulkan cuplikan di sekitar tiap kemunculan nama/alias (pola OrphanScanPanel).
-    const plainChapters = (chapters || []).map((c) => ({ content: (c.content || '').replace(/<[^>]*>/g, ' ') }));
     const terms = [name, ...(draftRef.current.aliases || [])].map((t) => t.trim()).filter(Boolean);
-    const CAP = 4000;
-    let excerpts = '';
-    for (const term of terms) {
-      if (excerpts.length >= CAP) break;
-      const ctx = gatherEntityContext(plainChapters, term, { maxSnippets: 6, window: 200, maxChars: CAP - excerpts.length });
-      if (ctx) excerpts += (excerpts ? '\n' : '') + ctx;
-    }
-    if (!excerpts.trim()) {
-      toast.info(`"${name}" belum muncul di bab mana pun — tak ada prosa untuk diaudit.`);
-      return;
-    }
-
     setIsAuditingDeep(true);
     try {
+      // Muat isi pada saat audit saja. Daftar bab dipakai untuk kesiapan tombol.
+      const auditChapters = await readProjectChapters(projectId);
+      const plainChapters = auditChapters.map(c => ({ content: (c.content || '').replace(/<[^>]*>/g, ' ') }));
+      const cap = 4000;
+      let excerpts = '';
+      for (const term of terms) {
+        if (excerpts.length >= cap) break;
+        const context = gatherEntityContext(plainChapters, term, { maxSnippets: 6, window: 200, maxChars: cap - excerpts.length });
+        if (context) excerpts += (excerpts ? '\n' : '') + context;
+      }
+      if (!excerpts.trim()) {
+        toast.info(`"${name}" belum muncul di bab mana pun — tak ada prosa untuk diaudit.`);
+        return;
+      }
       const findings = await auditCodexEntry({
         entry: { name, category: draftRef.current.category || 'character', aliases: draftRef.current.aliases || [], description },
         codexEntries: entries || [],
@@ -457,13 +540,13 @@ export function useCodexWorkshop(projectId: number) {
         chapterExcerpts: excerpts,
         provider: selectedProvider,
       });
-      appendAuditMessage(formatAuditMessage(findings, 'Audit Mendalam (vs prosa bab)', 'prosa bab'));
+      appendAuditMessage(formatAuditMessage(findings, isEdit, 'Audit Mendalam (vs prosa bab)', 'prosa bab'));
     } catch (e: any) {
       reportAIError(e?.message || 'Audit mendalam gagal.', e?.code);
     } finally {
       setIsAuditingDeep(false);
     }
-  }, [canUseSelectedProvider, providerNotice, chapters, entries, bibleRules, relationships, selectedProvider, appendAuditMessage, toast]);
+  }, [canUseSelectedProvider, providerNotice, projectId, entries, bibleRules, relationships, selectedProvider, appendAuditMessage, toast, isEdit]);
 
   return {
     // data
@@ -472,13 +555,15 @@ export function useCodexWorkshop(projectId: number) {
     mode,
     // draf
     draft,
+    isDraftReady: !isEdit || current !== null,
+    isEntryMissing,
     setDraft,
     isDuplicateName,
     diff,
     hasChanges,
     // chat
     messages: chat.messages,
-    isSessionReady: sessionId !== null,
+    canSend,
     isLoading: chat.isLoading,
     retryStatus: chat.retryStatus,
     sendMessage,

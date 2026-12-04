@@ -40,6 +40,10 @@ export function formatCodexLoreLine(e: CodexEntry, details = ''): string {
   return line;
 }
 
+export function formatRelationshipLine(relation: Relationship, source: string, target: string): string {
+  return `${source} (${relation.type}) -> ${target}${relation.description ? `: ${relation.description}` : ''}`;
+}
+
 /** Membangun blok "RELATIONSHIP GRAPH" (Graph-RAG) dari relasi yang diberikan. */
 export function buildRelationshipGraph(relationships: Relationship[], codex: CodexEntry[]): string {
   if (!relationships || relationships.length === 0) return '';
@@ -47,7 +51,7 @@ export function buildRelationshipGraph(relationships: Relationship[], codex: Cod
   const parts = relationships.map(r => {
     const srcName = idToName[r.sourceId] || `Entity#${r.sourceId}`;
     const tgtName = idToName[r.targetId] || `Entity#${r.targetId}`;
-    return `${srcName} (${r.type}) -> ${tgtName}${r.description ? `: ${r.description}` : ''}`;
+    return formatRelationshipLine(r, srcName, tgtName);
   });
   return `\n\nRELATIONSHIP GRAPH:\n${parts.join('\n')}`;
 }

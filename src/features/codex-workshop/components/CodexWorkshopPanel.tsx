@@ -6,32 +6,32 @@ import { useNavigation } from '@/src/contexts/NavigationContext';
 import { useCodexWorkshop } from '@/src/features/codex-workshop/hooks/useCodexWorkshop';
 import { WorkshopManuscriptUpdate } from '@/src/features/codex-workshop/components/WorkshopManuscriptUpdate';
 import { WorkshopDraftPane } from '@/src/features/codex-workshop/components/WorkshopDraftPane';
+import { WorkshopEvidence } from '@/src/features/codex-workshop/components/WorkshopEvidence';
+import { useWorkshopEvidence } from '@/src/features/codex-workshop/hooks/useWorkshopEvidence';
 import { stripCodexDraft } from '@/src/lib/codexDraft';
+import type { ChatRequestSnapshot } from '@/src/types';
 
 interface CodexWorkshopPanelProps {
   projectId: number;
 }
 
 /**
- * Lokakarya Codex (viewMode 'workshop') — Fase 1, mode buat-baru.
- * Dua kolom: kiri diskusi dengan AI (chat), kanan draf entitas terstruktur.
- * Penulisan ke DB hanya lewat tombol Simpan di kolom kanan.
+ * Buka diskusi atau alur cuplikan naskah sesuai aksi yang dipilih dari detail Codex.
  */
 export function CodexWorkshopPanel({ projectId }: CodexWorkshopPanelProps) {
-  const { workshopTarget } = useNavigation();
-  const [discussionTarget, setDiscussionTarget] = useState<number>();
-  if (workshopTarget?.mode === 'edit' && workshopTarget.entryId && workshopTarget.entryId !== discussionTarget) {
-    const entryId = workshopTarget.entryId;
-    return <WorkshopManuscriptUpdate key={`${projectId}:${entryId}`} projectId={projectId} entryId={entryId}
-      onDiscuss={() => setDiscussionTarget(entryId)} />;
+  const { workshopTarget, openWorkshop } = useNavigation();
+  if (workshopTarget?.mode === 'edit' && workshopTarget.entryId && workshopTarget.updateFromManuscript) {
+    return <WorkshopManuscriptUpdate key={`${projectId}:${workshopTarget.entryId}`} projectId={projectId} entryId={workshopTarget.entryId}
+      onDiscuss={() => openWorkshop({ ...workshopTarget, updateFromManuscript: false })} />;
   }
-  return <WorkshopDiscussion projectId={projectId} />;
+  return <WorkshopDiscussion key={`${projectId}:${workshopTarget?.mode}:${workshopTarget?.entryId ?? workshopTarget?.sourceQuote ?? workshopTarget?.seedName ?? ''}`} projectId={projectId} />;
 }
 
 function WorkshopDiscussion({ projectId }: CodexWorkshopPanelProps) {
   const { workshopTarget, closeWorkshop } = useNavigation();
   const ws = useCodexWorkshop(projectId);
   const [input, setInput] = useState('');
+  const evidence = useWorkshopEvidence({ projectId, entryId: ws.mode === 'edit' ? workshopTarget?.entryId : undefined, question: input.trim() });
   const [mobilePane, setMobilePane] = useState<'chat' | 'draft'>('chat');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -65,9 +65,11 @@ function WorkshopDiscussion({ projectId }: CodexWorkshopPanelProps) {
     );
   }
 
+  const canSend = ws.canSend && ws.providerReady && !evidence.isScanning && evidence.status !== 'missing' && !!input.trim();
   const send = () => {
-    if (!input.trim() || ws.isLoading || !ws.isSessionReady) return;
-    if (ws.sendMessage(input.trim())) setInput('');
+    if (!canSend) return;
+    const question = input.trim();
+    ws.sendMessage(question, evidence, () => setInput(current => current.trim() === question ? '' : current));
   };
 
   return (
@@ -77,6 +79,7 @@ function WorkshopDiscussion({ projectId }: CodexWorkshopPanelProps) {
         <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={ws.close}
+            disabled={ws.mode === 'edit' && ws.isSaving}
             className="p-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md transition-colors flex items-center gap-1.5 text-sm font-medium"
             title="Kembali ke panel sebelumnya"
           >
@@ -140,8 +143,13 @@ function WorkshopDiscussion({ projectId }: CodexWorkshopPanelProps) {
               </blockquote>
             </details>
           )}
+          {ws.mode === 'edit' && (
+            <div className="max-h-[45%] shrink-0 overflow-y-auto">
+              <WorkshopEvidence evidence={evidence} />
+            </div>
+          )}
           <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50 dark:bg-slate-800/40 custom-scrollbar">
-            {ws.messages.map((m) => (
+            {ws.messages.map((m, index) => (
               <div key={m.id} className={cn('flex gap-3', m.role === 'user' && 'flex-row-reverse')}>
                 <div className={cn(
                   'w-7 h-7 rounded-full flex items-center justify-center shrink-0 shadow-sm',
@@ -162,7 +170,12 @@ function WorkshopDiscussion({ projectId }: CodexWorkshopPanelProps) {
                   {m.role === 'user' ? (
                     m.content
                   ) : (
-                    <div className="markdown-body"><ReactMarkdown>{stripCodexDraft(m.content)}</ReactMarkdown></div>
+                    <>
+                      <div className="markdown-body"><ReactMarkdown>{stripCodexDraft(m.content)}</ReactMarkdown></div>
+                      {!m.isError && ws.messages[index - 1]?.role === 'user' && (
+                        <WorkshopAnswerEvidence snapshot={ws.messages[index - 1].requestSnapshot} />
+                      )}
+                    </>
                   )}
                 </div>
               </div>
@@ -183,7 +196,8 @@ function WorkshopDiscussion({ projectId }: CodexWorkshopPanelProps) {
               <div className="flex justify-start pl-10">
                 <button
                   onClick={ws.regenerate}
-                  className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 border border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-700 rounded-lg px-2.5 py-1 transition-all bg-white dark:bg-slate-900"
+                  disabled={!ws.canSend || !ws.providerReady}
+                  className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 border border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-700 rounded-lg px-2.5 py-1 transition-all bg-white dark:bg-slate-900 disabled:opacity-50"
                 >
                   <RefreshCw size={12} /> Regenerasi
                 </button>
@@ -219,7 +233,7 @@ function WorkshopDiscussion({ projectId }: CodexWorkshopPanelProps) {
               ) : (
                 <button
                   onClick={send}
-                  disabled={!input.trim() || !ws.isSessionReady || !ws.providerReady}
+                  disabled={!canSend}
                   aria-label="Kirim pesan"
                   className="absolute right-2 bottom-2 p-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:bg-slate-400 transition-all shadow-sm active:scale-95"
                 >
@@ -228,14 +242,18 @@ function WorkshopDiscussion({ projectId }: CodexWorkshopPanelProps) {
               )}
             </div>
             <p className="text-[9px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-[0.2em] flex items-center gap-1 mt-2 px-1">
-              <Sparkles size={10} className="text-amber-400" /> Memakai konteks Story Bible &amp; Codex
+              <Sparkles size={10} className="text-amber-400" /> {ws.mode === 'edit' ? 'Memakai konteks Story Bible, profil, dan cuplikan yang tersedia' : 'Memakai konteks Story Bible & Codex'}
             </p>
           </div>
         </div>
 
         {/* Draft */}
         <div className={cn('h-full w-full shrink-0 md:block md:w-auto', mobilePane === 'draft' ? 'block' : 'hidden')}>
-          <WorkshopDraftPane
+          {ws.mode === 'edit' && !ws.isDraftReady ? (
+            <p role="status" className="p-5 text-sm text-slate-600 md:w-[380px] dark:text-slate-300">
+              {ws.isEntryMissing ? 'Entri Codex tidak tersedia.' : 'Memuat draf entri…'}
+            </p>
+          ) : <WorkshopDraftPane
             draft={ws.draft}
             setDraft={ws.setDraft}
             categories={ws.categories}
@@ -253,7 +271,7 @@ function WorkshopDiscussion({ projectId }: CodexWorkshopPanelProps) {
             onAuditDeep={ws.auditDeep}
             mode={ws.mode}
             changedFields={changedFields}
-          />
+          />}
         </div>
       </div>
 
@@ -312,4 +330,34 @@ function WorkshopDiscussion({ projectId }: CodexWorkshopPanelProps) {
       )}
     </div>
   );
+}
+
+function WorkshopAnswerEvidence({ snapshot }: { snapshot?: ChatRequestSnapshot }) {
+  if (!snapshot?.workshopEvidenceStatus) return null;
+  const classes = 'mt-2 border-t border-slate-200 pt-2 font-sans text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300';
+  return <>
+    {snapshot.workshopRecordedRelations !== undefined && (
+      <details className={classes}>
+        <summary className="cursor-pointer font-semibold">Relasi tercatat saat dikirim</summary>
+        <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{snapshot.workshopRecordedRelations || 'Belum ada relasi langsung yang tercatat.'}</p>
+      </details>
+    )}
+    {snapshot.workshopEvidenceStatus !== 'included' ? <p className={classes}>{snapshot.workshopEvidenceStatus === 'empty'
+      ? 'Tanpa cuplikan bab dalam cakupan saat dikirim.'
+      : 'Cuplikan bab tidak tersedia saat dikirim.'}</p> : (
+    <details className={classes}>
+      <summary className="cursor-pointer font-semibold wrap-anywhere">
+        Bab yang dipakai · {[...new Set(snapshot.chapterReferences?.map(reference => reference.title))].join(', ')}
+      </summary>
+      <ul className="mt-2 space-y-2">
+        {snapshot.chapterReferences?.map((reference, index) => (
+          <li key={index} className="wrap-anywhere">
+            <strong>{reference.title}</strong>
+            <blockquote className="mt-1 whitespace-pre-wrap border-l-2 border-indigo-300 pl-2">{reference.text}</blockquote>
+          </li>
+        ))}
+      </ul>
+    </details>
+    )}
+  </>;
 }

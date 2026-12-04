@@ -133,9 +133,14 @@ Teks naskah, isi pesan, judul, dan slug kategori dipertahankan sebagai string.
 | `codexCovers` | Satu pasangan sampul dan thumbnail per `codexId` di proyek yang sama. Cadangan lengkap menyimpan data URL dan hash untuk kedua varian. |
 | `bible`, `aiActions`, `glossary` | Aturan cerita, prompt, dan istilah milik proyek. `bible.key` dan `codexCategories.slug` unik dalam proyek masing-masing. |
 | `timeline`, `relationships` | Peristiwa dapat merujuk ke bab dan daftar ID Codex. Relasi merujuk ke dua ID Codex melalui `sourceId` dan `targetId`. |
-| `chatSessions`, `plotPromises` | Pesan, batas keluaran per sesi opsional (`maxOutputTokens`, bilangan bulat positif), tautan bab aktif, target Workshop `entry:<id>`, serta janji plot dengan referensi bab/Codex opsional. `messages[].requestSnapshot` dapat menyimpan judul, cuplikan dan status bab rujukan, nama lampiran, serta ringkasan Linimasa. `sentContext` dan `continuationContext` pada balasan menyimpan rincian bahan yang dikirim sebagai teks. `draft` menyimpan teks, revisi, dan ID lampiran bab dan Codex yang dipetakan ulang saat impor proyek. Field bab rujukan bersifat opsional agar cadangan lama tetap terbaca. |
+| `chatSessions`, `plotPromises` | Pesan, batas keluaran per sesi opsional (`maxOutputTokens`, bilangan bulat positif), tautan bab aktif, target Workshop `entry:<id>`, serta janji plot dengan referensi bab/Codex opsional. `messages[].requestSnapshot` dapat menyimpan judul, cuplikan dan status bab rujukan, nama lampiran, serta ringkasan Linimasa. Untuk diskusi entri Lokakarya, `workshopEvidenceStatus` opsional mencatat apakah cuplikan disertakan, kosong, atau gagal dimuat. Judul dan teks sumber merupakan salinan saat pertanyaan dikirim. `sentContext` dan `continuationContext` pada balasan menyimpan rincian bahan yang dikirim sebagai teks. `draft` menyimpan teks, revisi, dan ID lampiran bab dan Codex yang dipetakan ulang saat impor proyek. Field bab rujukan bersifat opsional agar cadangan lama tetap terbaca. |
 | `maps`, `mapMarkers` | Dimensi peta dalam piksel dan gambar inline untuk ekspor lengkap. Penanda memakai koordinat relatif 0–1 dengan `mapId`, `linkedMapId`, dan `codexId` sesuai jenis relasinya. Bentuk rute opsional disimpan di `meta.routeStyle` (`straight` atau `curved`), dengan lurus sebagai bawaan untuk data lama. Pilihan tampilkan titik antara disimpan di `meta.showIntermediatePoints` (boolean opsional). |
 | `continuityTriage` | Status temuan kontinuitas. `findingId` unik dalam proyek dan ID yang termuat di dalamnya diremap ketika mengimpor. |
+
+Untuk pertanyaan tentang hubungan, `requestSnapshot.workshopRecordedRelations`
+menyimpan teks relasi langsung yang dikirim. String kosong menyatakan bahwa
+tidak ada relasi tercatat saat itu. Field ini opsional pada riwayat lama dan
+tetap berupa teks historis saat impor proyek.
 
 `timestamp`, `createdAt`, `updatedAt`, `lastOpened`, `lastModified`,
 `lastMessageAt`, dan waktu pesan memakai milidetik sejak epoch Unix.

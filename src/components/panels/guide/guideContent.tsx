@@ -312,13 +312,15 @@ export const FEATURES: Feature[] = [
   {
     id: 'workshop', group: 'world', Icon: Hammer, color: 'purple', view: 'codex', openLabel: 'Buka Kamus Data',
     title: 'Lokakarya Codex (buat/edit via diskusi AI)',
-    where: 'Tombol "Lokakarya" (header Codex) / "Diskusikan" (detail entri)',
-    what: 'Bangun atau rombak entri Codex lewat percakapan. Panel dua kolom: kiri chat, kanan draf field terstruktur yang terisi otomatis.',
+    where: 'Tombol "Lokakarya" di header Codex atau "Kembangkan [nama] di Lokakarya" di detail entri',
+    what: 'Bahas ide untuk entri Codex di Diskusi dan tinjau isinya di Draf Entitas.',
     steps: [
-      'Buat baru: tombol "Lokakarya" di header Kamus Data. Edit: buka sebuah entri → "Diskusikan".',
-      'Berdiskusi dengan AI; saat AI mengusulkan data, draf field di kanan terisi otomatis (live-fill).',
-      'Bila AI tak mengisi draf, klik "Tarik dari diskusi" untuk memanennya manual.',
-      'Simpan sendiri saat draf siap — di mode edit, muncul diff per-field (before/after) untuk Anda konfirmasi.',
+      'Untuk entri baru, klik "Lokakarya" di header Kamus Data. Diskusi dapat mengisi draf otomatis. Gunakan "Tarik dari diskusi" untuk meringkas percakapan ke draf.',
+      'Untuk mengembangkan entri yang sudah ada, pilih "Kembangkan [nama] di Lokakarya" di detail entri. Sunting sendiri kolom yang ingin diubah.',
+      'Buka "Kemunculan di naskah" untuk membaca kutipan atau memilih bab rujukan. Kamu juga bisa langsung bertanya. Buka "Bab yang dipakai" pada balasan untuk memeriksa sumbernya.',
+      'Tanyakan hubungan tokoh dengan karakter lain. Bandingkan "Relasi tercatat saat dikirim" dengan tindakan atau dialog pada kutipan bab.',
+      'Saat draf siap, pilih tombol simpan. Untuk entri yang sudah ada, periksa ringkasan perubahan dan konfirmasi.',
+      'Pilih "Perbarui dari naskah" di detail entri untuk meninjau usulan tambahan deskripsi berdasarkan kutipan bab.',
     ],
     detail: [
       'Dua tombol audit: "Audit" membandingkan entri dengan data dunia terstruktur (Codex + Bible + relasi); "Mendalam" membandingkannya dengan cuplikan prosa bab tempat entitas itu benar-benar muncul.',

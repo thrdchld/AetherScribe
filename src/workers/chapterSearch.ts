@@ -8,11 +8,14 @@ const BLOCK_TAGS = new Set([
 ]);
 const NON_TEXT_TAGS = new Set(['script', 'style', 'template']);
 
-export function getSearchableHtmlBlocks(html: string): string[] {
+export function getSearchableHtmlBlocks(html: string, onSceneBreak?: (blockIndex: number) => void): string[] {
   const blocks: string[] = [];
   let current = '';
   const flush = () => {
     const block = normalizeChapterSearchBlock(current);
+    // Preserve the block list for ordinary search. Context readers can track
+    // boundaries independently so adjacent excerpts never bridge a scene break.
+    if (onSceneBreak && /^(?:\*(?:\s*\*){2,}|-{3,}|⁂)$/u.test(block)) onSceneBreak(blocks.length);
     if (block) blocks.push(block);
     current = '';
   };
@@ -23,6 +26,7 @@ export function getSearchableHtmlBlocks(html: string): string[] {
       if (node.tagName === 'br') current += '\n';
       const boundary = BLOCK_TAGS.has(node.tagName);
       if (boundary) flush();
+      if (node.tagName === 'hr' || /^h[1-6]$/u.test(node.tagName)) onSceneBreak?.(blocks.length);
       for (const child of node.childNodes) visit(child);
       if (boundary) flush();
     }
