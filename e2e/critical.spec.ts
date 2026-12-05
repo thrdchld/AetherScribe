@@ -167,7 +167,8 @@ for (const width of [1280, 390]) {
 
 test('novel notes share chapter links, colors and archive state with the editor', async ({ page }) => {
   const tabs = page.getByRole('navigation', { name: /Sub-navigasi/ });
-  await page.getByRole('button', { name: 'Catatan Revisi' }).click();
+  const notesToggle = page.getByRole('button', { name: 'Catatan Revisi' });
+  await notesToggle.click();
   await page.getByRole('button', { name: '+ Catatan Bab', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'F24 Chapter' })).toBeChecked();
   await page.getByLabel('Judul (opsional)').fill('Pengingat');
@@ -177,6 +178,8 @@ test('novel notes share chapter links, colors and archive state with the editor'
   await page.getByRole('button', { name: 'Pilih semua bab saat ini' }).click();
   await page.getByRole('button', { name: 'Simpan', exact: true }).click();
   await expect(page.getByText('Cek urutan surat')).toBeVisible();
+  await notesToggle.click();
+  await expect(notesToggle).toHaveAttribute('aria-pressed', 'false');
   await tabs.getByRole('button', { name: 'Catatan', exact: true }).click();
   await page.getByRole('button', { name: '+ Catatan', exact: true }).click();
   await page.getByLabel('Tag (pisahkan dengan koma)').fill('Ide');
@@ -193,8 +196,10 @@ test('novel notes share chapter links, colors and archive state with the editor'
   await page.getByRole('button', { name: 'Lihat arsip' }).click();
   await card.getByRole('button', { name: 'Pulihkan' }).click();
   await expect(card).toHaveCount(0);
+  await page.getByRole('button', { name: 'Lihat catatan aktif' }).click();
+  await expect(card).toBeVisible();
   await tabs.getByRole('button', { name: 'Editor', exact: true }).click();
-  await page.getByRole('button', { name: 'Catatan Revisi' }).click();
+  await notesToggle.click();
   await expect(page.getByText('Cek urutan surat')).toBeVisible();
   await page.getByRole('button', { name: 'Tampilkan/Sembunyikan Sidebar' }).click();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -958,13 +963,14 @@ test('settings show and allow tapping the local restore action on a touch viewpo
   await touch.close();
 });
 
-for (const [legacy, current] of [['arc', 'continuity'], ['orphans', 'completeness'], ['unknown-panel', 'write'], ['workshop', 'codex']]) {
-  test(`F26 restores ${legacy} into ${current} without changing manuscript`, async ({ page }) => {
-    await page.evaluate(mode => localStorage.setItem('aether_view_mode', mode), legacy);
+for (const [stored, current] of [['arc', 'continuity'], ['orphans', 'completeness'], ['unknown-panel', 'write'], ['workshop', 'workshop']]) {
+  test(`F26 restores ${stored} into ${current} without changing manuscript`, async ({ page }) => {
+    await page.evaluate(mode => localStorage.setItem('aether_view_mode', mode), stored);
     await page.reload();
     await expect.poll(() => page.evaluate(() => localStorage.getItem('aether_view_mode'))).toBe(current);
     if (current === 'write') await expect(page.locator('.tiptap[contenteditable="true"]')).toBeVisible();
-    else await expect(page.locator('main')).toContainText(current === 'continuity' ? 'Peta Kontinuitas' : current === 'completeness' ? 'Saran Entitas (Yatim)' : 'Codex');
+    else if (current === 'workshop') await expect(page.getByRole('main').getByRole('button', { name: 'Buat entri baru' })).toBeVisible();
+    else await expect(page.getByRole('main')).toContainText(current === 'continuity' ? 'Peta Kontinuitas' : 'Saran Entitas (Yatim)');
     const records = await page.evaluate(async () => {
       const modulePath = '/src/db.ts'; const { db } = await import(modulePath);
       return { projects: await db.projects.count(), chapters: await db.chapters.toArray() };
