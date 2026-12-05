@@ -14,11 +14,12 @@ function SourceText({ children }: { children: string }) {
   return <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-words font-sans">{children}</pre>;
 }
 
-export function AssistantRequestContext({ sent, snapshot, continuation = false, manuscriptAction }: {
+export function AssistantRequestContext({ sent, snapshot, continuation = false, manuscriptAction, chapterReferenceAction }: {
   sent: ChatSentContext;
   snapshot?: ChatRequestSnapshot;
   continuation?: boolean;
   manuscriptAction?: (text: string) => ReactNode;
+  chapterReferenceAction?: (chapterId: number, text: string) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const manuscript = sent.manuscript ?? snapshot?.chapterContext;
@@ -39,10 +40,11 @@ export function AssistantRequestContext({ sent, snapshot, continuation = false, 
           </ContextSection>
         )}
         {!manuscript && !chapterReferences.some(reference => reference.text) && <p>Tidak ada cuplikan atau ringkasan bab yang dikirim.</p>}
-        {chapterReferences.map(({ title, text, status }, index) => text ? (
+        {chapterReferences.map(({ title, chapterId, text, status }, index) => text ? (
           <ContextSection key={index} label={`Naskah · ${title}`}>
             {status === 'truncated' && <p className="mt-1">Cuplikan dipotong agar muat dalam batas konteks.</p>}
             <SourceText>{text}</SourceText>
+            {chapterId !== undefined && chapterReferenceAction?.(chapterId, text)}
           </ContextSection>
         ) : (
           <p key={index} className="break-words">

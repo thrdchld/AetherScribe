@@ -160,7 +160,7 @@ it('DB04 preserves the export order and imports all exported table records', asy
   await db.relationships.add({ projectId: 1, sourceId: 1, targetId: 1, type: 'self' });
   const messages = [
     { role: 'user' as const, content: 'Bahas @chapter-summary', timestamp: 1,
-      requestSnapshot: { message: 'Bahas @chapter-summary\n[Lore - Tokoh: Penjaga]', chapterContext: 'Ringkasan saat dikirim', chapterTitle: 'Judul ketika dikirim', loreNames: ['Tokoh'], timelineContext: '1. Peristiwa (Bab: Judul saat dikirim)', chapterReferences: [{ title: 'Bab lama', text: 'Cuplikan lama' }] } },
+      requestSnapshot: { message: 'Bahas @chapter-summary\n[Lore - Tokoh: Penjaga]', chapterContext: 'Ringkasan saat dikirim', chapterTitle: 'Judul ketika dikirim', loreNames: ['Tokoh'], timelineContext: '1. Peristiwa (Bab: Judul saat dikirim)', chapterReferences: [{ title: 'Bab lama', text: 'Cuplikan lama' }, { chapterId: 1, title: 'Bab sumber', text: 'Teks sumber' }] } },
     { role: 'model' as const, content: 'Balasan lama', timestamp: 2, finishStatus: 'interrupted' as const,
       sentContext: { provider: 'ollama', model: 'model-uji', bible: 'Aturan lama', codex: 'Lore lama', relationship: 'Tokoh -> Tokoh', history: [{ role: 'user' as const, text: 'Riwayat lama' }] } },
   ];
@@ -196,7 +196,16 @@ it('DB04 preserves the export order and imports all exported table records', asy
   }
   expect(imported.data.maps?.[0].imageDataUrl).toBe(image);
   expect(imported.data.snapshots[0].chapterId).toBe(imported.data.chapters[0].id);
-  expect(imported.data.chatSessions[0].messages).toEqual(messages);
+  expect(imported.data.chatSessions[0].messages).toEqual([
+    { ...messages[0], requestSnapshot: {
+      ...messages[0].requestSnapshot,
+      chapterReferences: [
+        { title: 'Bab lama', text: 'Cuplikan lama' },
+        { chapterId: imported.data.chapters[0].id, title: 'Bab sumber', text: 'Teks sumber' },
+      ],
+    } },
+    messages[1],
+  ]);
   expect(imported.data.chatSessions[0].draft).toEqual({ ...draft, attachedCodexIds: [imported.data.codex[0].id], attachedChapterIds: [imported.data.chapters[0].id] });
   expect(imported.data.mapMarkers?.[0].mapId).toBe(imported.data.maps?.[0].id);
 });

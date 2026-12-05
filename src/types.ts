@@ -180,6 +180,7 @@ export type SessionMode = 'prose-review' | 'plot-check' | 'brainstorm';
 
 export interface ChatChapterReference {
   title: string;
+  chapterId?: number;
   text?: string;
   status?: 'truncated' | 'empty' | 'limit' | 'unavailable';
   workshopAttachment?: true;
@@ -242,6 +243,8 @@ export interface ChatSession {
   id?: number;
   projectId: number;
   chapterId?: number;
+  /** Judul bab asal sesi Nova Editor setelah bab dihapus. */
+  archivedChapterTitle?: string;
   title: string;
   messages: ChatMessage[];
   draft?: ChatSessionDraft;

@@ -4,7 +4,8 @@ import { db } from '@/src/db';
 import { backupService } from './backupService';
 import { remapTriage } from '@/src/lib/importRemap';
 import { deleteCodexEntry } from './entityDeletion';
-import { addChatSession, deleteWorkshopSession, findWorkshopSession, updateChatSession } from './chatSessionOperations';
+import { addChatSession, deleteWorkshopSession, findWorkshopSession, readNovaChapterConversations, readNovaConversations, updateChatSession } from './chatSessionOperations';
+import { changeChapters } from './chapterOperations';
 import { getPublishedWorkshopAutoFill, publishWorkshopDraft, savePublishedWorkshopAutoFill, saveWorkshopDraft } from './workshopDraftOperations';
 import type { ChatRequestSnapshot } from '@/src/types';
 
@@ -44,6 +45,18 @@ it('preserves the workshop form, source quote, and output limit in project backu
     { kind: 'codex', id: entry?.id }, { kind: 'chapter', id: chapter?.id },
     { kind: 'quote', chapterId: chapter?.id, revision: chapter?.lastModified, text: 'Text entry:10' },
   ] });
+});
+
+it('imports a deleted chapter conversation as an archive in Nova Editor', async () => {
+  const messages = [{ role: 'user' as const, content: 'Isi arsip', timestamp: 1 }];
+  await addChatSession({ projectId: 1, chapterId: 20, kind: 'scribble', title: 'Pertanyaan lama', messages, lastMessageAt: 1 });
+  await changeChapters(1, 'delete', 20);
+  const backup = JSON.parse(JSON.stringify(await backupService.collectProjectData(1)));
+  const { projectId } = await backupService.importProjectData(backup);
+  expect(await readNovaChapterConversations(projectId)).toEqual([
+    expect.objectContaining({ kind: 'scribble', archivedChapterTitle: 'Chapter', title: 'Pertanyaan lama', messages }),
+  ]);
+  expect(await readNovaConversations({ projectId })).toEqual([]);
 });
 
 it('publishes one entry and keeps its messages when two saves target the same workshop draft', async () => {

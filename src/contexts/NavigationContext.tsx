@@ -15,6 +15,8 @@ import { readEditPosition, type EditPosition } from '@/src/features/editor/editP
 
 type ChapterSearchTarget = { projectId: number; chapterId: number; match: ChapterSearchMatch };
 type ChapterResumeTarget = EditPosition & { projectId: number; chapterId: number };
+type NovaConversationTarget = { projectId: number; chapterId: number; sessionId: number };
+type NovaExcerptTarget = { projectId: number; chapterId: number; text: string };
 type ChapterSelection = {
   projectId: number | null;
   chapterId: number | null;
@@ -50,8 +52,13 @@ interface NavigationContextType {
   openChapterFromSearch: (chapterId: number, match?: ChapterSearchMatch) => Promise<boolean>;
   clearPendingChapterSearch: (target: ChapterSearchTarget) => void;
   pendingChapterResume: ChapterResumeTarget | null;
-  resumeChapter: (chapterId: number) => Promise<boolean>;
+  resumeChapter: (chapterId: number, options?: { novaSessionId?: number }) => Promise<boolean>;
   clearPendingChapterResume: (target: ChapterResumeTarget) => void;
+  pendingNovaConversation: NovaConversationTarget | null;
+  clearPendingNovaConversation: (target: NovaConversationTarget) => void;
+  pendingNovaExcerpt: NovaExcerptTarget | null;
+  openNovaExcerpt: (chapterId: number, text: string) => Promise<boolean>;
+  clearPendingNovaExcerpt: (target: NovaExcerptTarget) => void;
   /** Entri Codex yang harus dibuka detailnya setelah berpindah ke panel Codex (deep-link). */
   pendingCodexEntryId: number | null;
   /** Pindah ke panel Codex lalu buka modal detail entri tertentu (mis. dari panel Kelengkapan). */
@@ -84,6 +91,8 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   const [pendingHighlight, setPendingHighlight] = useState<string | null>(null);
   const [pendingChapterSearch, setPendingChapterSearch] = useState<ChapterSearchTarget | null>(null);
   const [pendingChapterResume, setPendingChapterResume] = useState<ChapterResumeTarget | null>(null);
+  const [pendingNovaConversation, setPendingNovaConversation] = useState<NovaConversationTarget | null>(null);
+  const [pendingNovaExcerpt, setPendingNovaExcerpt] = useState<NovaExcerptTarget | null>(null);
   const [pendingCodexEntryId, setPendingCodexEntryId] = useState<number | null>(null);
   const [pendingAtlasTarget, setPendingAtlasTarget] = useState<{ mapId: number; markerId?: number } | null>(null);
   const [workshopSelection, setWorkshopSelection] = useState<{ projectId: number; target: WorkshopTarget } | null>(null);
@@ -115,6 +124,8 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     const commit = () => {
       setPendingChapterSearch(null);
       setPendingChapterResume(null);
+      setPendingNovaConversation(null);
+      setPendingNovaExcerpt(null);
       apply();
     };
     if (!leavesEditor || getActiveEditorChapterId() === null) {
@@ -167,18 +178,41 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     setPendingChapterSearch(current => current === target ? null : current);
   }, []);
 
-  const resumeChapter = useCallback((chapterId: number) => {
+  const resumeChapter = useCallback((chapterId: number, options?: { novaSessionId?: number }) => {
     if (projectId == null) return Promise.resolve(false);
     return navigate(viewMode === 'write' && chapterId !== activeChapterId, () => {
       const saved = readEditPosition(projectId, chapterId);
       setPendingHighlight(null);
       setPendingChapterResume(saved ? { projectId, chapterId, ...saved } : null);
+      if (options?.novaSessionId !== undefined) {
+        setPendingNovaConversation({ projectId, chapterId, sessionId: options.novaSessionId });
+      }
       setActiveChapterId(chapterId);
       setViewMode('write');
     });
   }, [activeChapterId, navigate, projectId, setActiveChapterId, viewMode]);
   const clearPendingChapterResume = useCallback((target: ChapterResumeTarget) => {
     setPendingChapterResume(current => current === target ? null : current);
+  }, []);
+  const clearPendingNovaConversation = useCallback((target: NovaConversationTarget) => {
+    setPendingNovaConversation(current => current === target ? null : current);
+  }, []);
+
+  const openNovaExcerpt = useCallback(async (chapterId: number, text: string) => {
+    if (projectId == null) return false;
+    const request = navigationRequest.current;
+    const chapter = await readChapter(chapterId);
+    if (chapter?.projectId !== projectId || navigationRequest.current !== request) return false;
+    return navigate(viewMode === 'write' && chapterId !== activeChapterId, () => {
+      setPendingHighlight(null);
+      setPendingNovaExcerpt({ projectId, chapterId, text });
+      setActiveChapterId(chapterId);
+      setViewMode('write');
+    });
+  }, [activeChapterId, navigate, projectId, setActiveChapterId, viewMode]);
+
+  const clearPendingNovaExcerpt = useCallback((target: NovaExcerptTarget) => {
+    setPendingNovaExcerpt(current => current === target ? null : current);
   }, []);
 
   const openCodexEntry = useCallback((entryId: number) => {
@@ -233,6 +267,8 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
         ++navigationRequest.current;
         setPendingChapterSearch(null);
         setPendingChapterResume(null);
+        setPendingNovaConversation(null);
+        setPendingNovaExcerpt(null);
         setWorkshopSelection(null);
         setViewMode('write');
       }
@@ -281,6 +317,11 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
       pendingChapterResume,
       resumeChapter,
       clearPendingChapterResume,
+      pendingNovaConversation,
+      clearPendingNovaConversation,
+      pendingNovaExcerpt,
+      openNovaExcerpt,
+      clearPendingNovaExcerpt,
       pendingCodexEntryId,
       openCodexEntry,
       clearPendingCodexEntry,

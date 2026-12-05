@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { db } from '@/src/db';
 import { changeChapters } from './chapterOperations';
 import { deleteAtlasMap, deleteCodexEntry, deleteProjectData } from './entityDeletion';
+import { readNovaChapterConversations, readNovaConversation, readNovaConversations } from './chatSessionOperations';
 
 beforeEach(async () => {
   for (const id of [1, 2]) {
@@ -27,7 +28,7 @@ afterAll(async () => { await db.delete(); });
 it('chapter deletion removes snapshots, preserves text and unlinks references without touching another project', async () => {
   const draft = { input: 'Tinjau bab', attachedChapterIds: [1], attachedCodexIds: [], revision: 'draft-1' };
   await db.chatSessions.update(1, { draft, messages: [{ role: 'user', content: 'Pertanyaan lama', timestamp: 1,
-    requestSnapshot: { chapterReferences: [{ title: 'Bab lama', text: 'Cuplikan lama' }] } }] });
+    requestSnapshot: { chapterReferences: [{ chapterId: 1, title: 'Bab lama', text: 'Cuplikan lama' }] } }] });
   await changeChapters(1, 'delete', 1);
   expect(await db.snapshots.get(1)).toBeUndefined();
   expect(await db.sceneEmbeddings.get('1')).toBeUndefined();
@@ -42,6 +43,27 @@ it('chapter deletion removes snapshots, preserves text and unlinks references wi
   expect((await db.chatSessions.get(2))!.chapterId).toBe(2);
   expect(await db.continuityTriage.where('projectId').equals(2).count()).toBe(1);
 });
+it('keeps deleted chapter conversations as Nova Editor archives, including legacy sessions', async () => {
+  const messages = [{ role: 'user' as const, content: 'Tinjau adegan', timestamp: 1 }];
+  const [legacyId, editorId, codexId, otherId] = await db.chatSessions.bulkAdd([
+    { projectId: 1, chapterId: 1, title: 'Chapter 1 Scribble', messages, lastMessageAt: 1 },
+    { projectId: 1, chapterId: 1, kind: 'scribble', title: 'Adegan pelabuhan', messages, lastMessageAt: 2 },
+    { projectId: 1, kind: 'scribble', title: 'Lore proyek', messages, lastMessageAt: 3 },
+    { projectId: 2, chapterId: 2, kind: 'scribble', title: 'Bab proyek lain', messages, lastMessageAt: 4 },
+  ], { allKeys: true });
+
+  await changeChapters(1, 'delete', 1);
+  const archives = await readNovaChapterConversations(1);
+  expect(archives.map(session => session.id)).toEqual([editorId, legacyId]);
+  for (const archive of archives) {
+    expect(archive).toMatchObject({ kind: 'scribble', archivedChapterTitle: 'Chapter', messages });
+    expect(archive.chapterId).toBeUndefined();
+  }
+  expect((await readNovaConversations({ projectId: 1 })).map(session => session.id)).toEqual([codexId]);
+  expect(await readNovaConversation({ projectId: 1 }, legacyId)).toBeUndefined();
+  expect((await readNovaChapterConversations(2)).map(session => session.id)).toEqual([otherId]);
+});
+
 it('map deletion removes owned markers and unlinks incoming portals', async () => {
   await deleteAtlasMap(1, 1);
   expect(await db.mapMarkers.get(1)).toBeUndefined();

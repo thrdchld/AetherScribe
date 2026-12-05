@@ -136,11 +136,11 @@ const backupSchemas = {
       message: text, chapterContext: text, chapterTitle: text, loreNames: array(text), timelineContext: text,
       workshopEvidenceStatus: choice('included', 'empty', 'unavailable'),
       workshopRecordedRelations: text,
-      chapterReferences: array(object({ title: text }, { text, status: choice('truncated', 'empty', 'limit', 'unavailable'), workshopAttachment: choice(true) })),
+      chapterReferences: array(object({ title: text }, { chapterId: id, text, status: choice('truncated', 'empty', 'limit', 'unavailable'), workshopAttachment: choice(true) })),
     }),
     sentContext: chatSentContext, continuationContext: chatSentContext,
   })), lastMessageAt: nonnegative }, {
-    chapterId: id, activeChapterId: id, mode: choice('prose-review', 'plot-check', 'brainstorm'), smartAutoEnabled: bool, maxOutputTokens: id,
+    chapterId: id, archivedChapterTitle: text, activeChapterId: id, mode: choice('prose-review', 'plot-check', 'brainstorm'), smartAutoEnabled: bool, maxOutputTokens: id,
     kind: choice('studio', 'scribble', 'workshop'), workshopKey: text,
     workshopDraft: object({ name: text, category: text, description: text, aliases: array(text), tags: array(text) }),
     workshopAutoFill: bool,
@@ -287,6 +287,12 @@ export function validateBackup(backup: unknown, scope?: BackupScope): asserts ba
     }
     for (const key of ['sourceId', 'targetId', 'codexId', 'payoffCodexId']) ref(row, key, codex, table);
     if (table === 'chatSessions') {
+      if (row.archivedChapterTitle !== undefined && (row.kind !== 'scribble' || row.chapterId !== undefined)) {
+        fail('chatSessions.archivedChapterTitle hanya berlaku untuk arsip bab Nova');
+      }
+      for (const message of row.messages) for (const { chapterId } of message.requestSnapshot?.chapterReferences ?? []) {
+        ref({ projectId: row.projectId, chapterId }, 'chapterId', chapters, 'chatSessions.messages.requestSnapshot.chapterReferences');
+      }
       for (const chapterId of row.draft?.attachedChapterIds ?? []) {
         ref({ projectId: row.projectId, chapterId }, 'chapterId', chapters, 'chatSessions.draft');
       }

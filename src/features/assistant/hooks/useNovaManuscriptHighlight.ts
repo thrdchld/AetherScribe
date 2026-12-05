@@ -1,9 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { getTextSerializersFromSchema, type Editor, type Range } from '@tiptap/core';
 import { NOVA_MANUSCRIPT_HIGHLIGHT, novaManuscriptHighlightKey } from '@/src/features/editor/extensions/NovaManuscriptHighlight';
 import { useToast } from '@/src/hooks/useToast';
 
-function locateManuscript(editor: Editor, manuscript: string): Range[] | undefined {
+function readManuscriptWithPositions(editor: Editor, legacySpacing = false) {
   const { doc } = editor.state;
   const serializers = getTextSerializersFromSchema(editor.schema);
   const range = { from: 0, to: doc.content.size };
@@ -17,23 +17,39 @@ function locateManuscript(editor: Editor, manuscript: string): Range[] | undefin
       ? serialize({ node, pos: position, parent, index, range })
       : node.text ?? '';
     if (part) {
+      const previous = segments.at(-1);
+      // Older snapshots can have a space at a formatting boundary between adjacent text nodes.
+      if (legacySpacing && node.isText && previous?.isText && previous.end === text.length &&
+        previous.position + previous.size === position) text += ' ';
       segments.push({ start: text.length, end: text.length + part.length, position, size: node.nodeSize, isText: node.isText });
       text += part;
     }
     if (serialize) return false;
   });
+  return { text, segments };
+}
 
-  const excerpt = /^\[CHAPTER EXCERPT\]\n([\s\S]*)\n\[END EXCERPT\]$/.exec(manuscript);
-  const parts = excerpt && !text.includes(manuscript) ? excerpt[1].split('\n\n[...]\n\n') : [manuscript];
+function findManuscriptRanges(
+  { text, segments }: ReturnType<typeof readManuscriptWithPositions>,
+  parts: string[],
+  chapterReference: boolean,
+): Range[] | 'ambiguous' | undefined {
   const ranges: Range[] = [];
   for (const excerptPart of parts) {
     // The editor adds ellipses when the active window omits surrounding text.
-    const part = text.includes(excerptPart)
-      ? excerptPart
-      : excerptPart.replace(/^\.\.\. | \.\.\.$/g, '');
-    const start = text.indexOf(part);
-    if (!part.trim() || start < 0 || text.indexOf(part, start + 1) >= 0) return;
-    const end = start + part.length;
+    const part = chapterReference
+      ? excerptPart.replace(/\n\[…\]$/, '').trim()
+      : text.includes(excerptPart) ? excerptPart : excerptPart.replace(/^\.\.\. | \.\.\.$/g, '');
+    if (!part.trim()) return;
+    // The chapter worker and TipTap serialize paragraph whitespace differently.
+    const escaped = part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(chapterReference ? escaped.replace(/\s+/g, '\\s+') : escaped, 'g');
+    const match = pattern.exec(text);
+    if (!match) return;
+    const start = match.index;
+    pattern.lastIndex = start + 1;
+    if (pattern.test(text)) return 'ambiguous';
+    const end = start + match[0].length;
     const first = segments.find(segment => segment.end > start);
     const last = segments.findLast(segment => segment.start < end);
     if (!first || !last) return;
@@ -43,6 +59,18 @@ function locateManuscript(editor: Editor, manuscript: string): Range[] | undefin
     ranges.push({ from, to });
   }
   return ranges;
+}
+
+function locateManuscript(editor: Editor, manuscript: string, chapterReference: boolean): Range[] | undefined {
+  const document = readManuscriptWithPositions(editor);
+  const source = chapterReference
+    ? manuscript.replace(/^\[BAB RUJUKAN: [\s\S]*?\]\n(?=\[CHAPTER EXCERPT\]\n)/, '')
+    : manuscript;
+  const excerpt = /^\[CHAPTER EXCERPT\]\n([\s\S]*)\n\[END EXCERPT\]$/.exec(source);
+  const parts = excerpt && !document.text.includes(source) ? excerpt[1].split('\n\n[...]\n\n') : [source];
+  const ranges = findManuscriptRanges(document, parts, chapterReference) ??
+    (chapterReference ? findManuscriptRanges(readManuscriptWithPositions(editor, true), parts, true) : undefined);
+  return ranges === 'ambiguous' ? undefined : ranges;
 }
 
 export function useNovaManuscriptHighlight(editor: Editor | null | undefined, chapterId?: number) {
@@ -56,9 +84,9 @@ export function useNovaManuscriptHighlight(editor: Editor | null | undefined, ch
     if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(novaManuscriptHighlightKey, []));
   }, [editor, chapterId]);
 
-  return (manuscript: string) => {
+  return useCallback((manuscript: string, chapterReference = false) => {
     if (!editor || editor.isDestroyed || chapterId === undefined) return;
-    const ranges = locateManuscript(editor, manuscript);
+    const ranges = locateManuscript(editor, manuscript, chapterReference);
     if (!ranges) {
       toast.info('Cuplikan ini sudah berubah atau lokasinya tidak bisa dipastikan di bab aktif.');
       return;
@@ -72,5 +100,5 @@ export function useNovaManuscriptHighlight(editor: Editor | null | undefined, ch
       timer.current = undefined;
       if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(novaManuscriptHighlightKey, []));
     }, 5000);
-  };
+  }, [editor, chapterId, toast]);
 }

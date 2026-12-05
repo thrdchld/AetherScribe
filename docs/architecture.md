@@ -211,6 +211,37 @@ Untuk menjaga antarmuka penulisan tetap mulus (60 FPS) tanpa terblokir (*zero UI
   Satu bab rujukan opsional memakai worker dan batas cuplikan Diskusi AI.
   Snapshot pertanyaan menyimpan rujukan untuk pengiriman ulang atau sambungan,
   dan penyusun prompt menambahkan rujukan setelah memilih cuplikan bab aktif.
+- Nova Editor dan Nova Codex memakai ID percakapan asal untuk menyimpan
+  pertanyaan, balasan, dan sambungan. Saat panel tetap terpasang, perpindahan
+  sesi membiarkan permintaan sesi sebelumnya selesai. Panel menyimpan ID
+  percakapan yang terakhir dibuka dalam preferensi lokal per bab atau
+  proyek. Jika ID itu sudah tidak tersedia, Nova membuka sesi dengan
+  aktivitas terbaru dalam lingkup yang sama.
+- Saat Web Locks tersedia, Nova memakai satu kunci per sesi untuk
+  pengiriman, percobaan ulang, dan sambungan lintas tab. Setiap penyimpanan
+  Nova juga membandingkan versi pesan berbasis `lastMessageAt` dalam
+  transaksi IndexedDB. Pemeriksaan itu melindungi riwayat ketika kunci
+  lintas tab tidak tersedia.
+- Panel bersama Nova meneruskan relasi proyek ke penyusun konteks AI yang
+  juga menerima entri Codex dan aturan Buku Cerita. Nova Codex memakai
+  penyimpanan catatan konteks percakapan yang sama untuk menampilkan sumber
+  saat proxy menerima permintaan. Ekspansi `@` tersimpan pada balasan saat
+  teks pertanyaan yang dikirim berubah karena penyertaan rujukan.
+- Nova Codex menyiapkan satu cuplikan bab opsional melalui worker yang sama
+  dengan pemilih bab Nova Editor. Snapshot menyimpan ID bab dan teks yang
+  dikirim. Editor memeriksa target bab dan mencari cuplikan yang masih unik
+  sebelum memberi dekorasi sementara.
+- Penyusun cuplikan melepas format sebaris tanpa menyisipkan spasi pada
+  batas format. Untuk cuplikan lama, sorotan juga bisa mencocokkan spasi
+  tambahan pada batas format yang masih ada di editor.
+- Riwayat lintas bab Nova Editor membaca sesi bab dari proyek aktif dan
+  memakai metadata bab untuk judul sumber. Pratinjau pesan tetap di panel
+  tanpa berpindah bab. Tindakan **Lanjutkan di [nama bab]** menyimpan edit
+  tertunda dan menyiapkan ID sesi dalam target navigasi. Nova memakai
+  target tersebut saat panel di bab tujuan siap dibuka.
+- Saat bab dihapus, transaksi menyimpan judul bab asal pada sesi Nova
+  Editor sebelum melepas ID bab. **Semua bab** menyertakan sesi tersebut
+  sebagai arsip yang dapat dibaca.
 - Diskusi AI tetap terpasang setelah dibuka pada proyek aktif, sehingga stream
   dan penyimpanan tetap berjalan saat panel disembunyikan. Di Diskusi AI,
   buffer, status, dan kunci pembatalan masing-masing memakai ID sesi asal.

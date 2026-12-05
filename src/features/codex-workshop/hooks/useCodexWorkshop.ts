@@ -25,7 +25,7 @@ import type { useWorkshopEvidence } from '@/src/features/codex-workshop/hooks/us
 import { prepareWorkshopReferences, type WorkshopReference } from '@/src/features/codex-workshop/workshopReferences';
 
 // Lock registry untuk mencegah pembuatan sesi Lokakarya ganda saat StrictMode
-// me-mount efek dua kali (selaras dgn pola scribbleLocks di useScribbleAssistantPanel).
+// me-mount efek dua kali.
 const workshopLocks = new Map<string, Promise<{
   id: number;
   messages: ChatMessage[];

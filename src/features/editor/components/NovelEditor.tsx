@@ -45,6 +45,7 @@ import { EditorActivityRail } from '@/src/features/editor/components/EditorActiv
 import { OpenFailure } from '@/src/components/common/OpenFailure';
 import { SearchReplaceBar } from '@/src/features/editor/components/SearchReplaceBar';
 import { chapterSearchHighlightKey, getChapterSearchRange } from '@/src/features/editor/extensions/ChapterSearchHighlight';
+import { useNovaManuscriptHighlight } from '@/src/features/assistant/hooks/useNovaManuscriptHighlight';
 import type { Chapter } from '@/src/types';
 
 const CalendarEventModal = React.lazy(() => import('@/src/features/timeline/components/CalendarEventModal')
@@ -187,7 +188,9 @@ function NovelEditorInner({ chapterId, projectId, chapter, editor, bindings }: N
   const {
     pendingHighlight, clearPendingHighlight, pendingChapterSearch, clearPendingChapterSearch,
     pendingChapterResume, clearPendingChapterResume,
+    pendingNovaExcerpt, clearPendingNovaExcerpt,
   } = useNavigation();
+  const highlightNovaExcerpt = useNovaManuscriptHighlight(editor, chapterId);
   const { setActivePanel } = useEditorPanel();
   const { toast } = useToast();
   const [focusCommentId, setFocusCommentId] = useState<string | null>(null);
@@ -361,6 +364,13 @@ function NovelEditorInner({ chapterId, projectId, chapter, editor, bindings }: N
     }, 5000);
     chapterSearchEffect.current = { frame, timer };
   }, [pendingChapterSearch, clearPendingChapterSearch, projectId, chapterId, editor, isLoading, toast]);
+
+  useEffect(() => {
+    const target = pendingNovaExcerpt;
+    if (!target || target.projectId !== projectId || target.chapterId !== chapterId || isLoading) return;
+    clearPendingNovaExcerpt(target);
+    highlightNovaExcerpt(target.text, true);
+  }, [pendingNovaExcerpt, clearPendingNovaExcerpt, projectId, chapterId, isLoading, highlightNovaExcerpt]);
 
   useEffect(() => {
     const target = pendingChapterResume;

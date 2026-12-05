@@ -1,18 +1,18 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { addChatSession, updateChatSession } from '@/src/services/chatSessionOperations';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { sessionOutput } from '@/src/lib/chatOutputLimit';
 import { readChapterList } from '@/src/services/chapterQueries';
+import { NOVA_CODEX_WELCOME } from '@/src/services/chatSessionOperations';
 import { prepareChapterReferences } from '@/src/features/assistant/hooks/useAssistantChunkEngine';
-import { db } from '@/src/db';
 import { getActiveWindowText } from '@/src/lib/editorUtils';
 import { useAvailableProviders } from '@/src/hooks/useAvailableProviders';
 import { useChatSession } from '@/src/hooks/useChatSession';
 import { useToast } from '@/src/hooks/useToast';
 import { useNavigation } from '@/src/contexts/NavigationContext';
 import { Editor } from '@tiptap/core';
-import { ChatMessage, CodexEntry, StoryBibleRule } from '@/src/types';
+import { CodexEntry, StoryBibleRule } from '@/src/types';
 import { useMentionAutocomplete } from '@/src/hooks/useMentionAutocomplete';
+import { useNovaConversations } from '@/src/features/assistant/hooks/useNovaConversations';
 
 interface UseScribbleAssistantPanelProps {
   projectId: number;
@@ -24,9 +24,6 @@ interface UseScribbleAssistantPanelProps {
   relationships?: import('@/src/types').Relationship[];
   editor?: Editor | null;
 }
-
-// Memory cache lock registry to prevent double-inserting scribble sessions when React 19's StrictMode double-mounts effects concurrently.
-const scribbleLocks = new Map<string, Promise<number>>();
 
 export function useScribbleAssistantPanel({
   projectId,
@@ -47,24 +44,30 @@ export function useScribbleAssistantPanel({
     canUseSelectedProvider
   } = useAvailableProviders();
 
-  const sessionKey = JSON.stringify([projectId, chapterId]);
-  const [loadedSession, setLoadedSession] = useState<{ key: string; id: number }>();
-  const sessionId = loadedSession?.key === sessionKey ? loadedSession.id : null;
+  const { session, messages: savedMessages, saveMessages, runConversationTurn, createConversation, selectConversation, deleteConversation } =
+    useNovaConversations(projectId, chapterId);
+  const initialMessages = useMemo(() => viewMode === 'codex'
+    ? savedMessages?.map(message => message.isWelcome ? { ...message, content: NOVA_CODEX_WELCOME } : message)
+    : savedMessages, [savedMessages, viewMode]);
+  const sessionId = session?.id ?? null;
+  const supportsChapterReferences = viewMode === 'codex' || (viewMode === 'write' && chapterId !== undefined);
 
   const chapters = useLiveQuery(
-    () => viewMode === 'write' && chapterId !== undefined ? readChapterList(projectId) : [],
-    [projectId, chapterId, viewMode],
+    () => supportsChapterReferences ? readChapterList(projectId) : [],
+    [projectId, supportsChapterReferences],
   );
-  const [reference, setReference] = useState<{ sessionKey: string; id: number }>();
-  const referenceChapterId = reference?.sessionKey === sessionKey ? reference.id : undefined;
+  const [references, setReferences] = useState<Partial<Record<number, { chapterId: number }>>>({});
+  const reference = sessionId === null ? undefined : references[sessionId];
+  const referenceChapterId = reference?.chapterId;
   const referenceChapters = chapters?.filter(chapter => chapter.id !== chapterId) ?? [];
 
-  const outputLimit = useLiveQuery(async () => sessionId ? (await db.chatSessions.get(sessionId))?.maxOutputTokens : undefined, [sessionId]);
+  const outputLimit = session?.maxOutputTokens;
 
   const {
     messages,
-    setMessages,
     isLoading,
+    pendingSessionIds,
+    discardSession,
     sendMessage,
     continueReply,
     stop,
@@ -77,89 +80,26 @@ export function useScribbleAssistantPanel({
     relationships,
     provider: selectedProvider,
     sessionId,
+    initialMessages,
+    keepRunningOnSessionChange: true,
+    captureRequestContext: false,
+    preservePartialOnError: false,
     showInlineErrors: true,
-    captureSentContext: viewMode === 'write',
+    captureSentContext: viewMode === 'write' || viewMode === 'codex',
     maxTokens: sessionOutput(outputLimit),
-    onMessageAdded: async (newMessages, activeId) => {
-      if (activeId) {
-        await updateChatSession(activeId, {
-          messages: newMessages,
-          lastMessageAt: Date.now()
-        });
-      }
-    }
+    onMessageAdded: (newMessages, activeId) => activeId ? saveMessages(activeId, newMessages) : undefined,
   });
 
-  // Load or create session based on chapterId & projectId
-  useEffect(() => {
-    let isSubscribed = true;
-    if (!projectId) return;
-
-    const loadSession = async () => {
-      const key = sessionKey;
-      
-      let sessionPromise = scribbleLocks.get(key);
-      if (!sessionPromise) {
-        sessionPromise = (async () => {
-          const session = await db.chatSessions
-            .where('projectId').equals(projectId)
-            .and(s => s.chapterId === chapterId &&
-              (s.kind === 'scribble' || (s.kind === undefined && /Scribble$/.test(s.title))))
-            .first();
-
-          if (session && session.id) {
-            return session.id;
-          } else {
-            const welcomeMsg: ChatMessage = { 
-              id: '1', 
-              role: 'model', 
-              content: 'Halo! Saya Scribble Assistant. Saya memantau draf Anda secara real-time untuk membantu detail lore atau brainstorming cepat di sini.',
-              isWelcome: true,
-              timestamp: Date.now()
-            };
-
-            const newId = await addChatSession({
-              projectId,
-              chapterId,
-              title: chapterId ? `Chapter ${chapterId} Scribble` : 'Global Scribble',
-              lastMessageAt: Date.now(),
-              messages: [welcomeMsg],
-              kind: 'scribble'
-            });
-            
-            return newId;
-          }
-        })().finally(() => { scribbleLocks.delete(key); });
-        scribbleLocks.set(key, sessionPromise);
-      }
-
-      try {
-        const id = await sessionPromise;
-        const session = await db.chatSessions.get(id);
-        if (isSubscribed && session) {
-          setMessages(session.messages);
-          setLoadedSession({ key, id });
-        }
-      } catch (err) {
-        console.error('Failed to load/create scribble session:', err);
-      }
-    };
-
-    loadSession();
-
-    return () => {
-      isSubscribed = false;
-    };
-  }, [projectId, chapterId, sessionKey, setMessages]);
-
-  const [input, setInput] = useState('');
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Partial<Record<number, string>>>({});
+  const input = sessionId === null ? '' : drafts[sessionId] ?? '';
+  const setInput = (text: string) => {
+    if (sessionId !== null) setDrafts(current => ({ ...current, [sessionId]: text }));
+  };
 
   const mentionState = useMentionAutocomplete(codexEntries, bibleRules);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const hasReceivedReply = messages.some(m => m.role === 'model' && !m.isWelcome);
 
@@ -168,30 +108,13 @@ export function useScribbleAssistantPanel({
   const canRetry = !isLoading && lastMessage?.role === 'model' && failedReply && messages.at(-2)?.role === 'user';
   const canRegenerate = !isLoading && lastMessage?.role === 'model' && !lastMessage.isWelcome && !failedReply;
 
-  useEffect(() => {
-    return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    };
-  }, []);
-
-  const handleCopy = async (id: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedId(id);
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      timeoutRef.current = setTimeout(() => setCopiedId(null), 2000);
-    } catch (err) {
-      console.error('Failed to copy text: ', err);
-    }
-  };
-
   const suggestedPrompts = useMemo(() => {
     switch (viewMode) {
       case 'codex':
         return [
-          "Bantu kembangkan latar belakang karakter ini",
-          "Berikan ide konflik untuk entri ini",
-          "Apa rahasia yang mungkin disembunyikan?"
+          'Apa hubungan [tokoh pertama] dengan [tokoh kedua]?',
+          'Apa yang diketahui tentang [nama lokasi]?',
+          'Apa tujuan [nama faksi]?'
         ];
       case 'outline':
         return [
@@ -222,25 +145,11 @@ export function useScribbleAssistantPanel({
   const { toast } = useToast();
   const { setViewMode } = useNavigation();
 
-  const handleClear = async () => {
-    if (!sessionId || isLoading) return;
-    const welcomeMsg: ChatMessage = { 
-      id: Date.now().toString(), 
-      role: 'model', 
-      content: 'Halo! Saya Scribble Assistant. Saya memantau draf Anda secara real-time untuk membantu detail lore atau brainstorming cepat di sini.',
-      isWelcome: true,
-      timestamp: Date.now()
-    };
-    
-    try {
-      await updateChatSession(sessionId, {
-        messages: [welcomeMsg],
-        lastMessageAt: Date.now()
-      });
-      setMessages([welcomeMsg]);
-    } catch {
-      toast.error('Riwayat Nova Assistant gagal dihapus.');
-    }
+  const handleDelete = async (id: number) => {
+    discardSession(id);
+    await deleteConversation(id);
+    setDrafts(current => ({ ...current, [id]: undefined }));
+    setReferences(current => ({ ...current, [id]: undefined }));
   };
 
   // Jendela teks di sekitar kursor (atau awal draf) sebagai konteks dinamis untuk AI.
@@ -275,23 +184,27 @@ export function useScribbleAssistantPanel({
     if (!sessionId || !textToSend.trim() || isLoading || !canUseSelectedProvider()) return;
 
     const focusedContext = computeFocusedContext();
-    if (!textToProcess && referenceChapterId === undefined) setInput('');
-
     try {
-      await sendMessage(textToSend, focusedContext, referenceChapterId === undefined ? undefined : {
-        prepare: async signal => ({
-          chapterId,
-          snapshot: {
-            chapterContext: focusedContext,
-            chapterTitle: chapters?.find(chapter => chapter.id === chapterId)?.title.trim() || 'Bab aktif',
-            chapterReferences: await prepareChapterReferences(textToSend, projectId, [referenceChapterId], codexEntries, signal),
-          },
-        }),
-        saveQuestion: async messages => {
-          await updateChatSession(sessionId, { messages, lastMessageAt: Date.now() });
-          setReference(current => current === reference ? undefined : current);
-          if (!textToProcess) setInput(current => current === textToSend ? '' : current);
+      await runConversationTurn(() => sendMessage(textToSend, focusedContext, referenceChapterId === undefined ? undefined : {
+        prepare: async signal => {
+          const excerpts = await prepareChapterReferences(textToSend, projectId, [referenceChapterId], codexEntries, signal);
+          return {
+            chapterId,
+            snapshot: {
+              chapterContext: focusedContext,
+              ...(chapterId !== undefined && {
+                chapterTitle: chapters?.find(chapter => chapter.id === chapterId)?.title.trim() || 'Bab aktif',
+              }),
+              chapterReferences: viewMode === 'codex' ? excerpts.map(excerpt =>
+                excerpt.text ? { ...excerpt, chapterId: referenceChapterId } : excerpt) : excerpts,
+            },
+          };
         },
+        saveQuestion: messages => saveMessages(sessionId, messages),
+      }), () => {
+        if (reference) setReferences(current => current[sessionId] === reference ? { ...current, [sessionId]: undefined } : current);
+        if (!textToProcess) setDrafts(current => current[sessionId] === textToSend
+          ? { ...current, [sessionId]: undefined } : current);
       });
     } catch (err: any) {
       reportError(err);
@@ -301,7 +214,8 @@ export function useScribbleAssistantPanel({
   const handleContinue = async (index: number) => {
     if (!sessionId || isLoading || !canUseSelectedProvider()) return;
     try {
-      await continueReply(index, computeFocusedContext());
+      const focusedContext = computeFocusedContext();
+      await runConversationTurn(() => continueReply(index, focusedContext));
     } catch (error) {
       reportError(error);
     }
@@ -310,7 +224,8 @@ export function useScribbleAssistantPanel({
   const handleRegenerate = async () => {
     if (!sessionId || isLoading || !canUseSelectedProvider()) return;
     try {
-      await regenerate(computeFocusedContext());
+      const focusedContext = computeFocusedContext();
+      await runConversationTurn(() => regenerate(focusedContext));
     } catch (err: any) {
       reportError(err);
     }
@@ -320,6 +235,10 @@ export function useScribbleAssistantPanel({
 
   return {
     sessionId,
+    createConversation,
+    selectConversation,
+    pendingSessionIds,
+    handleDelete,
     outputLimit,
     availableProviders,
     selectedProvider,
@@ -332,8 +251,9 @@ export function useScribbleAssistantPanel({
     setInput,
     referenceChapters,
     referenceChapterId,
-    setReferenceChapterId: (id?: number) => setReference(id === undefined ? undefined : { sessionKey, id }),
-    copiedId,
+    setReferenceChapterId: (id?: number) => {
+      if (sessionId !== null) setReferences(current => ({ ...current, [sessionId]: id === undefined ? undefined : { chapterId: id } }));
+    },
     mentionState,
     messagesEndRef,
     inputRef,
@@ -341,8 +261,6 @@ export function useScribbleAssistantPanel({
     canRetry,
     canRegenerate,
     suggestedPrompts,
-    handleCopy,
-    handleClear,
     handleSend,
     handleContinue,
     handleRegenerate,

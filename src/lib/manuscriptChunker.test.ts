@@ -7,6 +7,11 @@ describe('htmlToPlainText', () => {
     expect(out).toBe('Halo dunia\nBaris dua');
   });
 
+  it('preserves punctuation and word boundaries across inline formatting', () => {
+    const html = '<p><em>Tunggu</em>, kata <strong>Aruna</strong>.</p><p>Pe<strong>njaga</strong> tiba.<br>Ia <span title="panjang > pendek">berhenti</span>.</p>';
+    expect(htmlToPlainText(html)).toBe('Tunggu, kata Aruna.\nPenjaga tiba.\nIa berhenti.');
+  });
+
   it('decodes common and numeric entities', () => {
     expect(htmlToPlainText('<p>Ratu&nbsp;&amp;&nbsp;Raja</p>')).toBe('Ratu & Raja');
     expect(htmlToPlainText('<p>caf&#233;</p>')).toBe('café');

@@ -3,10 +3,12 @@ import { assertWriteId } from './writeIntegrity';
 import { PROJECT_DELETE_TABLES, TABLE_CATALOG } from '@/src/lib/tableCatalog';
 import { detachWorkshopEntry, parseWorkshopEntryKey } from '@/src/lib/workshopReference';
 import { routePoints } from '@/src/lib/atlasRoutePoints';
+import { mapChatChapterReferences } from '@/src/lib/chatChapterReferences';
+import { isNovaConversation } from '@/src/services/chatSessionOperations';
 
 export const domainTables = () => PROJECT_DELETE_TABLES.map(name => db[name]);
 
-async function removeChapterReferences(chapterIds: number[]) {
+async function removeChapterReferences(chapterIds: number[], deletedChapter?: { projectId: number; title: string }) {
   if (!chapterIds.length) return;
   const targets = new Set(chapterIds);
   const pointsToTarget = (id?: number) => id !== undefined && targets.has(id);
@@ -14,10 +16,18 @@ async function removeChapterReferences(chapterIds: number[]) {
   await db.sceneEmbeddings.where('chapterId').anyOf(chapterIds).delete();
   await db.timeline.filter(r => pointsToTarget(r.chapterId)).modify(r => { delete r.chapterId; });
   await db.chatSessions.filter(r => pointsToTarget(r.chapterId) || pointsToTarget(r.activeChapterId) ||
+    r.messages.some(message => message.requestSnapshot?.chapterReferences?.some(ref => pointsToTarget(ref.chapterId))) ||
     r.draft?.attachedChapterIds?.some(pointsToTarget) === true ||
     r.draft?.workshopReferences?.some(ref => ref.kind !== 'codex' && pointsToTarget(ref.kind === 'quote' ? ref.chapterId : ref.id)) === true).modify(r => {
-    if (pointsToTarget(r.chapterId)) delete r.chapterId;
+    if (pointsToTarget(r.chapterId)) {
+      if (isNovaConversation(r)) {
+        r.kind = 'scribble';
+        r.archivedChapterTitle = (deletedChapter?.projectId === r.projectId && deletedChapter.title.trim()) || 'Bab tanpa judul';
+      }
+      delete r.chapterId;
+    }
     if (pointsToTarget(r.activeChapterId)) delete r.activeChapterId;
+    r.messages = mapChatChapterReferences(r.messages, id => targets.has(id) ? undefined : id);
     if (r.draft?.attachedChapterIds?.some(pointsToTarget)) {
       r.draft.attachedChapterIds = r.draft.attachedChapterIds.filter(id => !targets.has(id));
     }
@@ -29,11 +39,11 @@ async function removeChapterReferences(chapterIds: number[]) {
 
 /** Dipanggil di transaksi penghapusan bab. */
 export async function removeChapterRelations(projectId: number, chapterId: number) {
-  await removeChapterReferences([chapterId]);
+  const chapter = await db.chapters.get(chapterId);
+  await removeChapterReferences([chapterId], chapter);
   await db.novelNotes.where('projectId').equals(projectId)
     .filter(note => note.chapterIds.includes(chapterId))
     .modify(note => { note.chapterIds = note.chapterIds.filter(id => id !== chapterId); });
-  const chapter = await db.chapters.get(chapterId);
   await db.codex.where('projectId').equals(projectId)
     .filter(entry => entry.details?.some(detail => detail.revisions?.some(revision => revision.chapterId === chapterId)) === true)
     .modify(entry => {

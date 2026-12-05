@@ -28,7 +28,7 @@ export interface ManuscriptChunk {
 }
 
 const BLOCK_TAG_RE = /<\/(?:p|div|h[1-6]|li|blockquote|pre)>|<br\s*\/?>|<hr\s*\/?>/gi;
-const TAG_RE = /<[^>]*>/g;
+const TAG_RE = /<!--[\s\S]*?-->|<(?:[^<>"']|"[^"]*"|'[^']*')*>/g;
 
 const ENTITIES: Record<string, string> = {
   '&nbsp;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>',
@@ -42,7 +42,7 @@ const ENTITIES: Record<string, string> = {
  */
 export function htmlToPlainText(html: string): string {
   if (!html) return '';
-  let text = html.replace(BLOCK_TAG_RE, '\n').replace(TAG_RE, ' ');
+  let text = html.replace(BLOCK_TAG_RE, '\n').replace(TAG_RE, '');
   text = text.replace(/&#(\d+);/g, (_, code) => {
     const n = Number(code);
     return Number.isFinite(n) ? String.fromCodePoint(n) : _;

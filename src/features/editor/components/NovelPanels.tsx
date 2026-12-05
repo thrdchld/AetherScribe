@@ -8,7 +8,7 @@ import { useDesktopEditor } from '@/src/features/editor/hooks/useDesktopEditor';
 import { ChapterPlan } from '@/src/features/chapters/components/ChapterPlan';
 import { NovelNotesPanel } from '@/src/features/editor/components/NovelNotesPanel';
 import { ChapterCodexPanel } from '@/src/features/editor/components/ChapterCodexPanel';
-import type { CodexEntry } from '@/src/types';
+import type { CodexEntry, Relationship } from '@/src/types';
 import { Editor } from '@tiptap/core';
 import { motion, AnimatePresence } from 'motion/react';
 import { Loader2, X } from 'lucide-react';
@@ -33,7 +33,7 @@ interface NovelPanelsProps {
   codexCategories: CategoryDef[];
   bibleRules: any[];
   planPoints?: string[];
-  relationships?: any[];
+  relationships?: Relationship[];
   focusCommentId?: string | null;
   onFocusCommentConsumed?: () => void;
 }

@@ -1,7 +1,9 @@
 import { db } from '@/src/db';
 import { addOwned, patchOwned, requireProjectReference, requireRow } from './writeIntegrity';
-import type { ChatSession, ChatSessionDraft } from '@/src/types';
+import type { ChatMessage, ChatSession, ChatSessionDraft } from '@/src/types';
 import { parseWorkshopEntryKey, workshopEntryKey } from '@/src/lib/workshopReference';
+import { stripLoreTags } from '@/src/lib/loreUtils';
+import { mapChatChapterReferences } from '@/src/lib/chatChapterReferences';
 
 function canonicalizeWorkshopKey<T extends Pick<ChatSession, 'workshopKey'>>(input: T): T {
   const entryId = parseWorkshopEntryKey(input.workshopKey);
@@ -31,6 +33,125 @@ export async function addChatSession(session: Omit<ChatSession, 'id'>) {
 
 export async function updateChatSession(id: number, changes: Partial<Omit<ChatSession, 'id' | 'projectId'>>) {
   return patchOwned(db.chatSessions, id, canonicalizeWorkshopKey(changes), [db.chapters, db.codex], validateSessionRefs);
+}
+
+export type NovaConversationScope = Pick<ChatSession, 'projectId' | 'chapterId'>;
+
+export function isNovaConversation(session: ChatSession) {
+  return session.kind === 'scribble' || (session.kind === undefined && /Scribble$/.test(session.title));
+}
+
+function belongsToNovaScope(session: ChatSession, { projectId, chapterId }: NovaConversationScope) {
+  return session.projectId === projectId && session.chapterId === chapterId &&
+    session.archivedChapterTitle === undefined && isNovaConversation(session);
+}
+
+function newestNovaFirst(a: ChatSession, b: ChatSession) {
+  return b.lastMessageAt - a.lastMessageAt || (b.id ?? 0) - (a.id ?? 0);
+}
+
+export async function readNovaConversations(scope: NovaConversationScope) {
+  const byScope = scope.chapterId === undefined
+    ? db.chatSessions.where('projectId').equals(scope.projectId)
+    : db.chatSessions.where('chapterId').equals(scope.chapterId);
+  const sessions = await byScope.and(session => belongsToNovaScope(session, scope)).toArray();
+  return sessions.sort(newestNovaFirst);
+}
+
+export async function readNovaChapterConversations(projectId: number) {
+  const sessions = await db.chatSessions.where('projectId').equals(projectId)
+    .and(session => isNovaConversation(session) &&
+      (session.chapterId !== undefined || session.archivedChapterTitle !== undefined)).toArray();
+  return sessions.sort(newestNovaFirst);
+}
+
+export async function readNovaConversation(scope: NovaConversationScope, id: number) {
+  const session = await db.chatSessions.get(id);
+  return session && belongsToNovaScope(session, scope) ? session : undefined;
+}
+
+function firstNovaQuestion(messages: ChatMessage[]) {
+  const question = messages.find(message => message.role === 'user' && message.content.trim());
+  return question && stripLoreTags(question.content).trim().replace(/\s+/g, ' ');
+}
+
+function novaQuestionTitle(question: string) {
+  return question.length > 56 ? `${question.slice(0, 56).trimEnd()}…` : question;
+}
+
+export function novaConversationTitle(session: ChatSession) {
+  if (!/Scribble$/.test(session.title)) return session.title;
+  const question = firstNovaQuestion(session.messages);
+  return question ? novaQuestionTitle(question) : 'Percakapan baru';
+}
+
+export const NOVA_CODEX_WELCOME = 'Halo! Saya Nova. Kamu bisa bertanya tentang tokoh, lokasi, faksi, atau relasi di Codex proyek ini. Sebut nama dalam pertanyaan atau ketik @ untuk memilih rujukan.';
+
+function novaWelcomeMessage(chapterId?: number): ChatMessage {
+  const timestamp = Date.now();
+  return {
+    id: `welcome-${timestamp}`,
+    role: 'model',
+    content: chapterId === undefined ? NOVA_CODEX_WELCOME
+      : 'Halo! Saya Scribble Assistant. Saya memantau draf Anda secara real-time untuk membantu detail lore atau brainstorming cepat di sini.',
+    isWelcome: true,
+    timestamp,
+  };
+}
+
+export function createNovaConversation(scope: NovaConversationScope) {
+  const welcome = novaWelcomeMessage(scope.chapterId);
+  return addChatSession({
+    ...scope,
+    kind: 'scribble',
+    title: 'Percakapan baru',
+    messages: [welcome],
+    lastMessageAt: welcome.timestamp,
+  });
+}
+
+export function ensureNovaConversation(scope: NovaConversationScope) {
+  return db.transaction('rw', [db.chatSessions, db.projects, db.chapters, db.codex], async () => {
+    const [latest] = await readNovaConversations(scope);
+    return latest?.id ?? createNovaConversation(scope);
+  });
+}
+
+export async function requireNovaConversationRevision(scope: NovaConversationScope, id: number, expectedLastMessageAt: number) {
+  const session = await readNovaConversation(scope, id);
+  if (!session) throw new Error('Percakapan Nova ini sudah tidak tersedia.');
+  if (session.lastMessageAt !== expectedLastMessageAt) {
+    throw new Error('Percakapan Nova berubah di tab lain. Periksa pesan terbaru sebelum mencoba lagi.');
+  }
+  return session;
+}
+
+export function saveNovaMessages(scope: NovaConversationScope, id: number, messages: ChatMessage[], expectedLastMessageAt: number) {
+  return db.transaction('rw', [db.chatSessions, db.chapters, db.codex], async () => {
+    const session = await requireNovaConversationRevision(scope, id, expectedLastMessageAt);
+    const chapterIds = new Set(messages.flatMap(message =>
+      message.requestSnapshot?.chapterReferences?.flatMap(reference =>
+        reference.chapterId === undefined ? [] : [reference.chapterId]) ?? []));
+    const ownedIds = new Set(chapterIds.size
+      ? await db.chapters.where('projectId').equals(scope.projectId).primaryKeys()
+      : []);
+    // A chapter can be deleted between sending the question and saving the streamed reply.
+    const savedMessages = chapterIds.size ? mapChatChapterReferences(messages, id => ownedIds.has(id) ? id : undefined) : messages;
+    const lastMessageAt = Math.max(Date.now(), session.lastMessageAt + 1);
+    const firstQuestion = !firstNovaQuestion(session.messages) && firstNovaQuestion(messages);
+    await updateChatSession(id, {
+      messages: savedMessages, lastMessageAt,
+      ...(firstQuestion && { kind: 'scribble', title: novaQuestionTitle(firstQuestion) }),
+    });
+    return { lastMessageAt, messages: savedMessages };
+  });
+}
+
+export function deleteNovaConversation(scope: NovaConversationScope, id: number) {
+  return db.transaction('rw', db.chatSessions, async () => {
+    if (!await readNovaConversation(scope, id)) throw new Error('Percakapan Nova ini sudah tidak tersedia.');
+    await deleteChatSession(id);
+  });
 }
 
 export function saveStudioQuestion(

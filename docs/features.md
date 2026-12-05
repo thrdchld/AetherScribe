@@ -706,11 +706,59 @@ Tinjau judul bab dan kutipan untuk setiap usulan. Sunting usulan bila perlu, cen
 Di panel Snippet, tombol **Opsi** pada setiap kartu selalu terlihat dan
 menyediakan aksi **Ubah** dan **Hapus**.
 
-Nova Assistant di sidebar editor menyimpan riwayat percakapan per bab di IndexedDB. Saat panel dibuka kembali, pesan dimuat dari sesi Scribble bab tersebut. Gunakan tombol Atur panjang jawaban di header Nova untuk memilih batas per sesi. Balasan yang mencapai batas dapat disambung di pesan yang sama.
+Gunakan **Percakapan baru** untuk memulai topik lain dan **Riwayat** untuk
+membuka kembali topik sebelumnya. Nova Editor menampilkan percakapan bab
+aktif, sedangkan Nova Codex menampilkan percakapan Codex proyek aktif.
+Judul diambil dari pertanyaan pertama. Saat panel dibuka kembali, Nova
+memilih percakapan yang terakhir dibuka di bab atau proyek tersebut. Untuk
+menghapus satu percakapan, buka menu opsinya di **Riwayat**, pilih
+**Hapus percakapan**, lalu konfirmasi.
 
-Tombol **?** di header Nova menjelaskan penggunaan konteks dan pintasan kolom pesan. Ketik `@` di awal pesan atau setelah spasi, lalu pilih entri Codex atau aturan Buku Cerita untuk merujuknya dalam pertanyaan.
+Saat browser mendukung kunci lintas tab, Nova memberi tahu jika
+percakapan yang sama masih dijawab di tab lain. Pertanyaan yang kamu
+ketik tetap ada di kolom pesan untuk dikirim setelah balasan selesai.
 
-Di bawah balasan baru, buka **Konteks permintaan** untuk melihat naskah dan sumber lain yang dikirim. Buka **Naskah · Cuplikan bab**, lalu pilih **Sorot di editor** untuk menggulir ke cuplikan dan menyorotnya sementara tanpa memindahkan kursor. Jika cuplikan sudah berubah atau muncul lebih dari sekali, teks yang dikirim tetap bisa dibaca di panel.
+Di Nova Editor, **Riwayat** terbuka pada **Bab ini**. Pilih **Semua bab**
+untuk melihat percakapan Nova Editor dari bab lain dalam proyek aktif.
+Pencarian mencakup judul dan isi pesan. Klik percakapan dari bab lain
+untuk membacanya sambil mempertahankan bab dan posisi edit saat ini.
+Pilih **Lanjutkan di [nama bab]** untuk membuka bab asal beserta
+percakapannya sebelum mengirim pertanyaan berikutnya.
+
+Saat bab dihapus, obrolan Nova Editor tetap bisa dibaca melalui
+**Riwayat → Semua bab** dengan label **Bab dihapus** dan judul bab asal.
+
+Nova Editor dan Nova Codex dapat memakai relasi yang tersimpan di graf
+proyek. Misalnya, tanyakan hubungan dua tokoh dengan menyebut kedua nama.
+Relasi yang dikirim mengikuti pengaturan dan pemilihan konteks AI.
+
+Gunakan **Atur panjang jawaban** di header Nova untuk memilih batas per
+sesi. Balasan yang mencapai batas dapat disambung di pesan yang sama.
+
+Tombol **? Cara kerja Nova** di kedua panel menjelaskan penggunaan konteks
+dan pintasan kolom pesan. Di Nova Codex, sebut nama tokoh, lokasi, atau
+faksi dalam pertanyaan. Ketik `@` di awal pesan atau setelah spasi untuk
+memilih entri Codex atau aturan Buku Cerita secara eksplisit. Klik contoh
+pertanyaan untuk mengisinya ke kolom pesan, lalu ganti nama contoh sebelum
+mengirim.
+
+Di bawah balasan baru Nova Editor dan Nova Codex, buka **Konteks permintaan**
+untuk melihat model dan sumber yang dikirim. Bagian **Codex** dan **Relasi**
+muncul saat informasi tersebut disertakan. Saat memakai `@`, buka
+**Pertanyaan dengan rujukan yang diperluas** untuk melihat informasi
+entri atau aturan yang dimasukkan ke pertanyaan.
+
+Di Nova Editor, buka **Naskah · Cuplikan bab**, lalu pilih **Sorot di
+editor** untuk menggulir ke cuplikan dan menyorotnya sementara tanpa
+memindahkan kursor. Jika cuplikan sudah berubah atau muncul lebih dari
+sekali, teks yang dikirim tetap bisa dibaca di panel.
+
+Di Nova Codex, **Tambah bab rujukan** menyertakan cuplikan dari satu bab
+untuk pertanyaan yang akan dikirim. Pilihan bab dikosongkan setelah
+pertanyaan tersimpan. Buka **Konteks permintaan → Naskah · [judul bab] →
+Sorot di editor** untuk membuka bab sumber dan menyorot teksnya sementara.
+Jika lokasi cuplikan sudah berubah atau tidak bisa dipastikan, editor
+menampilkan pemberitahuan dan salinan yang dikirim tetap tersedia.
 
 Pilih **Tambah bab rujukan** di kolom obrolan Nova untuk mencari dan memilih satu bab lain dari proyek. Daftar bergulir di dalam panel. Nova menyiapkan cuplikan berdasarkan pertanyaan, lalu mengosongkan pilihan setelah pertanyaan tersimpan. **Konteks permintaan** menampilkan cuplikan bab aktif dan bab rujukan secara terpisah. Tombol sorot tersedia pada cuplikan bab aktif. Saat mencoba ulang atau melanjutkan balasan, Nova memakai cuplikan rujukan yang sama.
 

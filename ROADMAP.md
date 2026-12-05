@@ -9,6 +9,30 @@ sudah ditangani.
 
 Paket [Lokakarya Codex](#lokakarya-codex) selesai pada 5 Desember 2026.
 
+### Nova Editor dan Nova Codex
+
+**Ketujuh langkah selesai pada 5 Desember 2026.** Riwayat membantu penulis memulai topik baru
+dan kembali ke pembahasan lama. Pertahankan Nova Codex untuk tanya jawab
+tentang lore proyek dan Lokakarya untuk mengembangkan entri.
+
+1. **Selesai — simpan beberapa percakapan di kedua panel.** Nova Editor mengelompokkan sesi per bab dan Nova Codex per proyek. Obrolan lama tetap bisa dibuka dengan seluruh pesannya. Balasan tetap masuk ke sesi asal saat penulis berpindah percakapan. [Hasil verifikasi](docs/reports/audits/2026-12-05-nova-penyimpanan-percakapan.md)
+2. **Selesai — tambahkan Percakapan baru dan Riwayat.** Nova membuka topik baru sambil menyimpan obrolan sebelumnya, mengambil judul dari pertanyaan pertama, dan mengingat sesi terakhir yang dibuka. Hapus satu percakapan melalui menu opsi dan dialog konfirmasi. [Hasil verifikasi](docs/reports/audits/2026-12-05-nova-penyimpanan-percakapan.md#riwayat-dan-percakapan-baru)
+3. **Selesai — baca riwayat Nova Editor lintas bab.** Riwayat terbuka pada **Bab ini**. **Semua bab** mencari judul dan isi pesan dalam proyek aktif serta menampilkan bab asal. Penulis dapat membaca obrolan Bab 3 dari Bab 8 sambil mempertahankan posisi edit, lalu memakai **Lanjutkan di Bab 3** untuk membuka bab dan sesi asal. [Hasil verifikasi](docs/reports/audits/2026-12-05-nova-penyimpanan-percakapan.md#riwayat-nova-editor-lintas-bab)
+4. **Selesai — teruskan relasi ke percakapan.** Nova Editor dan Nova Codex meneruskan relasi proyek ke penyusun konteks AI. Kedua panel mengirim nama, jenis, arah, dan deskripsi relasi yang hanya tercatat di graf saat penulis menyebut dua tokoh. [Hasil verifikasi](docs/reports/audits/2026-12-05-nova-penyimpanan-percakapan.md#relasi-graf-di-percakapan-nova)
+5. **Selesai — tampilkan Konteks permintaan di Nova Codex.** Penulis dapat memeriksa lore, relasi, dan rujukan eksplisit yang dikirim untuk balasan baru. Pengujian mencakup pertanyaan dengan nama biasa dan dengan pilihan entri melalui `@`. [Hasil verifikasi](docs/reports/audits/2026-12-05-nova-penyimpanan-percakapan.md#konteks-permintaan-di-nova-codex)
+6. **Selesai — perjelas bantuan dan sederhanakan balasan Nova Codex.** **? Cara kerja Nova** menjelaskan cara menyebut nama, memilih rujukan dengan `@`, dan memeriksa sumber. Sambutan menjelaskan kegunaan Nova di Codex proyek. Contoh pertanyaan dapat diedit sebelum dikirim. Tombol **Salin** dan pintasan Lokakarya untuk nama baru dihapus dari balasan. [Hasil verifikasi](docs/reports/audits/2026-12-05-nova-penyimpanan-percakapan.md#bantuan-dan-balasan-nova-codex)
+7. **Selesai — sorot cuplikan sumber di editor dari Nova Codex.** Penulis dapat memilih satu bab rujukan secara opsional. **Konteks permintaan** menyimpan salinan teks yang dikirim dan menyediakan **Sorot di editor** pada cuplikan yang tertaut ke bab asal. [Hasil verifikasi](docs/reports/audits/2026-12-05-nova-penyimpanan-percakapan.md#sorot-cuplikan-sumber-dari-nova-codex)
+
+**P1 audit Nova selesai.** Nova mencegah dua tab menimpa riwayat dalam
+percakapan yang sama. [Verifikasi lintas tab](docs/reports/audits/2026-12-05-nova-penyimpanan-percakapan.md#perlindungan-riwayat-nova-lintas-tab)
+
+**P2 arsip bab selesai.** Nova Editor menyimpan percakapan bab yang
+dihapus dalam **Riwayat → Semua bab**. [Verifikasi arsip](docs/reports/audits/2026-12-05-nova-penyimpanan-percakapan.md#arsip-nova-editor-setelah-bab-dihapus)
+
+**P2 sorot teks berformat selesai.** Penyusun cuplikan mempertahankan
+tanda baca di batas format dan editor dapat mencocokkan cuplikan lama.
+[Verifikasi sorotan](docs/reports/audits/2026-12-05-nova-penyimpanan-percakapan.md#sorotan-pada-teks-berformat)
+
 ## Verifikasi terbuka
 
 | Kapan | Pemeriksaan | Bukti yang dicari |

@@ -147,6 +147,10 @@ Pada diskusi pengembangan, `chapterReferences[].workshopAttachment` bernilai
 opsional ini membantu menampilkan lampiran pada pesan.
 
 `chatSessions.workshopDraft` menyimpan isi formulir entri baru.
+ID bab opsional pada `chatSessions.messages[].requestSnapshot.chapterReferences[]`
+dipetakan ulang saat impor proyek. Judul dan cuplikan tersimpan sebagai teks.
+`chatSessions.archivedChapterTitle` menyimpan judul asal arsip Nova Editor
+sebagai teks dan ikut dipertahankan saat pemulihan atau impor proyek.
 `chatSessions.draft.workshopReferences` menyimpan lampiran Codex, bab, dan
 kutipan untuk pesan yang belum dikirim. Impor memetakan ulang ID sumber.
 `chatSessions.workshopAutoFill` menyimpan pilihan pengisian otomatis sesi

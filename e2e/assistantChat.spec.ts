@@ -376,6 +376,248 @@ test('Diskusi AI sends several chapter references and preserves the exact excerp
   expect(prompts[1]).toBe(prompts[0]);
 });
 
+test('Nova archives a deleted chapter conversation in the editor history', async ({ context, page, baseURL }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+  await page.addInitScript(() => {
+    localStorage.setItem('aether_view_mode', 'write');
+    localStorage.setItem('ai_local_only', 'true');
+  });
+  await page.route('**/__seed_nova_archive', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+  await page.goto('/__seed_nova_archive');
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    await db.projects.add({ id: 1, name: 'Novel', description: '', createdAt: 1, lastOpened: 1 });
+    await db.chapters.bulkAdd([
+      { id: 1, projectId: 1, title: 'Bab aktif', content: '<p>Naskah yang sedang ditulis.</p>', order: 0, lastModified: 1 },
+      { id: 2, projectId: 1, title: 'Bab asal', content: '<p>Naskah bab asal.</p>', order: 1, lastModified: 1 },
+    ]);
+    await db.chatSessions.bulkAdd([
+      { projectId: 1, chapterId: 2, kind: 'scribble', title: 'Percakapan adegan', lastMessageAt: 2, messages: [
+        { id: 'a', role: 'user', content: 'Apa alasan Aruna?', timestamp: 1 },
+        { id: 'b', role: 'model', content: 'Aruna menjaga pintu gerbang.', timestamp: 2 },
+      ] },
+      { projectId: 1, kind: 'scribble', title: 'Lore proyek', lastMessageAt: 3, messages: [] },
+    ]);
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Asisten AI', exact: true }).and(page.locator('[aria-pressed]')).click();
+  const history = page.getByRole('region', { name: 'Riwayat Nova' });
+  await page.getByRole('button', { name: 'Riwayat', exact: true }).click();
+  await history.getByRole('button', { name: 'Semua bab' }).click();
+  await history.getByRole('button', { name: /Percakapan adegan.*Bab asal/ }).click();
+  await expect(history.getByRole('button', { name: 'Lanjutkan di Bab asal' })).toBeVisible();
+
+  await page.evaluate(async () => {
+    const path = '/src/services/chapterOperations.ts';
+    const { changeChapters }: typeof import('../src/services/chapterOperations') = await import(path);
+    await changeChapters(1, 'delete', 2);
+  });
+  await expect(history.getByText('Bab dihapus · Bab asal', { exact: true })).toBeVisible();
+  await expect(history.getByText('Aruna menjaga pintu gerbang.', { exact: true })).toBeVisible();
+  await expect(history.getByRole('button', { name: /Lanjutkan di/ })).toHaveCount(0);
+  await expect(page.locator('.tiptap')).toHaveText('Naskah yang sedang ditulis.');
+  await history.getByRole('button', { name: 'Kembali ke riwayat' }).click();
+  await expect(history.getByRole('button', { name: /Percakapan adegan.*Bab dihapus.*Bab asal/ })).toBeVisible();
+  await history.getByRole('button', { name: 'Bab ini', exact: true }).click();
+  await expect(history.getByText('Percakapan adegan', { exact: true })).toHaveCount(0);
+
+  const workspace = page.getByRole('navigation', { name: 'Ruang Kerja' });
+  await workspace.getByRole('button', { name: 'Dunia & Lore', exact: true }).click();
+  await workspace.getByRole('button', { name: 'Codex', exact: true }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Asisten AI', exact: true }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Riwayat', exact: true }).click();
+  const codexHistory = page.getByRole('main').getByRole('region', { name: 'Riwayat Nova' });
+  await expect(codexHistory.getByRole('button', { name: 'Lore proyek', exact: true })).toBeVisible();
+  await expect(codexHistory.getByText('Percakapan adegan', { exact: true })).toHaveCount(0);
+});
+
+test('Nova protects the same conversation across tabs and allows another session to answer', async ({ context, page, baseURL }) => {
+  await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+  await context.addInitScript(() => {
+    localStorage.setItem('aether_view_mode', 'codex');
+    localStorage.setItem('ai_local_only', 'true');
+    localStorage.setItem('ollama_enabled', 'true');
+    localStorage.setItem('ai_provider', 'ollama');
+  });
+  await context.route('**/__seed_nova_tabs', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+  await page.goto('/__seed_nova_tabs');
+  const sessionId = await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    await db.projects.add({ id: 1, name: 'Novel', description: '', createdAt: 1, lastOpened: 1 });
+    return db.chatSessions.add({ projectId: 1, kind: 'scribble', title: 'Topik bersama', lastMessageAt: 1,
+      messages: [{ role: 'user', content: 'Topik bersama', timestamp: 1 }, { role: 'model', content: 'Balasan lama', timestamp: 2 }] });
+  });
+  const release = Promise.withResolvers<void>();
+  const requests: string[] = [];
+  await context.route('**/api/ai/proxy', async route => {
+    const question: string = route.request().postDataJSON().body.messages.at(-1).content;
+    requests.push(question);
+    const first = question.endsWith('Pertanyaan A');
+    if (first) await release.promise;
+    const reply = first ? 'Balasan A' : question.endsWith('Topik terpisah') ? 'Balasan terpisah' : 'Balasan B';
+    const frame = { choices: [{ delta: { content: reply }, finish_reason: 'stop' }] };
+    await route.fulfill({ contentType: 'text/event-stream', body: 'data: ' + JSON.stringify(frame) + '\n\n' });
+  });
+  const second = await context.newPage();
+  try {
+    for (const tab of [page, second]) {
+      await tab.goto('/');
+      await tab.getByRole('main').getByRole('button', { name: 'Asisten AI', exact: true }).click();
+      await expect(tab.getByText('Balasan lama', { exact: true })).toBeVisible();
+    }
+    const firstInput = page.getByPlaceholder('Tanyakan apa saja tentang lore-mu...');
+    const secondInput = second.getByPlaceholder('Tanyakan apa saja tentang lore-mu...');
+    await firstInput.fill('Pertanyaan A');
+    await firstInput.press('Enter');
+    await expect.poll(() => requests.length).toBe(1);
+
+    await secondInput.fill('Pertanyaan B');
+    await secondInput.press('Enter');
+    await expect(second.getByText('Nova sedang menjawab di tab lain. Coba lagi setelah balasannya selesai.')).toBeVisible();
+    await expect(secondInput).toHaveValue('Pertanyaan B');
+    expect(requests).toHaveLength(1);
+
+    await second.getByRole('button', { name: 'Percakapan baru', exact: true }).click();
+    await secondInput.fill('Topik terpisah');
+    await secondInput.press('Enter');
+    await expect(second.getByText('Balasan terpisah', { exact: true })).toBeVisible();
+    await second.getByRole('button', { name: 'Riwayat', exact: true }).click();
+    await second.getByRole('region', { name: 'Riwayat Nova' }).getByRole('button', { name: 'Topik bersama', exact: true }).click();
+    await expect(secondInput).toHaveValue('Pertanyaan B');
+
+    release.resolve();
+    await expect(page.getByText('Balasan A', { exact: true })).toBeVisible();
+    await expect(second.getByText('Balasan A', { exact: true })).toBeVisible();
+    await secondInput.press('Enter');
+    await expect(second.getByText('Balasan B', { exact: true })).toBeVisible();
+    const stored = await page.evaluate(async id => {
+      const path = '/src/db.ts';
+      const { db }: typeof import('../src/db') = await import(path);
+      return (await db.chatSessions.get(id))?.messages.map(message => message.content);
+    }, sessionId);
+    expect(stored).toEqual(['Topik bersama', 'Balasan lama', 'Pertanyaan A', 'Balasan A', 'Pertanyaan B', 'Balasan B']);
+  } finally {
+    release.resolve();
+  }
+});
+
+test('Nova Codex reuses an optional chapter excerpt and highlights it in the source editor', async ({ context, page, baseURL }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+  await page.addInitScript(() => {
+    localStorage.setItem('aether_view_mode', 'codex');
+    localStorage.setItem('ai_local_only', 'true');
+    localStorage.setItem('ollama_enabled', 'true');
+    localStorage.setItem('ai_provider', 'ollama');
+  });
+  const inquiries: string[] = [];
+  await page.route('**/api/ai/proxy', route => {
+    inquiries.push(route.request().postDataJSON().body.messages.at(-1).content);
+    const count = inquiries.length;
+    const frame = { choices: [{ delta: { content: count === 1 ? 'Balasan lore' : count === 2 ? 'Balasan naskah' : 'bersambung.' },
+      finish_reason: count === 2 ? 'length' : 'stop' }] };
+    return route.fulfill({ contentType: 'text/event-stream', body: 'data: ' + JSON.stringify(frame) + '\n\n' });
+  });
+  await page.route('**/__seed_nova_excerpt', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+  await page.goto('/__seed_nova_excerpt');
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    await db.projects.add({ id: 1, name: 'Novel', description: '', createdAt: 1, lastOpened: 1 });
+    await db.chapters.bulkAdd([
+      { id: 1, projectId: 1, title: 'Bab aktif', content: '<p>Cuplikan bab lain.</p>', order: 0, lastModified: 1 },
+      { id: 2, projectId: 1, title: 'Bab sumber', content: '<p><em>Aruna</em>, sang penjaga, membawa <strong>segel perak</strong>.</p><p>Penjaga menutup gerbang.</p>', order: 1, lastModified: 1 },
+    ]);
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Tampilkan/Sembunyikan Sidebar' }).click();
+  await page.setViewportSize({ width: 390, height: 780 });
+  const open = page.getByRole('main').getByRole('button', { name: 'Asisten AI', exact: true });
+  await open.click();
+  const input = page.getByPlaceholder('Tanyakan apa saja tentang lore-mu...');
+  await input.fill('Apa yang diketahui tentang Aruna?');
+  await input.press('Enter');
+  await expect(page.getByText('Balasan lore', { exact: true })).toBeVisible();
+  expect(inquiries[0]).not.toContain('BAB RUJUKAN');
+  const picker = page.getByRole('button', { name: 'Tambah bab rujukan', exact: true });
+  await picker.click();
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await page.getByRole('searchbox', { name: 'Cari bab rujukan' }).fill('sumber');
+  await page.getByRole('list', { name: 'Daftar bab rujukan' }).getByRole('button', { name: 'Bab sumber' }).click();
+  await input.fill('Apa yang dibawa Aruna?');
+  await input.press('Enter');
+  await expect(page.getByText('Balasan naskah', { exact: true })).toBeVisible();
+  await expect(picker).toBeEnabled();
+  await page.getByRole('button', { name: 'Lanjutkan jawaban' }).click();
+  await expect(page.getByText('Balasan naskah bersambung.', { exact: true })).toBeVisible();
+  for (const inquiry of inquiries.slice(1)) {
+    expect(inquiry).toContain('[BAB RUJUKAN: Bab sumber]');
+    expect(inquiry).toContain('Aruna, sang penjaga, membawa segel perak.');
+    expect(inquiry).not.toContain('Cuplikan bab lain.');
+  }
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    await db.chapters.update(2, { title: 'Bab sumber baru' });
+  });
+  await page.getByRole('button', { name: 'Tutup asisten' }).click();
+  await open.click();
+  const original = page.locator('summary').getByText('Konteks permintaan', { exact: true });
+  await original.first().click();
+  await expect(page.getByRole('button', { name: 'Sorot di editor' })).toHaveCount(0);
+  await original.first().click();
+  await original.last().click();
+  await page.getByText('Naskah · Bab sumber', { exact: true }).click();
+  await expect(page.locator('pre').getByText(/Aruna, sang penjaga, membawa segel perak\./)).toBeVisible();
+  await page.getByRole('button', { name: 'Sorot di editor', exact: true }).click();
+  const editor = page.locator('.tiptap[contenteditable="true"]');
+  await expect(editor).toContainText('Aruna, sang penjaga, membawa segel perak.');
+  const highlighted = editor.locator('[data-nova-manuscript-highlight]');
+  const firstParagraphHighlights = editor.locator('p').first().locator('[data-nova-manuscript-highlight]');
+  await expect.poll(async () => (await firstParagraphHighlights.allTextContents()).join(''))
+    .toBe('Aruna, sang penjaga, membawa segel perak.');
+  await expect(editor.locator('p').nth(1).locator('[data-nova-manuscript-highlight]')).toHaveText('Penjaga menutup gerbang.');
+  await expect(highlighted).toHaveCount(0, { timeout: 7000 });
+
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    const session = await db.chatSessions.where('projectId').equals(1).and(row => row.kind === 'scribble' && row.chapterId === undefined).first();
+    const reference = session?.messages.find(message => message.requestSnapshot?.chapterReferences?.length)
+      ?.requestSnapshot?.chapterReferences?.[0];
+    if (!session?.id || !reference?.text) throw new Error('Cuplikan uji tidak tersedia');
+    reference.text = reference.text.replace('Aruna,', 'Aruna ,').replace('segel perak.', 'segel perak .');
+    await db.chatSessions.update(session.id, { messages: session.messages });
+  });
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await page.reload();
+  await open.click();
+  await original.last().click();
+  await page.getByText('Naskah · Bab sumber', { exact: true }).click();
+  await expect(page.locator('pre').getByText(/Aruna , sang penjaga, membawa segel perak \./)).toBeVisible();
+  await page.getByRole('button', { name: 'Sorot di editor', exact: true }).click();
+  await expect.poll(async () => (await firstParagraphHighlights.allTextContents()).join(''))
+    .toBe('Aruna, sang penjaga, membawa segel perak.');
+
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: typeof import('../src/db') = await import(path);
+    await db.chapters.update(2, { content: '<p>Bab telah disunting.</p>', lastModified: Date.now() });
+  });
+  await page.reload();
+  await open.click();
+  await original.last().click();
+  await page.getByText('Naskah · Bab sumber', { exact: true }).click();
+  await expect(page.locator('pre').getByText(/Aruna , sang penjaga, membawa segel perak \./)).toBeVisible();
+  await page.getByRole('button', { name: 'Sorot di editor', exact: true }).click();
+  await expect(editor).toContainText('Bab telah disunting.');
+  await expect(page.getByText(/Cuplikan ini sudah berubah/)).toBeVisible();
+  await expect(highlighted).toHaveCount(0);
+});
+
 for (const width of [1280, 390]) {
   test(`Diskusi AI keeps the composer compact with all attachments at ${width}px`, async ({ context, page, baseURL }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
@@ -1284,6 +1526,271 @@ test('Nova Assistant reloads saved messages when the editor panel reopens', asyn
   await close.click();
   await expect(input).toHaveCount(0);
 });
+
+for (const mode of ['write', 'codex'] as const) {
+  test(`Nova saves conversation history, sends graph relationships and shows request context in ${mode}`, async ({ context, page, baseURL }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+    await page.addInitScript(view => {
+      localStorage.setItem('aether_view_mode', view);
+      localStorage.setItem('ai_local_only', 'true');
+      localStorage.setItem('ollama_enabled', 'true');
+      localStorage.setItem('ai_provider', 'ollama');
+      localStorage.setItem('ai_context_depth', 'balanced');
+    }, mode);
+    const prompts: string[] = [];
+    const questions: string[] = [];
+    await page.route('**/api/ai/proxy', route => {
+      const messages: { role: string; content: string }[] = route.request().postDataJSON().body.messages;
+      prompts.push(messages.filter(message => message.role === 'system').map(message => message.content).join('\n'));
+      questions.push(messages.at(-1)?.content ?? '');
+      const reply = questions.length === 1
+        ? 'Balasan topik baru\n\nMenurutku Aldric menarik, dan konflik batin Aldric bisa jadi inti cerita.'
+        : 'Balasan dengan rujukan Codex';
+      return route.fulfill({
+        contentType: 'text/event-stream',
+        body: 'data: ' + JSON.stringify({ choices: [{ delta: { content: reply }, finish_reason: 'stop' }] }) + '\n\n',
+      });
+    });
+    await page.route('**/__seed_nova_history', route =>
+      route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+    await page.goto('/__seed_nova_history');
+    await page.evaluate(async view => {
+      const path = '/src/db.ts';
+      const { db }: typeof import('../src/db') = await import(path);
+      await db.projects.add({ id: 1, name: 'Novel', description: '', createdAt: 1, lastOpened: 1 });
+      await db.chapters.add({ id: 1, projectId: 1, title: 'Bab uji', content: '<p>Naskah</p>', order: 0, lastModified: 1 });
+      await db.codex.bulkAdd([
+        { id: 1, projectId: 1, name: 'Aruna', category: 'character', description: 'Penjaga istana.', tags: [], aliases: [] },
+        { id: 2, projectId: 1, name: 'Bima', category: 'character', description: 'Pengelana dari utara.', tags: [], aliases: [] },
+      ]);
+      await db.relationships.add({
+        projectId: 1, sourceId: 1, targetId: 2, type: 'Mentor',
+        description: 'Membimbing penggunaan segel perak.',
+      });
+      const chapterId = view === 'write' ? 1 : undefined;
+      await db.chatSessions.bulkAdd([
+        {
+          projectId: 1, chapterId, title: 'Legacy Scribble', lastMessageAt: 2, messages: [
+            { role: 'model', content: 'Saya memantau draf Anda secara real-time.', timestamp: 0, isWelcome: true },
+            { role: 'user', content: 'Pertanyaan lama Nova', timestamp: 1 },
+            { role: 'model', content: 'Balasan lama Nova', timestamp: 2 },
+          ],
+        },
+        {
+          projectId: 1, chapterId: chapterId === undefined ? 1 : undefined, kind: 'scribble',
+          title: 'Sesi lingkup lain', lastMessageAt: 3, messages: [],
+        },
+      ]);
+    }, mode);
+    await page.goto('/');
+    if (mode === 'codex') {
+      await page.getByRole('button', { name: 'Tampilkan/Sembunyikan Sidebar' }).click();
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
+    const open = mode === 'write'
+      ? page.getByRole('button', { name: 'Asisten AI', exact: true }).and(page.locator('[aria-pressed]'))
+      : page.getByRole('main').getByRole('button', { name: 'Asisten AI', exact: true });
+    await open.click();
+    const close = page.getByRole('button', { name: 'Tutup asisten' });
+    const input = page.getByPlaceholder('Tanyakan apa saja tentang lore-mu...');
+    const history = page.getByRole('region', { name: 'Riwayat Nova' });
+    const historyToggle = page.getByRole('button', { name: 'Riwayat', exact: true });
+    const newConversation = page.getByRole('button', { name: 'Percakapan baru', exact: true });
+    const question = 'Apa hubungan Aruna dengan Bima?';
+
+    await expect(page.getByText('Balasan lama Nova', { exact: true })).toBeVisible();
+    if (mode === 'codex') await expect(page.getByText(/Halo! Saya Nova.*Codex proyek ini/)).toBeVisible();
+    await input.fill('Draf di sesi lama');
+    await newConversation.click();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('');
+    if (mode === 'codex') {
+      await expect(page.getByText(/Halo! Saya Nova.*Codex proyek ini/)).toBeVisible();
+      await expect(page.getByText(/memantau draf/)).toHaveCount(0);
+      await expect(input).toHaveAccessibleDescription('Ketik @ untuk merujuk Codex atau Buku Cerita.');
+      const help = page.getByRole('button', { name: 'Cara kerja Nova' });
+      await help.click();
+      await expect(page.getByText(/Sebut nama tokoh, lokasi, atau faksi/)).toBeVisible();
+      await expect(page.getByText(/pilih entri Codex atau aturan Buku Cerita/)).toBeVisible();
+      await expect(page.getByText(/untuk memeriksa sumber yang dikirim/)).toBeVisible();
+      await expect(input).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText('Ketik @ untuk merujuk Codex atau Buku Cerita.', { exact: true })).toBeInViewport({ ratio: 1 });
+      await help.press('Escape');
+      await expect(help).toHaveAttribute('aria-expanded', 'false');
+
+      const example = 'Apa hubungan [tokoh pertama] dengan [tokoh kedua]?';
+      await page.getByRole('button', { name: example, exact: true }).click();
+      await expect(input).toBeFocused();
+      await expect(input).toHaveValue(example);
+      expect(await input.evaluate(element => {
+        const field = element as HTMLTextAreaElement;
+        return field.value.substring(field.selectionStart, field.selectionEnd);
+      })).toBe('[tokoh pertama]');
+      expect(questions).toHaveLength(0);
+    }
+    await input.fill(question);
+    await input.press('Enter');
+    await expect(page.getByText('Balasan topik baru', { exact: true })).toBeVisible();
+    const contexts = page.locator('details').filter({ has: page.getByText('Konteks permintaan', { exact: true }) });
+    await expect(contexts).toHaveCount(1);
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain('RELATIONSHIP GRAPH:');
+    const relation = 'Aruna (Mentor) -> Bima: Membimbing penggunaan segel perak.';
+    expect(prompts[0]).toContain(relation);
+
+    if (mode === 'codex') {
+      await expect(page.getByText(/Menurutku Aldric menarik/)).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Salin', exact: true })).toHaveCount(0);
+      await expect(page.getByText('Belum di Codex:', { exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Buat entri dengan AI' })).toBeVisible();
+      const firstContext = contexts.first();
+      await firstContext.getByText('Konteks permintaan', { exact: true }).click();
+      await firstContext.getByText('Codex', { exact: true }).click();
+      await expect(firstContext.locator('pre').getByText('[Aruna]: Penjaga istana.', { exact: false })).toBeVisible();
+      await firstContext.getByText('Relasi', { exact: true }).click();
+      await expect(firstContext.locator('pre').getByText(relation, { exact: true })).toBeVisible();
+      await expect(firstContext.getByText('Pertanyaan dengan rujukan yang diperluas')).toHaveCount(0);
+      await firstContext.getByText('Konteks permintaan', { exact: true }).click();
+
+      await input.fill('Apa hubungan Bima dengan @Aru');
+      await page.getByRole('button', { name: /Aruna.*character/ }).click();
+      await expect(input).toHaveValue('Apa hubungan Bima dengan @codex:Aruna ');
+      await input.press('Enter');
+      await expect(page.getByText('Balasan dengan rujukan Codex', { exact: true })).toBeVisible();
+      expect(prompts).toHaveLength(2);
+      expect(prompts[1]).toContain(relation);
+      const expanded = 'Apa hubungan Bima dengan [Lore - Aruna: Penjaga istana.]';
+      expect(questions[1]).toContain(expanded);
+
+      await close.click();
+      await open.click();
+      await expect(contexts).toHaveCount(2);
+      const mentionContext = contexts.last();
+      await mentionContext.getByText('Konteks permintaan', { exact: true }).click();
+      await mentionContext.getByText('Pertanyaan dengan rujukan yang diperluas', { exact: true }).click();
+      await expect(mentionContext.locator('pre').getByText(expanded, { exact: true })).toBeVisible();
+      await mentionContext.getByText('Relasi', { exact: true }).click();
+      await expect(mentionContext.locator('pre').getByText(relation, { exact: true })).toBeVisible();
+    }
+
+    await historyToggle.click();
+    await expect(history.getByRole('button', { name: question, exact: true })).toHaveAttribute('aria-current', 'true');
+    await expect(history.getByText('Sesi lingkup lain')).toHaveCount(0);
+    await history.getByRole('button', { name: 'Pertanyaan lama Nova', exact: true }).click();
+    await expect(input).toHaveValue('Draf di sesi lama');
+    await close.click();
+    await open.click();
+    await expect(page.getByText('Balasan lama Nova', { exact: true })).toBeVisible();
+
+    await historyToggle.click();
+    await history.getByRole('button', { name: `Opsi untuk ${question}` }).click();
+    await history.getByRole('button', { name: 'Hapus percakapan' }).click();
+    const confirm = page.getByRole('alertdialog', { name: 'Hapus percakapan Nova?' });
+    await confirm.getByRole('button', { name: 'Batal' }).click();
+    await expect(history.getByRole('button', { name: question, exact: true })).toBeVisible();
+    await history.getByRole('button', { name: 'Hapus percakapan' }).click();
+    await confirm.getByRole('button', { name: 'Hapus percakapan' }).click();
+    await expect(history.getByRole('button', { name: question, exact: true })).toHaveCount(0);
+    await historyToggle.click();
+    await expect(page.getByText('Balasan lama Nova', { exact: true })).toBeVisible();
+  });
+}
+
+for (const width of [1280, 390]) {
+  test(`Nova cross-chapter history previews in place and resumes the exact session at ${width}px`, async ({ context, page, baseURL }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+    await page.addInitScript(() => {
+      localStorage.setItem('aether_view_mode', 'write');
+      localStorage.setItem('ai_local_only', 'true');
+      localStorage.setItem('ollama_enabled', 'true');
+      localStorage.setItem('ai_provider', 'ollama');
+    });
+    const requests: { role: string; content: string }[][] = [];
+    await page.route('**/api/ai/proxy', route => {
+      requests.push(route.request().postDataJSON().body.messages);
+      return route.fulfill({
+        contentType: 'text/event-stream',
+        body: 'data: ' + JSON.stringify({ choices: [{ delta: { content: 'Balasan lanjutan dari Bab 3' }, finish_reason: 'stop' }] }) + '\n\n',
+      });
+    });
+    await page.route('**/__seed_nova_cross_chapter', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+    await page.goto('/__seed_nova_cross_chapter');
+    await page.evaluate(async () => {
+      const path = '/src/db.ts';
+      const { db }: typeof import('../src/db') = await import(path);
+      await db.projects.bulkAdd([1, 2].map(id => ({ id, name: `Novel ${id}`, description: '', createdAt: 1, lastOpened: 3 - id })));
+      await db.chapters.bulkAdd([
+        { id: 8, projectId: 1, title: 'Bab 8', content: '<p>Naskah tempat menulis sekarang.</p>', order: 0, lastModified: 1 },
+        { id: 3, projectId: 1, title: 'Bab 3', content: '<p>Naskah sumber tentang istana.</p>', order: 1, lastModified: 1 },
+        { id: 4, projectId: 2, title: 'Bab proyek lain', content: '', order: 0, lastModified: 1 },
+      ]);
+      await db.chatSessions.bulkAdd([
+        { id: 1, projectId: 1, chapterId: 8, kind: 'scribble', title: 'Dialog penutup', lastMessageAt: 2, messages: [] },
+        { id: 2, projectId: 1, chapterId: 3, kind: 'scribble', title: 'Motivasi tokoh', lastMessageAt: 3, messages: [
+          { role: 'user', content: 'Mengapa tokoh pergi?', timestamp: 1 },
+          { role: 'model', content: 'Aruna meninggalkan istana.', timestamp: 2 },
+        ] },
+        { id: 3, projectId: 1, chapterId: 3, kind: 'scribble', title: 'Sesi terakhir Bab 3', lastMessageAt: 4, messages: [] },
+        { id: 4, projectId: 1, kind: 'scribble', title: 'Riwayat Codex', lastMessageAt: 5, messages: [] },
+        { id: 5, projectId: 1, chapterId: 3, kind: 'studio', title: 'Riwayat Diskusi AI', lastMessageAt: 6, messages: [] },
+        { id: 6, projectId: 2, chapterId: 4, kind: 'scribble', title: 'Riwayat novel lain', lastMessageAt: 7, messages: [] },
+      ]);
+      localStorage.setItem('aether_nova_conversation:[1,3]', '3');
+    });
+    await page.goto('/');
+    const editor = page.locator('.tiptap[contenteditable="true"]');
+    await page.getByRole('complementary').getByText('Bab 8', { exact: true }).click();
+    await expect(editor).toHaveText('Naskah tempat menulis sekarang.');
+    if (width < 768) {
+      await page.getByRole('button', { name: 'Tampilkan/Sembunyikan Sidebar' }).click();
+      await page.setViewportSize({ width, height: 844 });
+    }
+    await editor.evaluate(element => {
+      const { editor } = element as HTMLElement & { editor: import('@tiptap/core').Editor };
+      editor.commands.setTextSelection({ from: 1, to: 7 });
+    });
+    await page.getByRole('button', { name: 'Asisten AI', exact: true }).and(page.locator('[aria-pressed]')).click();
+    await page.getByRole('button', { name: 'Riwayat', exact: true }).click();
+    const history = page.getByRole('region', { name: 'Riwayat Nova' });
+    await expect(history.getByRole('button', { name: 'Bab ini', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(history.getByRole('button', { name: 'Dialog penutup', exact: true })).toBeVisible();
+    await expect(history.getByText('Motivasi tokoh')).toHaveCount(0);
+    await history.getByRole('button', { name: 'Semua bab', exact: true }).click();
+    await expect(history.getByRole('button', { name: /Motivasi tokoh.*Bab 3/ })).toBeVisible();
+    await expect(history.getByText(/Riwayat Codex|Riwayat Diskusi AI|Riwayat novel lain/)).toHaveCount(0);
+    const search = history.getByRole('searchbox', { name: 'Cari percakapan Nova' });
+    await search.fill('motivasi');
+    await expect(history.getByRole('button', { name: /Motivasi tokoh.*Bab 3/ })).toBeVisible();
+    await expect(history.getByText('Dialog penutup')).toHaveCount(0);
+    await search.fill('ARUNA');
+    await history.getByRole('button', { name: /Motivasi tokoh.*Bab 3/ }).click();
+    await expect(history.getByText('Aruna meninggalkan istana.', { exact: true })).toBeVisible();
+    await expect(history.getByRole('textbox')).toHaveCount(0);
+    await expect(editor).toHaveText('Naskah tempat menulis sekarang.');
+    expect(await editor.evaluate(element => {
+      const { editor } = element as HTMLElement & { editor: import('@tiptap/core').Editor };
+      const { from, to } = editor.state.selection;
+      return { from, to };
+    })).toEqual({ from: 1, to: 7 });
+    expect(requests).toHaveLength(0);
+
+    await history.getByRole('button', { name: 'Kembali ke riwayat' }).click();
+    await expect(search).toHaveValue('ARUNA');
+    await history.getByRole('button', { name: /Motivasi tokoh.*Bab 3/ }).click();
+    await history.getByRole('button', { name: 'Lanjutkan di Bab 3' }).click();
+    await expect(editor).toHaveText('Naskah sumber tentang istana.');
+    await expect(page.getByText('Aruna meninggalkan istana.', { exact: true })).toBeVisible();
+    const input = page.getByPlaceholder('Tanyakan apa saja tentang lore-mu...');
+    await input.fill('Apa yang terjadi sesudah itu?');
+    await input.press('Enter');
+    await expect(page.getByText('Balasan lanjutan dari Bab 3', { exact: true })).toBeVisible();
+    expect(requests[0].map(message => message.content).join('\n')).toContain('Naskah sumber tentang istana.');
+    expect(requests[0].map(message => message.content)).toContain('Aruna meninggalkan istana.');
+    expect(requests[0].map(message => message.content).join('\n')).not.toContain('Naskah tempat menulis sekarang.');
+  });
+}
 
 for (const failure of ['error', 'interrupted'] as const) {
   test(`Nova retries only the latest failed turn (${failure}) without duplicating the question`, async ({ context, page, baseURL }) => {

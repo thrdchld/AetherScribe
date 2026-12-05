@@ -4,6 +4,26 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ---
 
+Cuplikan Nova Codex mempertahankan tanda baca di sekitar teks miring dan tebal. **Sorot di editor** juga dapat mencocokkan cuplikan lama dengan spasi tambahan pada batas format.
+
+Percakapan Nova Editor dari bab yang dihapus tetap tersedia di **Riwayat → Semua bab** sebagai arsip berlabel **Bab dihapus**.
+
+Nova melindungi percakapan yang dibuka dari dua tab. Tab kedua mempertahankan pesan yang belum terkirim, dan transaksi penyimpanan menolak balasan yang memakai versi riwayat lama.
+
+Nova Codex dapat menyertakan satu bab rujukan. **Sorot di editor** pada catatan konteks membuka bab asal dan menyorot cuplikan yang dikirim.
+
+Nova Codex menambahkan **? Cara kerja Nova**, sambutan sesuai proyek, dan contoh pertanyaan yang dapat diedit sebelum dikirim. Balasan Nova Codex melepas tombol **Salin** dan saran pintasan Lokakarya untuk nama yang baru terdeteksi.
+
+Nova Codex menampilkan **Konteks permintaan** di bawah balasan baru. Penulis dapat memeriksa lore, relasi, dan rujukan eksplisit yang dikirim.
+
+Nova Editor dan Nova Codex meneruskan relasi dari graf proyek saat menyusun konteks AI.
+
+Riwayat Nova Editor menyediakan **Bab ini** dan **Semua bab** dengan pencarian judul serta isi pesan. Percakapan bab lain bisa dibaca sambil mempertahankan posisi menulis dan dilanjutkan dari bab asal.
+
+Nova Editor dan Nova Codex menyediakan **Percakapan baru** dan **Riwayat**. Judul berasal dari pertanyaan pertama, panel membuka kembali percakapan terakhir, dan penghapusan satu sesi tersedia di menu riwayat dengan konfirmasi.
+
+Penyimpanan Nova Editor dan Nova Codex mendukung beberapa percakapan per bab atau proyek. Percakapan lama tetap terbaca dan permintaan yang berjalan menyimpan balasan ke sesi asal saat penulis berganti sesi dalam panel.
+
 Heatmap memperjelas asal nilai tensi, menjelaskan pola antar bab, dan menautkan panduan membaca grafik.
 
 Pilihan bab di Gaya Prosa mengikuti daftar bab proyek. Memilih bab yang belum tercakup memperbarui laporan otomatis. Gaya Prosa menampilkan lima temuan per langkah, dengan pilihan seluruh naskah atau satu bab dan batas 40 temuan untuk masing-masing pilihan. Panel mendahulukan pengulangan berdekatan dan menyediakan panduan membaca hasil.

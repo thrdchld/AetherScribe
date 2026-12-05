@@ -73,12 +73,14 @@ it('keeps the current panel and deep link state if the editor cannot save', asyn
     await act(async () => {
       expect(await hook.result.current.openCodexEntry(44)).toBe(false);
       expect(await hook.result.current.openChapterFromSearch(9)).toBe(false);
+      expect(await hook.result.current.resumeChapter(9, { novaSessionId: 12 })).toBe(false);
       hook.result.current.jumpToText(9, 'kutipan');
     });
     expect(hook.result.current.viewMode).toBe('write');
     expect(hook.result.current.activeChapterId).toBe(7);
     expect(hook.result.current.pendingCodexEntryId).toBeNull();
     expect(hook.result.current.pendingHighlight).toBeNull();
+    expect(hook.result.current.pendingNovaConversation).toBeNull();
     bridge.flush.mockResolvedValue(undefined);
     await act(async () => { hook.result.current.openCodexEntry(44); });
     expect(hook.result.current.viewMode).toBe('codex');
@@ -86,6 +88,17 @@ it('keeps the current panel and deep link state if the editor cannot save', asyn
   } finally {
     unregisterActiveEditor(bridge);
   }
+});
+
+it('opens the Nova conversation target with its chapter and clears it on other navigation', async () => {
+  const hook = renderHook(useNavigation, { wrapper });
+  await waitFor(() => expect(hook.result.current.activeChapterId).toBe(7));
+  await act(async () => { expect(await hook.result.current.resumeChapter(9, { novaSessionId: 12 })).toBe(true); });
+  expect(hook.result.current.activeChapterId).toBe(9);
+  const target = hook.result.current.pendingNovaConversation;
+  expect(target).toEqual({ projectId: 1, chapterId: 9, sessionId: 12 });
+  await act(async () => { await hook.result.current.resumeChapter(7); });
+  expect(hook.result.current.pendingNovaConversation).toBeNull();
 });
 
 it('opens a chapter and its search target atomically, then clears it for title-only navigation', async () => {

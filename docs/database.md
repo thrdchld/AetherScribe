@@ -260,6 +260,7 @@ format v12 menyimpan catatan, dan impor proyek memetakan ulang setiap tautan bab
   - `id` | `number` | Ya (auto-increment) | auto | Primary key (`++id`)
   - `projectId` | `number` | Tidak | - | FK ke `projects.id`
   - `chapterId` | `number` | Ya | `undefined` | FK ke `chapters.id` (sesi terikat bab)
+  - `archivedChapterTitle` | `string` | Ya | `undefined` | Judul bab asal untuk sesi Nova Editor yang diarsipkan saat bab dihapus
   - `activeChapterId` | `number` | Ya | `undefined` | Bab yang sedang dibuka saat chat berlangsung
   - `title` | `string` | Tidak | - | Judul sesi percakapan
   - `maxOutputTokens` | `number` | Opsional | 4096 | Batas keluaran per permintaan Diskusi AI, termasuk kelanjutan.
@@ -276,6 +277,14 @@ format v12 menyimpan catatan, dan impor proyek memetakan ulang setiap tautan bab
 - **Relasi:** `projectId` menunjuk ke proyek, `chapterId`, `activeChapterId`, dan `draft.attachedChapterIds[]` ke bab, serta `draft.attachedCodexIds[]` ke entri Codex di proyek sesi. Penghapusan sumber melepas lampiran dari draf. Cuplikan yang sudah masuk riwayat disimpan sebagai teks.
 - `draft.workshopReferences[]` menyimpan lampiran pesan Lokakarya. ID entri
   dan bab menunjuk ke proyek yang sama. Kutipan membawa revisi bab asal.
+- `messages[].requestSnapshot.chapterReferences[].chapterId` menautkan
+  cuplikan Nova Codex ke bab asal jika tersedia. Penghapusan bab melepas ID
+  sambil mempertahankan judul dan cuplikan yang dikirim.
+- Nova dapat menyimpan beberapa record `kind: 'scribble'` dalam satu lingkup.
+  Nova Editor memakai `projectId` dan `chapterId`. Nova Codex memakai
+  `projectId` dengan `chapterId` kosong. Sesi lama tanpa `kind` yang berjudul
+  dengan akhiran `Scribble` tetap dikenali. Pembuatan sesi awal berlangsung
+  dalam transaksi agar dua pembukaan panel bersamaan memakai record yang sama.
 - **Index penting:** `++id`, `projectId`, `chapterId`, `activeChapterId`, `lastMessageAt`
 - **File migration terkait:** `src/db.ts` (v11, v13, v14)
 

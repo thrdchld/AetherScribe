@@ -1,5 +1,6 @@
 import { validateBackup } from './backupValidation';
 import { parseWorkshopEntryKey, workshopEntryKey } from './workshopReference';
+import { mapChatChapterReferences } from '@/src/lib/chatChapterReferences';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -191,10 +192,10 @@ export function remapProjectDependents(
     })
     .filter((r): r is Omit<Relationship, 'id'> & { projectId: number; sourceId: number; targetId: number } => r !== null);
 
-  // chatSessions: set projectId; chapterId & activeChapterId opsional (buang key bila
-  // tak dikenal); `messages` (teks chat) tak disentuh.
+  // chatSessions: remap referensi bab dan pertahankan teks yang sudah dikirim.
   const chatSessions = (data.chatSessions ?? []).map((cs) => {
     const remapped: Record<string, any> = { ...stripId(cs), projectId };
+    remapped.messages = mapChatChapterReferences(cs.messages, id => chapterIdMap.get(id));
     if (cs.draft) {
       remapped.draft = {
         ...cs.draft,

@@ -6,13 +6,14 @@ interface NovaChapterPickerProps {
   selectedId?: number;
   onSelect: (id?: number) => void;
   disabled: boolean;
+  inCodex?: boolean;
 }
 
 function chapterTitle(title: string) {
   return title.trim() || 'Bab Tanpa Judul';
 }
 
-export function NovaChapterPicker({ chapters, selectedId, onSelect, disabled }: NovaChapterPickerProps) {
+export function NovaChapterPicker({ chapters, selectedId, onSelect, disabled, inCodex = false }: NovaChapterPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const root = useRef<HTMLDivElement>(null);
@@ -77,7 +78,8 @@ export function NovaChapterPicker({ chapters, selectedId, onSelect, disabled }: 
         )}
       </div>
       <p id={`${panelId}-hint`} className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-        Sertakan cuplikan bab lain untuk membantu Nova menjawab pertanyaan ini.
+        {inCodex ? 'Opsional. Sertakan cuplikan satu bab untuk pertanyaan ini.'
+          : 'Sertakan cuplikan bab lain untuk membantu Nova menjawab pertanyaan ini.'}
       </p>
       {open && !disabled && (
         <div id={panelId} className="mt-1 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">

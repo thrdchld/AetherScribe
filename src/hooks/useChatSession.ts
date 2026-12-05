@@ -50,6 +50,7 @@ interface UseChatSessionProps {
   sessionId?: number | null;
   /** Studio menggunakan riwayat sesi aktif dari live query dan membiarkan giliran lain selesai. */
   keepRunningOnSessionChange?: boolean;
+  captureRequestContext?: boolean;
   preservePartialOnError?: boolean;
   onMessageAdded?: (messages: ChatMessage[], targetSessionId?: number | null) => void | Promise<void>;
   onResponseReceived?: (response: string, sessionId: SessionId, finishStatus: StreamFinishStatus) => void;
@@ -76,6 +77,7 @@ export function useChatSession({
   initialMessages = [],
   sessionId,
   keepRunningOnSessionChange = false,
+  captureRequestContext = keepRunningOnSessionChange,
   preservePartialOnError = keepRunningOnSessionChange,
   onMessageAdded,
   onResponseReceived,
@@ -231,7 +233,7 @@ export function useChatSession({
             chapterSnapshot?.workshopEvidenceStatus !== undefined || referenceTexts.length > 0),
           chapterReferenceTexts: captureSentContext ? referenceTexts : undefined,
           stream: true, maxTokens, preservePartialOnError,
-          onContextSent: keepRunningOnSessionChange || captureSentContext || recordRequestSources ? context => {
+          onContextSent: captureRequestContext || captureSentContext || recordRequestSources ? context => {
             sentContext = {
               ...context,
               ...(recordRequestSources && { history: [] }),
@@ -307,7 +309,7 @@ export function useChatSession({
         return next;
       });
     }
-  }, [abortKeyPrefix, bibleRules, captureSentContext, chapterId, codexEntries, contextText, extraSystem, initialMessages,
+  }, [abortKeyPrefix, bibleRules, captureRequestContext, captureSentContext, chapterId, codexEntries, contextText, extraSystem, initialMessages,
     keepRunningOnSessionChange, preservePartialOnError, recordRequestSources, onError, onMessageAdded, onResponseReceived, maxTokens, provider,
     relationships, sessionId, sessionMode, showInlineErrors, sourceQuote, transformContinuationPrefix, transformModelHistory]);
 
