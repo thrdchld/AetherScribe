@@ -944,7 +944,8 @@ test('Snippet menyorot hanya sisipan di ponsel dan menghapus sorotan setelah pin
 
   const highlight = content.locator('[data-snippet-insertion-highlight]');
   await expect(highlight).toHaveText('Paragraf tambahan. Lanjutan baru.');
-  await expect(highlight).toBeInViewport({ ratio: 1 });
+  // Allow subpixel rounding at the edge of the scroll container.
+  await expect(highlight).toBeInViewport({ ratio: 0.99 });
   await expect(page.getByText('Teks baru disisipkan.', { exact: true })).toBeVisible();
   await openSearch(page, 'Bab Dermaga');
   await search(page).getByRole('button', { name: 'Bab Dermaga', exact: true }).click();
