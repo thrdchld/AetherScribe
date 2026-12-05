@@ -471,23 +471,111 @@ peristiwa sekali per periode yang dicakup.
 
 ## Lokakarya Codex (Codex Workshop)
 
-Dari detail entri, pilih **Kembangkan [nama entri] di Lokakarya** untuk berdiskusi
-tentang entri tersebut. Di desktop, diskusi berada di kiri dan formulir di kanan.
-Di ponsel, gunakan tab untuk berpindah antara keduanya. Kamu bisa kembali ke
-Codex setelah berdiskusi, atau menulis sendiri perubahan pada formulir. Pilih
-**Simpan perubahan**, periksa ringkasan edit, lalu pilih **Terapkan & Simpan**.
+### Akses, beranda, dan riwayat
+
+Dari panel Codex, pilih **Buat entri dengan AI** untuk langsung membuka draf
+dan obrolan Lokakarya, atau **Buat entri manual** untuk membuka formulir Codex.
+Sidebar **Dunia & Lore → Lokakarya** membuka beranda Lokakarya.
+
+Halaman awal **Lokakarya Codex** menampilkan jumlah entitas dengan riwayat
+dan draf belum selesai. Pilih ringkasan atau filter untuk menyaring aktivitas.
+Kolom **Cari entitas, draf, atau topik** juga menerima alias dan menemukan
+entri Codex yang belum dibahas. Pilih nama entitas untuk membuka tab
+**Percakapan**, atau **Lanjutkan diskusi** untuk langsung membuka topik
+terakhir. Pilih **Buat entri baru** untuk membuka draf, lalu atur kategori
+dari formulir entitas.
+
+Bagian **Entitas dengan riwayat** dan **Draf belum selesai** menampilkan aktivitas
+terbaru proyek di atas. Pilih entitas untuk melihat daftar percakapannya
+atau pilih draf untuk membuka percakapan draf tersebut. Judul draf tanpa nama
+menggunakan cuplikan pesan pembuka saat tersedia. Jika sesi lama berasal dari
+kutipan Diskusi AI, Lokakarya memberi tahu saat kutipan asal perlu ditempel ulang.
+
+Halaman entitas menampilkan kategori, alias, tag, dan cuplikan deskripsi.
+**Lihat profil di Codex** membuka detail lengkap. Kartu di tab **Percakapan**
+menampilkan topik serta tanggal aktivitas terakhir, terbaru di atas. Di tab
+**Kemunculan di naskah**, buka bab yang menyebut nama atau alias entitas
+untuk membaca ringkasan dan kutipan aslinya. Pemindaian berlangsung secara
+lokal dan tersedia sebelum penulis memulai percakapan.
+
+Dari detail entri, pilih **Kembangkan [nama entri] di Lokakarya**. Jika sudah
+ada riwayat, pilih topik berdasarkan cuplikan pertanyaan pertama atau pilih
+**Mulai diskusi baru** untuk membuka percakapan terpisah. Jika belum ada
+riwayat, Lokakarya langsung membuka obrolan. Riwayat tetap tersedia setelah
+penulis menyimpan perubahan pada entri.
+
+Ikon tempat sampah di **Draf belum selesai** menghapus formulir draf beserta
+percakapannya setelah konfirmasi. Di tab **Percakapan** pada halaman entitas,
+ikon yang sama menghapus topik yang dipilih setelah konfirmasi.
+
+### Formulir dan draf percakapan
+
+Setiap **Buat entri baru** membuka draf tersendiri. Lokakarya menyimpan
+percakapan dan formulir draf secara lokal. Draf dengan formulir terisi bisa
+dibuka kembali dari **Draf belum selesai** sebelum ada pesan. Saat memilih
+**Simpan ke Codex**, ruang obrolan tetap terbuka dan formulir menampilkan
+profil entri yang baru disimpan. Percakapannya bisa dibuka lagi dari riwayat
+entri baru, termasuk bila belum ada pesan.
+
+Teks yang belum dikirim dan pilihan dari **Lampirkan rujukan** disimpan
+per percakapan. Buka lagi topik atau draf dari beranda untuk melanjutkan
+setelah berpindah atau memuat ulang aplikasi. Draf yang hanya berisi pesan
+belum terkirim juga muncul di beranda. Kolom pesan dan lampiran dikosongkan
+setelah pertanyaan tersimpan. Suntingan yang lebih baru tetap tersedia.
+
+Sakelar **Isi draf otomatis** di panel kanan aktif secara bawaan untuk setiap
+draf baru. Matikan untuk berdiskusi sambil menjaga isi formulir. Penulis tetap
+bisa menyuntingnya sendiri atau memilih **Tarik dari diskusi** saat menyiapkan
+entri baru. Pilihan sakelar mengikuti percakapan pembuatan, termasuk setelah
+entri disimpan dan topiknya dibuka lagi dari riwayat. Bila pilihan lama sudah
+terhapus dan sesi pembuatannya masih bisa dikenali, sakelar dibuka dalam
+keadaan mati. Jika sakelar dimatikan di tengah balasan, balasan tersebut tetap
+masuk ke percakapan dan isi formulir tetap utuh.
+
+Pada tampilan dua panel, diskusi dan **Profil** dapat dibuka bersamaan.
+Di ponsel, gunakan **Diskusi** dan **Draf Entitas** untuk berpindah. Formulir
+mendahulukan nama, kategori, dan deskripsi. Buka **Alias dan tag** untuk
+melihat atau menyunting detail tambahan.
+
+Pilih **Audit** untuk membuka **Audit lore**, yang membandingkan draf dengan
+Codex, Story Bible, dan relasi, atau **Audit naskah**, yang memakai kutipan
+bab yang menyebut entri. Hasil audit tampil di obrolan. Untuk menyimpan edit,
+pilih **Simpan perubahan**, periksa nilai sebelumnya dan sesudahnya, lalu
+pilih **Terapkan & Simpan**. Ruang obrolan tetap terbuka setelah perubahan
+disimpan.
+
+### Rujukan dan konteks permintaan
+
+Saat membuat atau mengembangkan entri, pilih **Lampirkan rujukan** untuk menambahkan profil
+Codex, bab, atau kutipan yang kamu cari dalam bab. Misalnya, lampirkan Raka
+saat merancang gurunya. Formulir di kanan ditujukan untuk sang guru.
+Setelah mengirim pesan, buka **Konteks permintaan** di bawah pertanyaan.
+Bagian ini memuat **Rujukan terlampir**, profil, sumber proyek, dan model
+yang tercatat saat permintaan diterima. Kamu juga bisa langsung bertanya
+dengan konteks bawaan proyek. Pada pesan lama, rincian mengikuti data yang
+tersimpan. Balasan yang dilanjutkan memiliki **Konteks sambungan terakhir**.
+
+Saat mengembangkan Raka, misalnya, lampirkan profil Mira atau bab yang
+menyebut Raka secara tersirat. Rujukan eksplisit berlaku untuk pesan itu.
+Profil Raka, relasi tercatat, dan cuplikan naskah tetap dipakai sesuai
+cakupan. **Regenerasi** memakai salinan sumber dari pesan semula.
 
 **Kemunculan di naskah** mencari nama dan alias entri di bab proyek. Kamu bisa
 membuka bab yang ditemukan, membaca kutipan asli, dan melihat ringkasan yang
 diambil dari kalimat naskah. Pemeriksaan ini berjalan lokal dan bisa digunakan
 sebelum mengirim pertanyaan.
 
-Saat kamu bertanya, Lokakarya memilih cuplikan untuk dibaca bersama profil
-entri dan relasi yang sudah tercatat. Jika ingin membahas bagian tertentu,
-batasi bab yang digunakan atau tambahkan kutipan dari bab pilihan. Ini berguna
-untuk adegan yang menyebut Raka sebagai “murid itu”. Periksa sumber pada
-giliran percakapan untuk melihat bahan yang dikirim. **Regenerasi** memakai
-kembali sumber pertanyaan semula.
+Saat membahas entri yang sudah ada di tampilan dua panel, pilih tab **Naskah**
+di sebelah **Profil**. Gunakan **Gunakan sebagai rujukan** untuk menaruh
+kutipan di kolom pesan sambil membiarkan bab tetap terbuka. Pada tampilan ringkas,
+buka **Lihat kemunculan** dari obrolan. Menutup dialog memulihkan posisi obrolan
+dan teks yang sedang diketik. Kutipan pilihan dapat dilepas dari kolom pesan.
+Untuk adegan yang menyebut Raka sebagai “murid itu”, gunakan **Tambahkan
+bab rujukan** dan cari kutipan di bab pilihan.
+
+Jawaban memakai cuplikan bersama profil dan relasi yang tercatat. Buka
+**Bab yang dipakai** di dalam **Konteks permintaan** untuk memeriksa kutipan yang dikirim.
+**Regenerasi** memakai sumber pertanyaan semula.
 
 Untuk menelusuri hubungan, tanyakan misalnya “Bagaimana hubungan Raka dengan
 karakter lain?” atau sebutkan tokoh yang ingin dibahas. Lokakarya mencari
@@ -496,13 +584,44 @@ yang belum ditautkan di Codex. AI diminta menyebut tindakan atau dialog beserta
 kutipan dan judul babnya, lalu menandai tafsir yang masih terbuka. Dua nama
 dalam satu bab saja belum cukup untuk menyimpulkan hubungan.
 
-Di bawah balasan, buka **Relasi tercatat saat dikirim** untuk melihat data
-Codex yang dipakai dan **Bab yang dipakai** untuk membaca adegannya.
+Di dalam **Konteks permintaan**, buka **Relasi tercatat saat dikirim** untuk
+melihat data Codex yang dipakai dan **Bab yang dipakai** untuk membaca adegannya.
 Pembahasan hubungan tidak menambahkan relasi ke Codex.
+
+### Navigasi dan pemulihan balasan
+
+Gunakan **Riwayat** di ruang obrolan untuk mencari topik entitas, membuka
+percakapan tersimpan, atau memulai diskusi baru. Riwayat tampil di kiri pada
+ruang yang lebar dan sebagai dialog pada ruang yang lebih sempit. Lokakarya
+meminta konfirmasi sebelum berpindah topik jika masih ada suntingan profil
+atau pilihan dari tab **Naskah**.
+
+Jika jawaban mencapai batas panjang atau sambungan terputus setelah ada teks,
+Lokakarya menyimpan bagian yang diterima dan menampilkan **Lanjutkan jawaban**.
+Sambungan ditambahkan pada pesan yang sama dan memakai rujukan awal, termasuk
+saat percakapan dibuka kembali. Isi otomatis diterapkan setelah balasan
+selesai. Bila pertanyaan belum mendapat balasan, gunakan **Coba Lagi**. Jika
+penyedia sedang dijeda setelah beberapa kegagalan, kolom obrolan menampilkan
+sisa waktu tunggu.
+
+Di header ruang obrolan, pilih **Atur panjang jawaban**. Pilihan **Ringkas**
+(2.048 token), **Standar** (4.096), **Panjang** (8.192), atau **Khusus**
+tersimpan per percakapan dan berlaku untuk kirim, **Coba Lagi**, **Regenerasi**,
+dan **Lanjutkan jawaban**. Percakapan baru memakai **Standar**. Percakapan
+lama tanpa setelan memakai **Ringkas**. Bila kapasitas model yang dikenali
+lebih rendah, pengaturan menampilkan batas model yang dipakai.
+
+Lokakarya mengikuti balasan baru saat kamu berada dekat bagian bawah obrolan.
+Jika sedang membaca pesan sebelumnya, posisi baca dipertahankan. Gulir kembali
+ke bawah untuk mengikuti balasan terbaru.
+
+### Perbarui dari naskah
 
 Dari detail entri yang sudah ada, buka **Perbarui dari naskah**. Lokakarya mencari nama dan alias di seluruh naskah secara lokal, menampilkan jumlah bab yang ditemukan, dan menyiapkan cuplikan yang bisa dipilih. Pemilihan dibatasi hingga delapan cuplikan per analisis. Kamu juga bisa menempelkan kutipan persis dari bab pilihan. Relasi langsung dipakai sebagai konteks dan rahasia penulis bersifat opsional.
 
 Tinjau judul bab dan kutipan untuk setiap usulan. Sunting usulan bila perlu, centang yang akan dipakai, lalu lihat pratinjau dan pilih **Simpan ke Codex**. Alur ini menambahkan pilihan ke deskripsi entri. **Diskusi bebas** membuka alur chat Lokakarya.
+
+### Referensi teknis
 
 - **Deskripsi:** Ruang diskusi interaktif khusus bersama AI untuk menggali dan merancang detail entri lore baru atau menyempurnakan entri yang sudah ada.
 - **File terkait:** `src/features/codex-workshop/components/CodexWorkshopPanel.tsx`, `src/features/codex-workshop/hooks/useCodexWorkshop.ts`
@@ -839,8 +958,8 @@ ditindaklanjuti sebelum kembali ke editor.
 
 Preferensi navigasi lama dipulihkan ke panel aktif: arc membuka Peta Kontinuitas,
 orphans membuka Kesehatan Codex (tempat tab Saran Entitas/Yatim tersedia), nilai
-asing kembali ke Editor. Mode workshop tersimpan tanpa target kembali ke Codex;
-openWorkshop dengan target tetap membuka Lokakarya dan Kembali memulihkan panel
+asing kembali ke Editor. Mode workshop tanpa target membuka halaman Lokakarya.
+openWorkshop dengan target membuka Lokakarya dan Kembali memulihkan panel
 asal. Mode canonical ditulis kembali ke preferensi panel aktif. Riwayat tab studio
 menormalisasi legacy dan tidak menyimpan workshop. MainView memberi fallback
 untuk mode yang tidak valid; proyek/bab dan deep link Codex/Atlas tetap utuh.

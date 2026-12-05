@@ -14,6 +14,8 @@ import { CodexEntry } from '@/src/types';
 export const WORKSHOP_DRAFT_INSTRUCTION = `
 WORKSHOP OUTPUT PROTOCOL (Codex entry builder):
 You are helping the writer build/refine ONE Codex entry through conversation.
+Use attached profiles, chapters, and quotations as reference material. The draft
+block describes the new entry the writer is developing.
 Reply conversationally as usual. THEN, whenever you have concrete details about
 the entity, append a fenced code block on its own lines at the very end:
 

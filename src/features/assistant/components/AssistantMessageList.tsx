@@ -6,14 +6,7 @@ import { cn } from '@/src/lib/utils';
 import { parseMentionTags } from '@/src/lib/loreUtils';
 import { useNavigation } from '@/src/contexts/NavigationContext';
 import { AssistantRequestContext } from './AssistantRequestContext';
-
-const finishNotes = {
-  complete: '',
-  length: 'Jawaban mencapai batas panjang.',
-  interrupted: 'Respons terputus. Teks yang sudah diterima tersimpan.',
-  stopped: 'Jawaban dihentikan.',
-  'provider-stop': 'Penyedia AI menghentikan jawaban.',
-};
+import { ChatReplyStatus } from '@/src/components/common/ChatReplyStatus';
 
 interface AssistantMessageListProps {
   messages: ChatMessage[];
@@ -229,16 +222,7 @@ export function AssistantMessageList({ messages, isLoading, waitingForReply, ret
                 )}
               </div>
 
-              {m.finishStatus && finishNotes[m.finishStatus] && (
-                <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{finishNotes[m.finishStatus]}</p>
-              )}
-
-              {m.role === 'model' && (m.finishStatus === 'length' || (m.finishStatus === 'interrupted' && m.content)) && (
-                <button type="button" disabled={isLoading} onClick={() => onContinue(i)}
-                  className="mt-2 rounded-lg border px-3 py-1.5 text-xs font-semibold text-indigo-600 disabled:opacity-50 dark:text-indigo-300">
-                  Lanjutkan jawaban
-                </button>
-              )}
+              <ChatReplyStatus message={m} disabled={isLoading} onContinue={() => onContinue(i)} />
 
               {canRetry && i === messages.length - 1 && !isLoading && onRetry && (
                 <button

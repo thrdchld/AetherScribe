@@ -19,6 +19,10 @@ async function validateSessionRefs(patch: Partial<ChatSession>, projectId: numbe
   for (const id of patch.draft?.attachedCodexIds ?? []) {
     await requireProjectReference(db.codex, id, projectId);
   }
+  for (const reference of patch.draft?.workshopReferences ?? []) {
+    if (reference.kind === 'codex') await requireProjectReference(db.codex, reference.id, projectId);
+    else await requireProjectReference(db.chapters, reference.kind === 'quote' ? reference.chapterId : reference.id, projectId);
+  }
 }
 
 export async function addChatSession(session: Omit<ChatSession, 'id'>) {
@@ -49,6 +53,44 @@ export async function findWorkshopSession(projectId: number, key: string) {
   return matches.find(session => session.workshopKey === key) ?? matches[0];
 }
 
+export async function readWorkshopHistory(projectId: number, forEntryId?: number) {
+  const sessions = await db.chatSessions.where('projectId').equals(projectId)
+    .and(session => session.kind === 'workshop' &&
+      (forEntryId === undefined || parseWorkshopEntryKey(session.workshopKey) === forEntryId))
+    .toArray();
+  return sessions.flatMap(({ id, workshopKey, title, messages, lastMessageAt, draft, workshopDraft, workshopAutoFill, workshopSourceQuote }) => {
+    const entryId = parseWorkshopEntryKey(workshopKey);
+    if (id === undefined || entryId === null) return [];
+    const hasMessages = messages.some(message => !message.isWelcome && !message.isError && message.content.trim());
+    const isPublishedDraft = entryId !== undefined && workshopAutoFill !== undefined;
+    const hasUnsentDraft = draft?.input.trim() || draft?.workshopReferences?.length;
+    if (!hasMessages && !workshopDraft && !workshopSourceQuote && !isPublishedDraft && !hasUnsentDraft) return [];
+    const question = (messages.find(message => message.role === 'user' && message.content.trim())?.content || draft?.input)
+      ?.trim().replace(/\s+/g, ' ').slice(0, 160);
+    const quotePreview = workshopSourceQuote?.trim().replace(/\s+/g, ' ').slice(0, 160);
+    return [{
+      id, entryId, workshopKey, title, question, lastMessageAt,
+      draftName: workshopDraft?.name.trim(), draftCategory: workshopDraft?.category, quotePreview,
+    }];
+  }).sort((a, b) => b.lastMessageAt - a.lastMessageAt || b.id - a.id);
+}
+
+export async function readWorkshopSession(projectId: number, sessionId: number, entryId: number | undefined) {
+  const session = await db.chatSessions.get(sessionId);
+  if (!session || session.projectId !== projectId || session.kind !== 'workshop' ||
+    parseWorkshopEntryKey(session.workshopKey) !== entryId) {
+    throw new Error('Percakapan ini sudah tidak tersedia di Lokakarya.');
+  }
+  return { ...session, id: sessionId };
+}
+
 export function deleteChatSession(id: number) {
   return db.chatSessions.delete(id);
+}
+
+export function deleteWorkshopSession(projectId: number, sessionId: number, entryId?: number) {
+  return db.transaction('rw', db.chatSessions, async () => {
+    await readWorkshopSession(projectId, sessionId, entryId);
+    await deleteChatSession(sessionId);
+  });
 }

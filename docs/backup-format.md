@@ -142,6 +142,21 @@ menyimpan teks relasi langsung yang dikirim. String kosong menyatakan bahwa
 tidak ada relasi tercatat saat itu. Field ini opsional pada riwayat lama dan
 tetap berupa teks historis saat impor proyek.
 
+Pada diskusi pengembangan, `chapterReferences[].workshopAttachment` bernilai
+`true` untuk bab atau kutipan yang dipilih lewat **Lampirkan rujukan**. Field
+opsional ini membantu menampilkan lampiran pada pesan.
+
+`chatSessions.workshopDraft` menyimpan isi formulir entri baru.
+`chatSessions.draft.workshopReferences` menyimpan lampiran Codex, bab, dan
+kutipan untuk pesan yang belum dikirim. Impor memetakan ulang ID sumber.
+`chatSessions.workshopAutoFill` menyimpan pilihan pengisian otomatis sesi
+pembuatan, termasuk setelah sesi ditautkan ke entri. Draf yang belum
+ditautkan memakai nilai aktif bila pilihan ini belum tersimpan.
+`chatSessions.workshopSourceQuote` menyimpan teks kutipan dari Diskusi AI.
+Ketiganya opsional dan ikut dalam cadangan sebagai data sesi. Saat draf
+disimpan ke Codex, riwayat ditautkan lewat `workshopKey` berformat
+`entry:<id>`, yang dipetakan ulang saat impor proyek.
+
 `timestamp`, `createdAt`, `updatedAt`, `lastOpened`, `lastModified`,
 `lastMessageAt`, dan waktu pesan memakai milidetik sejak epoch Unix.
 `summaryUpdatedAt` menyimpan `lastModified` sumber untuk ringkasan otomatis

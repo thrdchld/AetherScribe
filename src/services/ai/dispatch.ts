@@ -10,11 +10,13 @@ import { computeBackoffDelay, shouldAttemptFallback, selectFallbackProviders } f
 export class AIError extends Error {
   code: string;
   provider?: string;
+  retryAt?: number;
 
-  constructor(message: string, code: string, provider?: string) {
+  constructor(message: string, code: string, provider?: string, retryAt?: number) {
     super(message);
     this.code = code;
     this.provider = provider;
+    this.retryAt = retryAt;
     this.name = 'AIError';
   }
 }
@@ -62,11 +64,8 @@ async function callAIWithBackoff(
 
   while (attempt <= MAX_RETRIES) {
     if (!breaker.check(provider)) {
-      // Circuit terbuka: provider utama langsung dialihkan ke fallback; fallback digagalkan.
-      if (isFallback) {
-        throw new AIError(`Koneksi ${provider} terputus sementara (Circuit Open).`, 'CIRCUIT_OPEN', provider);
-      }
-      break;
+      throw new AIError('Permintaan ke penyedia AI dijeda setelah beberapa kegagalan. Coba lagi sebentar.',
+        'CIRCUIT_OPEN', provider, breaker.retryAt(provider));
     }
 
     try {
@@ -88,7 +87,7 @@ async function callAIWithBackoff(
         throw new AIError(error.message, error.code, provider);
       }
       breaker.recordFailure(provider);
-      if (receivedText) throw new AIError('Respons terputus sebelum selesai.', 'INTERRUPTED', provider);
+      if (receivedText) throw new AIError('Respons terputus sebelum selesai.', 'INTERRUPTED', provider, breaker.retryAt(provider));
 
       // Kuota habis perlu ditangani pengguna.
       if (error.code === 'QUOTA_EXCEEDED') {
@@ -112,7 +111,7 @@ async function callAIWithBackoff(
     }
   }
 
-  throw new AIError(`Gagal menghubungi ${provider} setelah percobaan maksimal.`, 'TIMEOUT', provider);
+  throw new AIError(`Gagal menghubungi ${provider} setelah percobaan maksimal.`, 'TIMEOUT', provider, breaker.retryAt(provider));
 }
 
 export async function callAI(params: AIRenderParams): Promise<string> {
@@ -148,7 +147,8 @@ export async function callAI(params: AIRenderParams): Promise<string> {
     const aiError = new AIError(
       error.message || 'AI processing failed',
       error.code || 'API_ERROR',
-      provider
+      provider,
+      error.retryAt,
     );
 
     // Log hanya kode/provider; jangan simpan prompt atau pesan mentah provider.

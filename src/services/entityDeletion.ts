@@ -14,12 +14,15 @@ async function removeChapterReferences(chapterIds: number[]) {
   await db.sceneEmbeddings.where('chapterId').anyOf(chapterIds).delete();
   await db.timeline.filter(r => pointsToTarget(r.chapterId)).modify(r => { delete r.chapterId; });
   await db.chatSessions.filter(r => pointsToTarget(r.chapterId) || pointsToTarget(r.activeChapterId) ||
-    r.draft?.attachedChapterIds?.some(pointsToTarget) === true).modify(r => {
+    r.draft?.attachedChapterIds?.some(pointsToTarget) === true ||
+    r.draft?.workshopReferences?.some(ref => ref.kind !== 'codex' && pointsToTarget(ref.kind === 'quote' ? ref.chapterId : ref.id)) === true).modify(r => {
     if (pointsToTarget(r.chapterId)) delete r.chapterId;
     if (pointsToTarget(r.activeChapterId)) delete r.activeChapterId;
     if (r.draft?.attachedChapterIds?.some(pointsToTarget)) {
       r.draft.attachedChapterIds = r.draft.attachedChapterIds.filter(id => !targets.has(id));
     }
+    if (r.draft?.workshopReferences) r.draft.workshopReferences = r.draft.workshopReferences.filter(ref =>
+      ref.kind === 'codex' || !pointsToTarget(ref.kind === 'quote' ? ref.chapterId : ref.id));
   });
   await db.plotPromises.filter(r => pointsToTarget(r.plantedChapterId)).modify(r => { delete r.plantedChapterId; });
 }
@@ -93,9 +96,12 @@ async function removeCodexReferences(codexIds: number[]) {
     const entryId = parseWorkshopEntryKey(row.workshopKey);
     return typeof entryId === 'number' && targets.has(entryId);
   }).modify(detachWorkshopEntry);
-  await db.chatSessions.filter(row => row.draft?.attachedCodexIds.some(pointsToTarget) ?? false).modify(row => {
+  await db.chatSessions.filter(row => !!row.draft && (row.draft.attachedCodexIds.some(pointsToTarget) ||
+    row.draft.workshopReferences?.some(ref => ref.kind === 'codex' && pointsToTarget(ref.id)) === true)).modify(row => {
     if (row.draft) {
       row.draft.attachedCodexIds = row.draft.attachedCodexIds.filter(id => !targets.has(id));
+      if (row.draft.workshopReferences) row.draft.workshopReferences = row.draft.workshopReferences.filter(ref =>
+        ref.kind !== 'codex' || !pointsToTarget(ref.id));
     }
   });
 }

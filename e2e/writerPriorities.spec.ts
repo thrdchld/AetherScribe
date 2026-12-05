@@ -691,7 +691,7 @@ test('nilai templat Codex bertahan saat disunting dan dipindah kategori', async 
 test('form Codex mempertahankan koma dan spasi saat mengetik alias dan tag', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('aether_view_mode', 'codex'));
   await page.goto('/');
-  await page.getByRole('button', { name: 'Entri Baru', exact: true }).click();
+  await page.getByRole('button', { name: 'Buat entri manual', exact: true }).click();
   const form = page.locator('[data-codex-form]');
   const aliases = form.getByRole('textbox', { name: 'Alias', exact: true });
   const tags = form.getByRole('textbox', { name: 'Tag', exact: true });
@@ -723,7 +723,7 @@ test('form Codex mempertahankan koma dan spasi saat mengetik alias dan tag', asy
 test('tanggal lahir Codex tersimpan saat dibuat, diubah, dan dihapus', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('aether_view_mode', 'codex'));
   await page.goto('/');
-  await page.getByRole('button', { name: 'Entri Baru', exact: true }).click();
+  await page.getByRole('button', { name: 'Buat entri manual', exact: true }).click();
   const form = page.locator('[data-codex-form]');
   const setDate = form.getByRole('button', { name: 'Tetapkan tanggal lahir' });
   const era = form.getByLabel('Era Lahir');

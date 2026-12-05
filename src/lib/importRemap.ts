@@ -8,7 +8,7 @@ import { parseWorkshopEntryKey, workshopEntryKey } from './workshopReference';
 import type {
   Project, CodexEntry, StoryBibleRule, AIAction,
   Snapshot, TimelineEvent, Relationship, ChatSession, CustomCategory, PlotPromise, GlossaryEntry,
-  MapMarker, ContinuityTriage, NovelNote,
+  MapMarker, ContinuityTriage, NovelNote, WorkshopReference,
 } from '@/src/types';
 import type { ChapterExportRecord } from './chapterContracts';
 import type { BackupCoverRecord, BackupMapRecord } from './backupFormat';
@@ -198,6 +198,14 @@ export function remapProjectDependents(
     if (cs.draft) {
       remapped.draft = {
         ...cs.draft,
+        ...(cs.draft.workshopReferences && { workshopReferences: cs.draft.workshopReferences.flatMap<WorkshopReference>(reference => {
+          if (reference.kind === 'quote') {
+            const chapterId = chapterIdMap.get(reference.chapterId);
+            return chapterId === undefined ? [] : [{ ...reference, chapterId }];
+          }
+          const id = (reference.kind === 'codex' ? codexIdMap : chapterIdMap).get(reference.id);
+          return id === undefined ? [] : [{ ...reference, id }];
+        }) }),
         ...(cs.draft.attachedChapterIds && { attachedChapterIds: cs.draft.attachedChapterIds.flatMap(id => {
           const remappedId = chapterIdMap.get(id);
           return remappedId === undefined ? [] : [remappedId];

@@ -9,7 +9,18 @@ Heatmap memperjelas asal nilai tensi, menjelaskan pola antar bab, dan menautkan 
 Pilihan bab di Gaya Prosa mengikuti daftar bab proyek. Memilih bab yang belum tercakup memperbarui laporan otomatis. Gaya Prosa menampilkan lima temuan per langkah, dengan pilihan seluruh naskah atau satu bab dan batas 40 temuan untuk masing-masing pilihan. Panel mendahulukan pengulangan berdekatan dan menyediakan panduan membaca hasil.
 
 
+## 2026-12-05
+
+- Beranda Lokakarya memakai satu tombol **Buat entri baru** dan memberi lebar penuh pada daftar riwayat dan draf.
+
+- **Konteks permintaan** di Lokakarya menyatukan rujukan, profil, relasi, penyedia, dan model pada pesan terkait.
+
 ## 2026-12-04
+
+- Sidebar membuka beranda Lokakarya dengan pencarian entitas, draf, dan topik. Panel Codex menyediakan **Buat entri manual** dan **Buat entri dengan AI**. Riwayat dikelompokkan per entitas, dengan penghapusan draf dan topik melalui konfirmasi.
+- Formulir mendahulukan nama, kategori, dan deskripsi. Alias, tag, serta audit dikelompokkan. Penyimpanan menautkan sesi pembuatan ke entri baru dan mempertahankan ruang obrolan serta setelan **Isi draf otomatis**.
+- Tab **Naskah** menampilkan kemunculan di desktop. Pada ponsel, gunakan **Lihat kemunculan** dari ruang obrolan. Kedua alur mendukung lampiran Codex, bab, dan kutipan. Draf pesan beserta lampirannya dipulihkan per percakapan.
+- Teks balasan yang terputus atau mencapai batas panjang dapat dilanjutkan. Panjang jawaban tersimpan per sesi, hitung mundur tampil saat penyedia dijeda, dan posisi baca dipertahankan saat balasan masuk.
 
 - Pertanyaan tentang hubungan di Lokakarya Codex memakai relasi langsung dan cuplikan adegan bersama karakter lain, termasuk karakter yang belum ditautkan. Penulis bisa memeriksa relasi tercatat dan kutipan yang menyertai jawaban.
 

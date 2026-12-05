@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type SetStateAction } from 'react';
 import { useToast } from '@/src/hooks/useToast';
 import { updateChatSession } from '@/src/services/chatSessionOperations';
-import type { ChatSession, ChatSessionDraft } from '@/src/types';
+import type { ChatSessionDraft, WorkshopReference } from '@/src/types';
 
 const emptyDraft: Omit<ChatSessionDraft, 'revision'> = { input: '', attachedCodexIds: [] };
 const emptyChapterIds: number[] = [];
-type DraftOverride = { revision: string; draft?: ChatSessionDraft };
+const emptyWorkshopReferences: WorkshopReference[] = [];
+type DraftOverride = { revision: string; draft?: ChatSessionDraft; pending?: Promise<boolean> };
 
-export function useAssistantDraft(session: ChatSession | undefined) {
+export function useAssistantDraft(session: { id?: number; draft?: ChatSessionDraft } | undefined) {
   const { toast } = useToast();
   const overrides = useRef(new Map<number, DraftOverride>());
   const [, refresh] = useState(0);
@@ -29,13 +30,14 @@ export function useAssistantDraft(session: ChatSession | undefined) {
     const fields = update(currentDraft ?? emptyDraft);
     const revision = crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-');
     const next = { ...fields, revision };
-    overrides.current.set(id, { revision, draft: next });
-    refresh(value => value + 1);
-    void updateChatSession(id, { draft: next }).catch(() => {
+    const pending = updateChatSession(id, { draft: next }).then(() => true, () => {
       if (overrides.current.get(id)?.revision === revision) {
         toast.error('Draf belum tersimpan. Perubahan masih ada di kolom pertanyaan.');
       }
+      return false;
     });
+    overrides.current.set(id, { revision, draft: next, pending });
+    refresh(value => value + 1);
   };
 
   const markSent = (sessionId: number, revision: string) => {
@@ -54,7 +56,12 @@ export function useAssistantDraft(session: ChatSession | undefined) {
   const setAttachedChapterIds = (update: (ids: number[]) => number[]) => edit(draft => ({
     ...draft, attachedChapterIds: update(draft.attachedChapterIds ?? emptyChapterIds),
   }));
+  const setWorkshopReferences = (update: (items: WorkshopReference[]) => WorkshopReference[]) => edit(draft => ({
+    ...draft, workshopReferences: update(draft.workshopReferences ?? emptyWorkshopReferences),
+  }));
 
   return { draft, ...(draft ?? emptyDraft), attachedChapterIds: draft?.attachedChapterIds ?? emptyChapterIds,
-    setInput, setAttachedCodexIds, setAttachedChapterIds, markSent };
+    workshopReferences: draft?.workshopReferences ?? emptyWorkshopReferences,
+    pendingSave: override?.pending,
+    setInput, setAttachedCodexIds, setAttachedChapterIds, setWorkshopReferences, markSent };
 }

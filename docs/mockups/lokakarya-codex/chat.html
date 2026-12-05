@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ruang Obrolan · Lokakarya Codex</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+      --ink: #1b2140;
+      --muted: #505b77;
+      --page: #f5f6fb;
+      --surface: #fff;
+      --line: #dfe3f0;
+      --accent: #5335d8;
+      --deep: #4228b5;
+      --soft: #efebff;
+      color: var(--ink);
+      background: var(--page);
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    h1, h2, h3, p { margin: 0; }
+    button, input, select, textarea { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+    button:disabled { opacity: .49; cursor: default; }
+    a { color: var(--deep); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    :is(button, input, select, textarea, a, summary):focus-visible { outline: 3px solid #a894ff; outline-offset: 2px; }
+    .app { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+    .topbar {
+      min-height: 62px; padding: 10px 18px; display: flex; align-items: center; gap: 14px;
+      border-bottom: 1px solid var(--line); background: var(--surface);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 750; }
+    .mark { color: var(--accent); font-size: 18px; }
+    .breadcrumbs { color: var(--muted); font-size: .87rem; min-width: 0; overflow-wrap: anywhere; }
+    .top-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+    .label { color: var(--deep); background: var(--soft); border-radius: 18px; padding: 4px 9px; font-size: .76rem; white-space: nowrap; }
+    .layout { display: grid; grid-template-columns: 222px minmax(0, 1fr) minmax(306px, 350px); min-height: 0; }
+    .layout.rail-closed { grid-template-columns: minmax(0, 1fr) minmax(306px, 350px); }
+    .rail, .draft, .discussion { min-width: 0; min-height: 0; }
+    .rail, .draft { background: var(--surface); }
+    .rail { border-right: 1px solid var(--line); padding: 16px 12px; overflow: auto; }
+    .rail-closed .rail { display: none; }
+    .rail-title { font-size: .9rem; font-weight: 700; margin: 0 5px 10px; }
+    .rail input { margin-block: 12px 9px; }
+    .rail-group { margin: 14px 5px 6px; font-size: .8rem; color: var(--muted); }
+    .rail-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+    .rail-item { padding: 8px; width: 100%; border: 0; border-radius: 8px; background: transparent; text-align: left; font-size: .85rem; overflow-wrap: anywhere; }
+    .rail-item:hover, .rail-item[aria-pressed="true"] { background: var(--soft); color: var(--deep); }
+    .rail-item[aria-pressed="true"] { font-weight: 680; }
+    .button, .primary, .pill {
+      display: inline-flex; justify-content: center; align-items: center; gap: 6px;
+      min-height: 39px; padding: 7px 12px; border-radius: 9px; font-size: .83rem; font-weight: 650;
+      border: 1px solid var(--line); background: var(--surface);
+    }
+    .primary { background: var(--accent); color: #fff; border-color: transparent; }
+    .primary:hover:not(:disabled) { background: var(--deep); }
+    .button:hover:not(:disabled), .pill:hover:not(:disabled) { background: var(--soft); border-color: #d2c5fc; }
+    .wide { width: 100%; }
+    .text-button { padding: 4px 0; border: 0; background: transparent; font-weight: 650; color: var(--deep); font-size: .84rem; }
+    .text-button:hover { text-decoration: underline; }
+    .discussion, .draft { display: flex; flex-direction: column; }
+    .discussion-header, .draft-header { background: var(--surface); padding: 14px 17px; border-bottom: 1px solid var(--line); }
+    .discussion-header h1 { font-size: clamp(1.13rem, 2.2vw, 1.4rem); letter-spacing: -.025em; overflow-wrap: anywhere; }
+    .topic-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .topic-heading > div { flex: 1 1 160px; min-width: 0; }
+    #view-occurrences { display: none; }
+    .caption { font-size: .79rem; color: var(--muted); }
+    .messages { flex: 1; overflow-y: auto; padding: 20px clamp(12px, 3vw, 30px); overscroll-behavior: contain; }
+    .thread { max-width: 760px; margin: 0 auto; display: grid; gap: 17px; }
+    .message { padding: 13px 15px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .message.user { justify-self: end; max-width: 85%; background: var(--soft); border-color: #e1d9ff; }
+    .role { display: block; margin-bottom: 4px; color: var(--muted); font-size: .75rem; font-weight: 700; }
+    .message-details { margin-top: 8px; color: var(--muted); font-size: .82rem; white-space: normal; }
+    .evidence {
+      margin-top: 11px; padding: 11px 13px; border: 1px solid var(--line);
+      border-left: 3px solid #d38a48; border-radius: 9px; background: #fcfbff; white-space: normal;
+    }
+    .evidence strong { display: block; margin-bottom: 3px; }
+    .composer { background: var(--surface); border-top: 1px solid var(--line); padding: 12px clamp(12px, 3vw, 28px); }
+    .composer-inner { max-width: 760px; margin: 0 auto; }
+    .quick, .composer-actions, .chips, .draft-header-line, .draft-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+    .quick { margin-bottom: 8px; }
+    .pill { min-height: 31px; padding-block: 4px; border-radius: 20px; color: var(--deep); }
+    .compose-field { border: 1px solid #cbd2e6; border-radius: 12px; padding: 7px 9px; }
+    .compose-field textarea { border: 0; padding: 5px 3px; min-height: 52px; }
+    .compose-field:focus-within { border-color: #a28ced; }
+    .composer-actions { justify-content: space-between; padding-top: 4px; }
+    .chips { margin: 5px 0; }
+    .chip { min-height: 27px; border: 0; background: var(--soft); color: var(--deep); border-radius: 12px; padding: 2px 8px; font-size: .76rem; }
+    .draft { border-left: 1px solid var(--line); }
+    .draft-header h2 { font-size: 1.08rem; letter-spacing: -.02em; }
+    .draft-header-line { justify-content: space-between; }
+    .draft-tabs { flex-wrap: nowrap; margin-top: 10px; }
+    .draft-tabs button, .mobile-tabs button {
+      border: 0; border-bottom: 2px solid transparent; padding: 6px 8px; color: var(--muted);
+      background: transparent; font-size: .85rem; font-weight: 640;
+    }
+    .draft-tabs button[aria-pressed="true"], .mobile-tabs button[aria-pressed="true"] { border-bottom-color: var(--accent); color: var(--deep); }
+    .draft-body { flex: 1; overflow: auto; padding: 13px 15px; }
+    .profile { display: grid; gap: 11px; }
+    .profile label, .dialog-form label { display: grid; gap: 4px; font-size: .83rem; font-weight: 650; }
+    input, textarea, select {
+      width: 100%; min-width: 0; border: 1px solid #cbd2e6; background: var(--surface);
+      border-radius: 8px; color: var(--ink); padding: 8px 9px; font-size: .88rem; font-weight: 400;
+    }
+    textarea { resize: vertical; }
+    #description { min-height: 134px; }
+    summary { cursor: pointer; font-size: .85rem; font-weight: 650; }
+    .extra { padding: 8px 0; }
+    .extra label { margin-top: 8px; }
+    .draft-footer { padding: 11px 14px; border-top: 1px solid var(--line); background: var(--surface); }
+    .draft-footer p { margin-bottom: 5px; }
+    .toggle { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--muted); padding: 6px 4px; font-size: .75rem; }
+    .track { width: 25px; height: 14px; padding: 2px; border-radius: 10px; background: #687189; }
+    .track::before { content: ""; display: block; height: 10px; width: 10px; border-radius: 50%; background: white; }
+    .toggle[aria-checked="true"] .track { background: var(--accent); }
+    .toggle[aria-checked="true"] .track::before { transform: translateX(11px); }
+    .comparison { display: grid; gap: 10px; overflow-wrap: anywhere; }
+    .comparison p { padding: 8px; background: var(--page); border-radius: 8px; white-space: pre-wrap; }
+    .comparison strong { display: block; margin-bottom: 2px; }
+    .manuscript { display: grid; gap: 9px; }
+    .manuscript h3 { font-size: 1rem; }
+    .chapter-card { border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; }
+    .chapter-card summary { padding-block: 3px; }
+    .chapter-body { display: grid; gap: 8px; margin-top: 8px; }
+    .chapter-body .text-button { justify-self: start; }
+    .mobile-tabs { display: none; }
+    dialog {
+      width: min(calc(100% - 24px), 550px); max-height: 88dvh; padding: 0; border: 1px solid var(--line);
+      border-radius: 15px; color: var(--ink); background: var(--surface); box-shadow: 0 24px 70px #24224a30;
+    }
+    dialog::backdrop { background: #25224685; }
+    .dialog-header { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 13px 16px; border-bottom: 1px solid var(--line); }
+    .dialog-header h2 { font-size: 1.13rem; }
+    .dialog-body { display: grid; gap: 10px; padding: 14px 16px 17px; }
+    .dialog-form { display: grid; gap: 10px; }
+    .source { margin: 0; padding: 8px 10px; border-left: 3px solid #ab98f4; background: var(--page); }
+    .notice { position: fixed; bottom: 14px; right: 14px; max-width: calc(100% - 28px); color: white; background: var(--ink); border-radius: 9px; padding: 8px 12px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    @media (max-width: 1100px) {
+      .layout { grid-template-columns: 185px minmax(0, 1fr) 300px; }
+      .layout.rail-closed { grid-template-columns: minmax(0, 1fr) 300px; }
+    }
+    @media (max-width: 850px) {
+      .layout, .layout.rail-closed { grid-template-columns: minmax(0, 1fr); position: relative; }
+      .rail {
+        position: absolute; left: 0; top: 0; bottom: 0; width: min(270px, 82vw); z-index: 2;
+        display: none; box-shadow: 7px 0 25px #24224a18;
+      }
+      .layout.mobile-rail .rail { display: block; }
+      .mobile-tabs { display: flex; gap: 10px; }
+      .brand { display: none; }
+      .draft { display: none; border-left: 0; }
+      .layout[data-pane="draft"] .draft { display: flex; }
+      .layout[data-pane="draft"] .discussion { display: none; }
+      .topbar { padding-inline: 10px; gap: 8px; }
+      .top-actions { gap: 4px; }
+      .topbar .button { padding-inline: 8px; }
+      #view-occurrences { display: inline-flex; }
+      [data-draft-tab="manuscript"] { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="index.html"><span class="mark" aria-hidden="true">✦</span> AetherScribe</a>
+      <nav class="breadcrumbs" aria-label="Lokasi halaman"><a href="index.html">Lokakarya</a> / <span id="breadcrumb-entity"></span></nav>
+      <div class="top-actions">
+        <button type="button" class="button" id="rail-toggle" data-action="rail" aria-controls="rail" aria-expanded="true">Riwayat</button>
+        <span class="label">Simulasi</span>
+      </div>
+    </header>
+
+    <div class="layout" id="layout" data-pane="chat">
+      <aside class="rail" id="rail" aria-label="Riwayat Lokakarya">
+        <p class="rail-title">Lokakarya</p>
+        <button type="button" class="primary wide" data-action="new-topic">＋ Diskusi baru</button>
+        <label><span class="sr-only">Cari topik obrolan</span><input type="search" id="topic-search" placeholder="Cari topik…"></label>
+        <p class="rail-group" id="rail-entity"></p>
+        <ul class="rail-list" id="topics"></ul>
+        <button type="button" class="rail-item" id="sample-entity" data-action="sample-entity" hidden></button>
+        <p class="rail-group">Draf entri</p>
+        <ul class="rail-list">
+          <li><button type="button" class="rail-item" id="sample-draft" data-action="sample-draft">Guru untuk Raka</button></li>
+        </ul>
+      </aside>
+
+      <main class="discussion" id="discussion">
+        <header class="discussion-header">
+          <div class="mobile-tabs" role="group" aria-label="Tampilan ruang obrolan">
+            <button type="button" data-pane="chat" aria-pressed="true">Diskusi</button>
+            <button type="button" data-pane="draft" aria-pressed="false">Draf entitas</button>
+          </div>
+          <div class="topic-heading">
+            <div>
+              <h1 id="topic-title"></h1>
+              <p id="topic-mode" class="caption"></p>
+            </div>
+            <button type="button" class="button" id="view-occurrences" data-action="sources" data-source-mode="read"
+              aria-haspopup="dialog">Lihat kemunculan</button>
+          </div>
+        </header>
+        <div class="messages" id="messages" role="region" aria-label="Riwayat obrolan">
+          <div class="thread" id="thread"></div>
+        </div>
+        <form class="composer" id="composer">
+          <div class="composer-inner">
+            <div class="quick">
+              <button type="button" class="pill" data-action="suggest" data-prompt="lore">✦ Kembangkan lore</button>
+              <button type="button" class="pill" data-action="suggest" data-prompt="consistency">Periksa konsistensi</button>
+            </div>
+            <div class="compose-field">
+              <label class="sr-only" for="question">Pesan</label>
+              <textarea id="question" rows="2" maxlength="1000" placeholder="Diskusikan ide atau entitas dengan AI…"></textarea>
+              <div class="chips" aria-label="Rujukan pilihan" id="attachments"></div>
+              <div class="composer-actions">
+                <button type="button" class="text-button" data-action="sources" data-source-mode="attach">＋ Lampirkan rujukan</button>
+                <button type="submit" class="primary">Kirim pesan</button>
+              </div>
+            </div>
+          </div>
+        </form>
+      </main>
+
+      <aside class="draft" aria-labelledby="draft-title">
+        <header class="draft-header">
+          <div class="mobile-tabs" role="group" aria-label="Tampilan ruang obrolan">
+            <button type="button" data-pane="chat" aria-pressed="false">Diskusi</button>
+            <button type="button" data-pane="draft" aria-pressed="true">Draf entitas</button>
+          </div>
+          <div class="draft-header-line">
+            <h2 id="draft-title">Draf entitas</h2>
+            <button type="button" class="toggle" role="switch" aria-checked="true" id="auto-fill" data-action="auto-fill" hidden>
+              Isi draf otomatis <span class="track" aria-hidden="true"></span>
+            </button>
+          </div>
+          <p id="draft-status" class="caption" aria-live="polite"></p>
+          <div class="draft-tabs" role="group" aria-label="Bagian draf">
+            <button type="button" data-draft-tab="profile" aria-pressed="true">Profil</button>
+            <button type="button" data-draft-tab="manuscript" aria-pressed="false">Naskah</button>
+            <button type="button" data-draft-tab="relations" aria-pressed="false">Relasi</button>
+            <button type="button" data-draft-tab="changes" aria-pressed="false">Perubahan</button>
+          </div>
+        </header>
+        <div class="draft-body">
+          <form class="profile" id="profile">
+            <label>Nama entri<input name="name" maxlength="80" placeholder="Boleh diisi nanti"></label>
+            <label>Kategori<select name="category"><option>Karakter</option><option>Lokasi</option><option>Sistem sihir</option><option>Item</option><option>Lainnya</option></select></label>
+            <label>Deskripsi<textarea name="description" id="description" maxlength="2000" placeholder="Tulis deskripsi entri…"></textarea></label>
+            <button type="button" class="text-button" data-action="harvest" id="harvest">✦ Tarik dari diskusi</button>
+            <details class="extra">
+              <summary>Detail tambahan</summary>
+              <label>Alias<input name="aliases" placeholder="Pisahkan dengan koma"></label>
+              <label>Tag<input name="tags" placeholder="Pisahkan dengan koma"></label>
+            </details>
+          </form>
+          <div id="manuscript" class="manuscript" hidden></div>
+          <div id="relations" class="comparison" hidden></div>
+          <div id="changes" class="comparison" hidden></div>
+        </div>
+        <footer class="draft-footer" id="draft-footer">
+          <p class="caption" id="save-hint"></p>
+          <button type="button" class="primary wide" id="save" data-action="save">Simpan perubahan</button>
+        </footer>
+      </aside>
+    </div>
+  </div>
+
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <p class="notice" role="status" id="notice" hidden></p>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const select = selector => document.querySelector(selector);
+    const escapeHTML = value => String(value).replace(/[&<>"']/g, character =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+    const fields = { name: "Nama", category: "Kategori", description: "Deskripsi", aliases: "Alias", tags: "Tag" };
+    const chapters = [
+      { id: "bab12", title: "Bab 12", summary: "Raka terluka saat mempertahankan gerbang.", text: "Raka kehilangan tangan kiri saat gerbang direbut.", entity: "Raka" },
+      { id: "bab14", title: "Bab 14", summary: "Raka kembali berjaga dan meraih busurnya saat lonceng berbunyi.", text: "Sang Penjaga meraih busur ketika lonceng kedua berbunyi.", entity: "Raka" },
+      { id: "bab15", title: "Bab 15", summary: "Mira melanjutkan pekerjaannya sebagai penyembuh.", text: "Mira kembali membuka rumah rawat setelah pengepungan.", entity: "Mira" },
+    ];
+    const rakaForm = { name: "Raka", category: "Karakter", description: "Penjaga Gerbang Utara. Raka kehilangan tangan kirinya saat gerbang direbut.", aliases: "Sang Penjaga", tags: "Gerbang Utara" };
+    const miraForm = { name: "Mira", category: "Karakter", description: "Penyembuh yang memilih tinggal di kota seusai pengepungan.", aliases: "", tags: "Rumah rawat" };
+    function makeWorkspace(mode, form, topics, selected = topics[0].id) {
+      return { mode, form: { ...form }, original: { ...form }, topics, selected, autoFill: true, saved: false, attachments: [], input: "" };
+    }
+    const topicTitle = params.get("topic")?.slice(0, 120);
+    const requestedName = params.get("name")?.slice(0, 80);
+    const requestedCategory = params.get("category") || "Karakter";
+    const sampleDraft = makeWorkspace("create", {
+      name: "Guru untuk Raka", category: "Karakter", description: "Seorang guru yang membuat Raka mau mendengarkan tanpa merasa digurui.", aliases: "", tags: "",
+    }, [{ id: "teacher", title: "Guru untuk Raka", messages: [{ role: "assistant", text: "Kita bisa mulai dari satu hal yang Raka masih sulit terima. Apa yang akan membuatnya percaya pada gurunya?" }] }]);
+    const raka = makeWorkspace("edit", rakaForm, [
+      { id: "physical", title: "Konsistensi kondisi fisik Raka", messages: [
+        { role: "user", text: "Periksa konsistensi kondisi fisik Raka." },
+        { role: "assistant", text: "Ada satu detail tentang tangan kiri Raka yang bisa diperiksa.", evidence: true },
+      ] },
+      { id: "reason", title: "Mengapa Raka tetap berjaga?", messages: [
+        { role: "user", text: "Apa alasan Raka bertahan di gerbang?" },
+        { role: "assistant", text: "Raka bisa mempertahankan gerbang karena tempat itu masih mengingatkannya pada keluarganya." },
+      ] },
+    ]);
+    const mira = makeWorkspace("edit", miraForm, [
+      { id: "purpose", title: "Tujuan Mira setelah pengepungan", messages: [
+        { role: "user", text: "Apa yang ingin Mira lakukan setelah pengepungan?" },
+        { role: "assistant", text: "Mira bisa membuka lagi rumah rawatnya. Anggap itu keputusan yang ia buat sendiri setelah melihat kebutuhan kota." },
+      ] },
+    ]);
+    const existing = requestedName === "Mira" ? mira : raka;
+    const selectedTopic = existing.topics.find(topic => topic.title === topicTitle);
+    if (selectedTopic) existing.selected = selectedTopic.id;
+    let workspace = params.get("mode") === "create"
+      ? makeWorkspace("create", {
+        name: requestedName || "", category: requestedCategory, description: params.get("idea")?.slice(0, 600) || "",
+        aliases: "", tags: "",
+      }, [{ id: "new", title: requestedName || "Entitas baru", messages: [
+        { role: "assistant", text: "Kita bisa mulai dari peran entitas ini dalam cerita. Apa yang ingin kamu eksplorasi dulu?" },
+      ] }])
+      : existing;
+    let topicSequence = 0;
+    let activeDraftTab = "profile";
+    let manuscriptWorkspace;
+    let noticeTimer;
+    let dialogTrigger;
+    const dialog = select("#dialog");
+    const question = select("#question");
+    const layout = select("#layout");
+    const profile = select("#profile");
+    const topic = () => workspace.topics.find(item => item.id === workspace.selected);
+    const entityName = () => workspace.form.name.trim() || (workspace.mode === "create" ? "Entitas baru" : "Entitas");
+    const changed = () => Object.keys(fields).filter(key => workspace.form[key] !== workspace.original[key]);
+
+    function showDialog(title, content) {
+      if (!dialog.open) dialogTrigger = document.activeElement;
+      dialog.innerHTML = `<header class="dialog-header"><h2 id="dialog-title">${escapeHTML(title)}</h2><button type="button" class="button" data-action="close">Tutup</button></header><div class="dialog-body">${content}</div>`;
+      if (!dialog.open) dialog.showModal();
+      dialog.querySelector("[data-action='close']").focus();
+    }
+
+    function renderTopics() {
+      const search = select("#topic-search").value.trim().toLowerCase();
+      const list = workspace.topics.filter(item => item.title.toLowerCase().includes(search));
+      select("#topics").innerHTML = list.length ? list.map(item => `<li><button type="button" class="rail-item" data-action="topic" data-id="${item.id}" aria-pressed="${item.id === workspace.selected}">${escapeHTML(item.title)}</button></li>`).join("")
+        : '<li class="caption">Topik tidak ditemukan.</li>';
+      select("#sample-draft").setAttribute("aria-pressed", String(workspace === sampleDraft));
+      select("#sample-entity").textContent = `Buka riwayat ${existing.form.name}`;
+      select("#sample-entity").hidden = workspace === existing;
+      select("#rail-entity").textContent = entityName();
+    }
+
+    function renderThread(scroll = false) {
+      select("#topic-title").textContent = topic().title;
+      select("#breadcrumb-entity").textContent = entityName();
+      select("#topic-mode").textContent = workspace.mode === "edit" ? "Kembangkan entitas Codex" : "Rancang entri baru";
+      select("#view-occurrences").hidden = workspace.mode !== "edit";
+      const thread = select("#thread");
+      thread.innerHTML = topic().messages.map(message => {
+        const evidence = message.evidence ? '<div class="evidence"><strong>Kondisi tangan kiri Raka</strong><p>Raka kehilangan tangan kirinya di Bab 12. Di Bab 14 ia kembali meraih busur. Periksa apakah adegan kedua sudah menunjukkan bagaimana ia beradaptasi.</p><button type="button" class="text-button" data-action="evidence">Lihat bukti dalam naskah</button></div>' : "";
+        const references = message.references?.length ? `<details class="message-details"><summary>Rujukan terlampir</summary>${message.references.map(reference => `<p>${escapeHTML(reference.title)}</p>`).join("")}</details>` : "";
+        return `<div class="message ${message.role}"><span class="role">${message.role === "user" ? "Penulis" : "Asisten AI"}</span>${escapeHTML(message.text)}${evidence}${references}</div>`;
+      }).join("") || '<p class="caption">Mulai dengan satu aspek yang ingin kamu bahas.</p>';
+      if (scroll) select("#messages").scrollTop = select("#messages").scrollHeight;
+    }
+
+    function renderAttachments() {
+      select("#attachments").innerHTML = workspace.attachments.map(reference => `<button type="button" class="chip" data-action="remove" data-id="${reference.id}" aria-label="Lepas ${escapeHTML(reference.title)}">${escapeHTML(reference.title)} <span aria-hidden="true">×</span></button>`).join("");
+      for (const button of document.querySelectorAll("#manuscript [data-action='attach']")) {
+        const selected = workspace.attachments.some(item => item.id === button.dataset.id);
+        button.textContent = selected ? "Rujukan dipilih" : "Gunakan sebagai rujukan";
+        button.disabled = selected;
+      }
+    }
+
+    function manuscriptChapters() {
+      const manuscriptEntity = workspace === raka ? "Raka" : workspace === mira ? "Mira" : "";
+      return chapters.filter(chapter => chapter.entity === manuscriptEntity);
+    }
+
+    function renderManuscript() {
+      if (workspace === manuscriptWorkspace) return;
+      manuscriptWorkspace = workspace;
+      const cards = manuscriptChapters().map(chapter => `
+        <details class="chapter-card" name="bab-kemunculan">
+          <summary>${escapeHTML(chapter.title)}</summary>
+          <div class="chapter-body">
+            <p class="caption">${escapeHTML(chapter.summary)}</p>
+            <blockquote class="source">${escapeHTML(chapter.text)}</blockquote>
+            <button type="button" class="text-button" data-action="attach" data-id="${chapter.id}">Gunakan sebagai rujukan</button>
+          </div>
+        </details>`).join("");
+      select("#manuscript").innerHTML = `<h3>Kemunculan di naskah</h3>${cards || '<p class="caption">Belum ada kemunculan dalam naskah contoh.</p>'}`;
+    }
+
+    function renderDraft(syncFields = true) {
+      if (syncFields) for (const name of Object.keys(fields)) profile.elements[name].value = workspace.form[name];
+      const diff = changed();
+      select("#draft-status").textContent = diff.length ? `${diff.length} perubahan pada formulir`
+        : workspace.saved ? "Tersimpan dalam simulasi" : workspace.mode === "create" ? "Belum masuk Codex" : "Belum ada perubahan";
+      select("#auto-fill").hidden = workspace.mode !== "create";
+      select("#auto-fill").setAttribute("aria-checked", String(workspace.autoFill));
+      select("#harvest").hidden = workspace.mode !== "create";
+      const ready = !!workspace.form.name.trim() && !!workspace.form.description.trim();
+      select("#save").textContent = workspace.mode === "create" ? "Simpan ke Codex" : "Simpan perubahan";
+      select("#save").disabled = !ready || (workspace.mode === "edit" && !diff.length);
+      select("#save-hint").textContent = ready ? "Penyimpanan berlaku di mockup ini." : "Isi nama dan deskripsi untuk menyimpan.";
+      select('[data-draft-tab="manuscript"]').hidden = workspace.mode !== "edit";
+      for (const button of document.querySelectorAll("[data-draft-tab]")) {
+        button.setAttribute("aria-pressed", String(button.dataset.draftTab === activeDraftTab));
+      }
+      profile.hidden = activeDraftTab !== "profile";
+      select("#manuscript").hidden = activeDraftTab !== "manuscript";
+      select("#relations").hidden = activeDraftTab !== "relations";
+      select("#changes").hidden = activeDraftTab !== "changes";
+      select("#draft-footer").hidden = activeDraftTab === "manuscript";
+      select("#relations").innerHTML = workspace === raka
+        ? "<p><strong>Mira</strong>Sekutu · Merawat Raka setelah pengepungan.</p>"
+        : workspace === mira ? "<p><strong>Raka</strong>Sekutu · Penjaga Gerbang Utara.</p>" : '<p class="caption">Draf ini belum memiliki relasi.</p>';
+      select("#changes").innerHTML = diff.length
+        ? diff.map(name => `<p><strong>${fields[name]}</strong>${escapeHTML(workspace.form[name] || "Kosong")}</p>`).join("")
+        : '<p class="caption">Belum ada perubahan pada formulir.</p>';
+    }
+
+    function renderWorkspace() {
+      question.value = workspace.input;
+      renderTopics();
+      renderThread(true);
+      renderManuscript();
+      renderAttachments();
+      renderDraft();
+    }
+
+    function showSources(mode) {
+      const adding = mode === "attach";
+      const browsing = mode === "read";
+      const shown = mode === "evidence" ? chapters.slice(0, 2)
+        : browsing ? manuscriptChapters() : chapters;
+      showDialog(adding ? "Lampirkan rujukan" : mode === "evidence" ? "Bukti dalam naskah" : "Kemunculan di naskah", `
+        ${adding ? '<button type="button" class="button" data-action="attach" data-id="raka">Lampirkan Codex · Raka</button>' : ""}
+        ${shown.map(chapter => `<article><strong>${escapeHTML(chapter.title)}</strong>${browsing ? `<p class="caption">${escapeHTML(chapter.summary)}</p>` : ""}<blockquote class="source">${escapeHTML(chapter.text)}</blockquote>
+          ${adding || browsing ? `<button type="button" class="text-button" data-action="attach" data-id="${chapter.id}">${browsing ? "Gunakan sebagai rujukan" : `Gunakan kutipan ${escapeHTML(chapter.title)}`}</button>` : ""}
+        </article>`).join("") || '<p class="caption">Belum ada kemunculan dalam naskah contoh.</p>'}`);
+    }
+
+    function updateRail() {
+      const mobile = matchMedia("(max-width: 850px)").matches;
+      select("#rail-toggle").setAttribute("aria-expanded", String(mobile
+        ? layout.classList.contains("mobile-rail") : !layout.classList.contains("rail-closed")));
+    }
+
+    function hideMobileRail() {
+      layout.classList.remove("mobile-rail");
+      updateRail();
+    }
+
+    function setPane(pane) {
+      layout.dataset.pane = pane;
+      for (const button of document.querySelectorAll("button[data-pane]")) {
+        button.setAttribute("aria-pressed", String(button.dataset.pane === pane));
+      }
+      hideMobileRail();
+    }
+
+    function notify(text) {
+      const notice = select("#notice");
+      clearTimeout(noticeTimer);
+      notice.textContent = text;
+      notice.hidden = false;
+      noticeTimer = setTimeout(() => { notice.hidden = true; }, 3200);
+    }
+
+    function draftSuggestion() {
+      return workspace === sampleDraft || /guru/i.test(workspace.form.name)
+        ? "Seorang guru yang menguji pilihan Raka melalui tindakan kecil. Ia memberi Raka kesempatan memperbaiki kesalahannya secara mandiri."
+        : `${entityName()} memiliki peran yang terlihat melalui satu pilihan penting. Tunjukkan apa yang ia inginkan dan apa yang harus dikorbankannya.`;
+    }
+
+    function send() {
+      const text = question.value.trim();
+      if (!text) { question.focus(); return; }
+      const references = [...workspace.attachments];
+      topic().messages.push({ role: "user", text, references });
+      const consistency = /konsisten|cedera|tangan|busur/i.test(text);
+      const reply = consistency && workspace === raka
+        ? { role: "assistant", text: "Mulai dari adegan cedera dan adegan pertama saat Raka kembali berjaga. Tentukan perubahan yang ingin terlihat pada geraknya.", evidence: true }
+        : { role: "assistant", text: draftSuggestion() };
+      topic().messages.push(reply);
+      if (workspace.mode === "create" && workspace.autoFill) workspace.form.description = reply.text;
+      workspace.attachments = [];
+      workspace.input = "";
+      question.value = "";
+      renderAttachments();
+      renderDraft();
+      renderThread(true);
+      question.focus();
+    }
+
+    select("#topic-search").addEventListener("input", renderTopics);
+    question.addEventListener("input", () => { workspace.input = question.value; });
+    select("#composer").addEventListener("submit", event => { event.preventDefault(); send(); });
+    profile.addEventListener("submit", event => event.preventDefault());
+    profile.addEventListener("input", event => {
+      if (!(event.target.name in fields)) return;
+      workspace.form[event.target.name] = event.target.value;
+      select("#breadcrumb-entity").textContent = entityName();
+      select("#rail-entity").textContent = entityName();
+      renderDraft(false);
+    });
+    dialog.addEventListener("close", () => { if (dialogTrigger?.isConnected) dialogTrigger.focus(); });
+    dialog.addEventListener("submit", event => {
+      if (event.target.id !== "topic-form") return;
+      event.preventDefault();
+      const title = new FormData(event.target).get("title").trim();
+      if (!title) return;
+      const id = `topic-${++topicSequence}`;
+      workspace.topics.unshift({ id, title, messages: [] });
+      workspace.selected = id;
+      workspace.input = "";
+      workspace.attachments = [];
+      dialog.close();
+      setPane("chat");
+      renderWorkspace();
+    });
+    document.addEventListener("click", event => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      const { action, pane, draftTab, id, sourceMode, prompt } = button.dataset;
+      if (pane) setPane(pane);
+      if (draftTab) { activeDraftTab = draftTab; renderDraft(); }
+      if (action === "rail") {
+        const mobile = matchMedia("(max-width: 850px)").matches;
+        layout.classList.toggle(mobile ? "mobile-rail" : "rail-closed");
+        updateRail();
+      }
+      if (action === "topic") {
+        workspace.selected = id;
+        workspace.input = "";
+        workspace.attachments = [];
+        setPane("chat");
+        renderWorkspace();
+      }
+      if (action === "sample-draft" || action === "sample-entity") {
+        workspace = action === "sample-draft" ? sampleDraft : existing;
+        activeDraftTab = "profile";
+        setPane("chat");
+        renderWorkspace();
+      }
+      if (action === "new-topic") showDialog("Diskusi baru", '<form class="dialog-form" id="topic-form"><label>Topik diskusi<input name="title" required maxlength="80" placeholder="Misalnya, alasan Raka tetap berjaga"></label><button class="primary" type="submit">Mulai diskusi</button></form>');
+      if (action === "close") dialog.close();
+      if (action === "evidence" || action === "sources") showSources(action === "evidence" ? "evidence" : sourceMode);
+      if (action === "attach") {
+        const chapter = chapters.find(item => item.id === id);
+        if (!workspace.attachments.some(item => item.id === id)) workspace.attachments.push({ id, title: chapter ? `Kutipan · ${chapter.title}` : "Codex · Raka" });
+        renderAttachments();
+        if (dialog.open) dialog.close();
+      }
+      if (action === "remove") { workspace.attachments = workspace.attachments.filter(item => item.id !== id); renderAttachments(); }
+      if (action === "suggest") {
+        question.value = prompt === "lore" ? `Bagaimana cara mengembangkan ${entityName()} lebih jauh?` : `Apa yang perlu saya periksa dari konsistensi ${entityName()}?`;
+        workspace.input = question.value;
+        question.focus();
+      }
+      if (action === "auto-fill") { workspace.autoFill = !workspace.autoFill; renderDraft(false); }
+      if (action === "harvest") { workspace.form.description = draftSuggestion(); renderDraft(); notify("Ringkasan contoh dimasukkan ke draf."); }
+      if (action === "save") {
+        workspace.mode = "edit";
+        workspace.original = { ...workspace.form };
+        workspace.saved = true;
+        renderWorkspace();
+        notify("Perubahan disimpan dalam simulasi.");
+      }
+    });
+    matchMedia("(max-width: 850px)").addEventListener("change", event => {
+      updateRail();
+      if (event.matches && activeDraftTab === "manuscript") {
+        activeDraftTab = "profile";
+        renderDraft();
+      }
+    });
+    updateRail();
+    renderWorkspace();
+  </script>
+</body>
+</html>

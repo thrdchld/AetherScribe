@@ -26,7 +26,7 @@ export class CircuitBreaker {
   constructor(
     private readonly threshold = 3,
     private readonly resetMs = 30_000,
-    private readonly now: () => number = Date.now,
+    private readonly now: () => number = () => Date.now(),
   ) {}
 
   /**
@@ -37,7 +37,7 @@ export class CircuitBreaker {
     const s = this.states.get(provider);
     if (!s) return true;
     if (s.failures >= this.threshold) {
-      if (this.now() > s.resetTime) {
+      if (this.now() >= s.resetTime) {
         if (s.halfOpenInFlight) return false;
         s.halfOpenInFlight = true;
         return true;
@@ -49,6 +49,11 @@ export class CircuitBreaker {
 
   recordSuccess(provider: string): void {
     this.states.delete(provider);
+  }
+
+  retryAt(provider: string): number | undefined {
+    const state = this.states.get(provider);
+    if (state && state.failures >= this.threshold && state.resetTime > this.now()) return state.resetTime;
   }
 
   recordFailure(provider: string): void {

@@ -265,12 +265,17 @@ format v12 menyimpan catatan, dan impor proyek memetakan ulang setiap tautan bab
   - `maxOutputTokens` | `number` | Opsional | 4096 | Batas keluaran per permintaan Diskusi AI, termasuk kelanjutan.
   - `messages` | `ChatMessage[]` | Tidak | `[]` | Riwayat pesan. `requestSnapshot` opsional menyimpan judul dan teks konteks bab serta hasil ekspansi dan nama lampiran manual.
   - `draft` | `ChatSessionDraft` | Ya | `undefined` | Teks, ID Codex proyek yang sama, dan revisi draf. Field opsional ini memakai record yang tersedia. Transaksi penyimpanan pertanyaan mengosongkan revisi yang dikirim.
-  - `lastMessageAt` | `number` | Tidak | `Date.now()` | Timestamp pesan terakhir
+  - `workshopDraft` | `WorkshopDraft` | Ya | `undefined` | Nama, kategori, deskripsi, alias, dan tag draf entri yang dibuka lewat ID sesi
+  - `workshopAutoFill` | `boolean` | Ya | `true` untuk draf baru | Pilihan pengisian otomatis yang mengikuti sesi pembuatan entri saat sesi ditautkan ke Codex
+  - `workshopSourceQuote` | `string` | Ya | `undefined` | Salinan kutipan yang dibawa dari Diskusi AI
+  - `lastMessageAt` | `number` | Tidak | `Date.now()` | Timestamp pesan atau aktivitas draf Lokakarya terakhir
   - `mode` | `SessionMode` | Ya | `'brainstorm'` | Mode: `'prose-review'|'plot-check'|'brainstorm'`
   - `smartAutoEnabled` | `boolean` | Ya | `true` | Otomatis injeksi konteks relevan
   - `kind` | `'studio'|'scribble'|'workshop'` | Ya | `'studio'` | Jenis workspace chat
-  - `workshopKey` | `string` | Ya | `undefined` | Kunci entri lokakarya (`entry:<id>` / `new:<name>`)
+  - `workshopKey` | `string` | Ya | `undefined` | Kunci entri Lokakarya `entry:<id>` atau kunci literal untuk pintasan dari Diskusi AI dan Scribble
 - **Relasi:** `projectId` menunjuk ke proyek, `chapterId`, `activeChapterId`, dan `draft.attachedChapterIds[]` ke bab, serta `draft.attachedCodexIds[]` ke entri Codex di proyek sesi. Penghapusan sumber melepas lampiran dari draf. Cuplikan yang sudah masuk riwayat disimpan sebagai teks.
+- `draft.workshopReferences[]` menyimpan lampiran pesan Lokakarya. ID entri
+  dan bab menunjuk ke proyek yang sama. Kutipan membawa revisi bab asal.
 - **Index penting:** `++id`, `projectId`, `chapterId`, `activeChapterId`, `lastMessageAt`
 - **File migration terkait:** `src/db.ts` (v11, v13, v14)
 

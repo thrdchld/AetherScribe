@@ -1,10 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { getLastActiveTabForStudio, getStudioForViewMode, normalizeViewMode, rememberLastActiveTab, STUDIOS } from './studioNavigation';
 afterEach(() => vi.unstubAllGlobals());
-it.each([['arc', 'continuity'], ['orphans', 'completeness'], ['unknown', 'write'], [null, 'write'], ['workshop', 'codex']])('normalizes %s into a rendered destination', (input, output) => expect(normalizeViewMode(input)).toBe(output));
-it('preserves valid modes and only permits workshop with a live target', () => {
-  for (const studio of STUDIOS) for (const tab of studio.tabs) expect(normalizeViewMode(tab.mode, true)).toBe(tab.mode);
-  expect(normalizeViewMode('workshop')).toBe('codex');
+it.each([['arc', 'continuity'], ['orphans', 'completeness'], ['unknown', 'write'], [null, 'write'], ['workshop', 'workshop']])('normalizes %s into a rendered destination', (input, output) => expect(normalizeViewMode(input)).toBe(output));
+it('preserves valid modes including the workshop home', () => {
+  for (const studio of STUDIOS) for (const tab of studio.tabs) expect(normalizeViewMode(tab.mode)).toBe(tab.mode);
   expect(getStudioForViewMode('orphans')).toBe('world');
   expect(getStudioForViewMode('arc')).toBe('analysis');
 });

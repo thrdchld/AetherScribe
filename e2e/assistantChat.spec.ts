@@ -784,6 +784,9 @@ for (const width of [1280, 390]) {
       const description = 'Surat yang dikembalikan oleh Jati kepada Nara.';
       await page.getByPlaceholder('Hasil diskusi muncul di sini', { exact: false }).fill(description);
       await page.getByRole('button', { name: 'Simpan ke Codex' }).click();
+      await expect(page.getByRole('heading', { name: 'Profil entitas' })).toBeVisible();
+      await expect(page.getByRole('switch', { name: 'Isi draf otomatis' })).toBeChecked();
+      await page.getByRole('button', { name: 'Kembali', exact: true }).click();
       await expect(draft).toBeVisible();
       expect(await codexEntries()).toEqual([expect.objectContaining({ name: 'Surat Biru', description })]);
     });

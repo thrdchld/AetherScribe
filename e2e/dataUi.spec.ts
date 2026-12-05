@@ -657,7 +657,7 @@ test('Codex saves optional details and shows the current value and chapter histo
     localStorage.setItem('aether_view_mode', 'codex');
   });
   await page.reload();
-  await page.getByRole('button', { name: 'Entri Baru', exact: true }).click();
+  await page.getByRole('button', { name: 'Buat entri manual', exact: true }).click();
   await page.getByPlaceholder('misal: Kota Angin', { exact: true }).fill('Raka');
   await page.getByPlaceholder('Deskripsikan sejarah atau sifat unik untuk memberi konteks pada AI...').fill('Ksatria yang menjaga kota.');
 
@@ -992,7 +992,7 @@ test('Codex uploads, previews, replaces and removes a local cover', async ({ pag
 
   await page.evaluate(() => localStorage.setItem('aether_view_mode', 'codex'));
   await page.reload();
-  await page.getByRole('button', { name: 'Entri Baru', exact: true }).click();
+  await page.getByRole('button', { name: 'Buat entri manual', exact: true }).click();
   await page.getByPlaceholder('misal: Kota Angin', { exact: true }).fill('Raka');
   await page.getByPlaceholder('Deskripsikan sejarah atau sifat unik untuk memberi konteks pada AI...').fill('Ksatria yang menjaga kota.');
   const upload = page.getByLabel('Pilih gambar sampul (opsional)');

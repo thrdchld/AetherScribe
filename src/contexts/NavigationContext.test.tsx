@@ -41,14 +41,20 @@ it('canonicalizes storage/setter while preserving chapter and entity deep links'
   expect(hook.result.current.pendingAtlasTarget).toEqual({ mapId: 9, markerId: 3 });
   expect(hook.result.current.activeChapterId).toBe(7);
 });
-it('requires a workshop target and preserves the previous panel on close', async () => {
+it('opens the workshop home and preserves the panel that opened the discussion', async () => {
   const hook = renderHook(useNavigation, { wrapper });
   await act(async () => { await hook.result.current.setViewMode('workshop'); });
-  expect(hook.result.current.viewMode).toBe('codex');
+  expect(hook.result.current.viewMode).toBe('workshop');
+  expect(hook.result.current.workshopTarget).toBeNull();
   act(() => hook.result.current.openWorkshop({ mode: 'edit', entryId: 44 }));
   expect(hook.result.current.viewMode).toBe('workshop');
   expect(hook.result.current.workshopTarget).toEqual({ mode: 'edit', entryId: 44 });
-  expect(localStorage.getItem('aether_view_mode')).toBe('codex');
+  expect(localStorage.getItem('aether_view_mode')).toBe('write');
+  act(() => hook.result.current.closeWorkshop());
+  expect(hook.result.current.viewMode).toBe('workshop');
+  expect(hook.result.current.workshopTarget).toBeNull();
+  await act(async () => { await hook.result.current.setViewMode('codex'); });
+  act(() => hook.result.current.openWorkshop({ mode: 'edit', entryId: 44 }));
   act(() => hook.result.current.closeWorkshop());
   expect(hook.result.current.viewMode).toBe('codex');
   expect(hook.result.current.workshopTarget).toBeNull();

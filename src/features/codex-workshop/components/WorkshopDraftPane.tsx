@@ -1,12 +1,15 @@
-import React, { useId, useState } from 'react';
-import { Wand2, Check, AlertTriangle, Loader2, Database, ShieldCheck, ScanText } from 'lucide-react';
-import { CodexEntry, CodexCategory } from '@/src/types';
-import { cn } from '@/src/lib/utils';
+import { useId, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { AlertTriangle, Check, ChevronDown, Database, Loader2, ScanText, ShieldCheck, Wand2 } from 'lucide-react';
+import { ModalDialog } from '@/src/components/common/ModalDialog';
+import type { CodexEntry } from '@/src/types';
 import type { CategoryDef } from '@/src/lib/codexCategories';
+import { cn } from '@/src/lib/utils';
 
 interface WorkshopDraftPaneProps {
   draft: Partial<CodexEntry>;
-  setDraft: React.Dispatch<React.SetStateAction<Partial<CodexEntry>>>;
+  setDraft: Dispatch<SetStateAction<Partial<CodexEntry>>>;
+  autoFill?: boolean;
+  onAutoFillChange: (enabled: boolean) => void;
   categories: CategoryDef[];
   isDuplicateName: boolean;
   isHarvesting: boolean;
@@ -20,195 +23,191 @@ interface WorkshopDraftPaneProps {
   isAuditingDeep: boolean;
   canAuditDeep: boolean;
   onAuditDeep: () => void;
-  /** 'edit' menampilkan badge perubahan per-field & label tombol "Simpan perubahan". */
   mode: 'create' | 'edit';
-  /** Nama field yang berbeda dari entri asli (mode edit). */
-  changedFields: Set<string>;
+  changedFields: ReadonlySet<string>;
 }
 
-/** Badge kecil penanda field yang berubah dari entri asli. */
+const muted = 'text-slate-600 dark:text-slate-300';
+const label = 'mb-1.5 flex items-center gap-2 text-sm font-medium';
+const control = 'w-full rounded-xl border border-[var(--border-primary)] bg-background px-3 py-2 text-base focus-visible:border-indigo-500 focus-visible:ring-1 focus-visible:ring-offset-0 sm:text-sm';
+const secondaryButton = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[var(--border-primary)] px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-60 dark:text-indigo-300 dark:hover:bg-indigo-500/10';
+
 function ChangedBadge() {
-  return (
-    <span className="text-[9px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-500 bg-amber-50 dark:bg-amber-900/30 px-1.5 py-0.5 rounded">
-      diubah
-    </span>
-  );
+  return <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-200">diubah</span>;
 }
 
-/**
- * Formulir draf Codex di samping diskusi. Mode edit dimuat dari entri yang sudah ada.
- */
 export function WorkshopDraftPane({
-  draft,
-  setDraft,
-  categories,
-  isDuplicateName,
-  isHarvesting,
-  onHarvest,
-  isSaving,
-  canSave,
-  onSave,
-  isAuditing,
-  canAudit,
-  onAudit,
-  isAuditingDeep,
-  canAuditDeep,
-  onAuditDeep,
-  mode,
-  changedFields,
+  draft, setDraft, autoFill, onAutoFillChange, categories, isDuplicateName, isHarvesting, onHarvest,
+  isSaving, canSave, onSave, isAuditing, canAudit, onAudit, isAuditingDeep, canAuditDeep, onAuditDeep,
+  mode, changedFields,
 }: WorkshopDraftPaneProps) {
-  const inputId = useId();
+  const id = useId();
   const isEdit = mode === 'edit';
-  // Simpan teks saat mengetik agar koma terakhir tetap ada sebelum nilai berikutnya.
-  const [aliasInput, setAliasInput] = useState(() => draft.aliases?.join(', ') ?? '');
-  const [tagInput, setTagInput] = useState(() => draft.tags?.join(', ') ?? '');
-  const hasOriginalCategory = categories.some(category => category.slug === draft.category);
-  return (
-    <div className="w-full md:w-[380px] shrink-0 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col h-full">
-      <div className="h-14 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 px-5 bg-slate-50 dark:bg-slate-800/50 shrink-0">
-        <Database size={16} className="text-indigo-500" />
-        <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200 tracking-tight">Draf Entitas</h3>
-      </div>
+  const [auditOpen, setAuditOpen] = useState(false);
+  const closeAudit = useRef<HTMLButtonElement>(null);
+  // Biarkan koma dan spasi tetap terlihat saat mengetik.
+  const [aliasInput, setAliasInput] = useState<string | null>(null);
+  const [tagInput, setTagInput] = useState<string | null>(null);
+  const category = draft.category ?? '';
+  const missingName = !draft.name?.trim();
+  const missingDescription = !draft.description?.trim();
+  const missingFields = [missingName && 'nama', !isEdit && missingDescription && 'deskripsi'].filter(Boolean).join(' dan ');
+  const showSaveHint = !!missingFields && (!isEdit || changedFields.has('name'));
+  const metadataChanged = changedFields.has('aliases') || changedFields.has('tags');
+  const aliases = draft.aliases ?? [];
+  const tags = draft.tags ?? [];
+  const metadataSummary = [aliases.length && `${aliases.length} alias`, tags.length && `${tags.length} tag`].filter(Boolean).join(' · ');
+  const auditBusy = isAuditing || isAuditingDeep;
+  const auditStatus = isAuditing ? 'Audit lore sedang berjalan.' : isAuditingDeep ? 'Audit naskah sedang berjalan.' : '';
 
-      <fieldset disabled={isEdit && isSaving} className="min-w-0 flex-1 overflow-y-auto p-5 space-y-4 custom-scrollbar">
-        {isEdit && (
-          <p className="text-xs text-slate-600 dark:text-slate-300">
-            Sunting sendiri kolom yang ingin kamu ubah. Usulan AI muncul di Diskusi.
-          </p>
+  return (
+    <div className="flex h-full w-full flex-col bg-[var(--bg-secondary)]">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-[var(--border-primary)] p-3.5 sm:px-4">
+        <div className="flex min-w-0 items-start gap-2">
+          <Database size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-indigo-600 dark:text-indigo-300" />
+          <div>
+            <h3 className="text-sm font-semibold">{isEdit ? 'Profil entitas' : 'Draf Entitas'}</h3>
+            {isEdit && <p role="status" className={cn('mt-0.5 text-xs', muted)}>
+              {changedFields.size ? `${changedFields.size} kolom diubah` : 'Belum ada perubahan'}
+            </p>}
+          </div>
+        </div>
+        {autoFill !== undefined && (
+          <button type="button" role="switch" aria-checked={autoFill} disabled={isSaving}
+            onClick={() => onAutoFillChange(!autoFill)}
+            className="inline-flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs font-medium hover:bg-[var(--bg-tertiary)] disabled:opacity-60">
+            Isi draf otomatis
+            <span aria-hidden="true" className={cn('relative h-4 w-7 shrink-0 rounded-full', autoFill ? 'bg-indigo-600 dark:bg-indigo-500' : 'bg-slate-500')}>
+              <span className={cn('absolute left-0.5 top-0.5 size-3 rounded-full bg-white transition-transform', autoFill && 'translate-x-3')} />
+            </span>
+          </button>
         )}
+      </header>
+
+      <fieldset disabled={isSaving} aria-label={isEdit ? 'Sunting profil entitas' : 'Isi draf entitas'}
+        className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 custom-scrollbar">
         <div>
-          <label htmlFor={`${inputId}-name`} className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+          <label htmlFor={`${id}-name`} className={label}>
             Nama Entri * {changedFields.has('name') && <ChangedBadge />}
           </label>
-          <input
-            id={`${inputId}-name`}
-            className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-shadow dark:text-slate-100"
-            placeholder="misal: Aldric"
-            value={draft.name ?? ''}
-            onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
-          />
+          <input id={`${id}-name`} className={control} placeholder="misal: Aldric" aria-required="true"
+            aria-describedby={isDuplicateName ? `${id}-duplicate` : undefined}
+            value={draft.name ?? ''} onChange={event => setDraft(d => ({ ...d, name: event.target.value }))} />
           {isDuplicateName && (
-            <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-500">
-              <AlertTriangle size={12} className="shrink-0" />
-              Sudah ada entri dengan nama ini — nama ganda bisa membingungkan injeksi konteks AI.
+            <p id={`${id}-duplicate`} className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-amber-800 dark:text-amber-200">
+              <AlertTriangle size={13} aria-hidden="true" className="shrink-0" /> Nama ini sudah dipakai oleh entri lain.
             </p>
           )}
         </div>
 
         <div>
-          <label htmlFor={`${inputId}-category`} className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+          <label htmlFor={`${id}-category`} className={label}>
             Kategori {changedFields.has('category') && <ChangedBadge />}
           </label>
-          <select
-            id={`${inputId}-category`}
-            className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-shadow dark:text-slate-100"
-            value={isEdit ? draft.category ?? '' : draft.category}
-            onChange={(e) => setDraft((d) => ({ ...d, category: e.target.value as CodexCategory }))}
-          >
-            {isEdit && !hasOriginalCategory && (
-              <option value={draft.category ?? ''} disabled>{draft.category || 'Kategori belum dipilih'}</option>
+          <select id={`${id}-category`} className={control} value={category}
+            onChange={event => setDraft(d => ({ ...d, category: event.target.value }))}>
+            {!categories.some(item => item.slug === category) && (
+              <option value={category} disabled>{category || 'Kategori belum dipilih'}</option>
             )}
-            {categories.map((cat) => (
-              <option key={cat.slug} value={cat.slug}>{cat.label}</option>
-            ))}
+            {categories.map(item => <option key={item.slug} value={item.slug}>{item.label}</option>)}
           </select>
         </div>
 
         <div>
-          <label htmlFor={`${inputId}-aliases`} className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-            Alias {changedFields.has('aliases') && <ChangedBadge />}
+          <label htmlFor={`${id}-description`} className={label}>
+            Deskripsi (Markdown){!isEdit && ' *'} {changedFields.has('description') && <ChangedBadge />}
           </label>
-          <input
-            id={`${inputId}-aliases`}
-            className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-shadow dark:text-slate-100"
-            placeholder="Pisahkan dengan koma"
-            value={isEdit ? aliasInput : draft.aliases?.join(', ') ?? ''}
-            onChange={(e) => {
-              const text = e.target.value;
-              if (isEdit) setAliasInput(text);
-              setDraft(d => ({ ...d, aliases: text.split(',').map(alias => alias.trim()).filter(Boolean) }));
-            }}
-          />
+          <textarea id={`${id}-description`} className={cn(control, 'block min-h-36 resize-y py-2.5 font-serif leading-relaxed')}
+            placeholder={isEdit || !autoFill ? 'Tulis deskripsi entri.' : 'Hasil diskusi muncul di sini. Kamu juga bisa menulis sendiri.'}
+            aria-required={!isEdit} value={draft.description ?? ''}
+            onChange={event => setDraft(d => ({ ...d, description: event.target.value }))} />
+          {!isEdit && (
+            <button type="button" onClick={onHarvest} disabled={isHarvesting || missingName}
+              className="mt-1 inline-flex min-h-9 items-center gap-2 rounded-lg px-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-60 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+              title={missingName ? 'Isi nama entri terlebih dahulu' : undefined}>
+              {isHarvesting ? <Loader2 size={14} aria-hidden="true" className="animate-spin" /> : <Wand2 size={14} aria-hidden="true" />}
+              {isHarvesting ? 'Menarik dari diskusi…' : 'Tarik dari diskusi'}
+            </button>
+          )}
         </div>
 
-        <div>
-          <label htmlFor={`${inputId}-tags`} className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-            Tag {changedFields.has('tags') && <ChangedBadge />}
-          </label>
-          <input
-            id={`${inputId}-tags`}
-            className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-shadow dark:text-slate-100"
-            placeholder="Pisahkan dengan koma (misal: protagonis)"
-            value={isEdit ? tagInput : draft.tags?.join(', ') ?? ''}
-            onChange={(e) => {
-              const text = e.target.value;
-              if (isEdit) setTagInput(text);
-              setDraft(d => ({ ...d, tags: text.split(',').map(tag => tag.trim()).filter(Boolean) }));
-            }}
-          />
-        </div>
-
-        <div className="flex flex-col">
-          <div className="flex items-center justify-between mb-1.5">
-            <label htmlFor={`${inputId}-description`} className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Deskripsi (Markdown){!isEdit && ' *'} {changedFields.has('description') && <ChangedBadge />}
-            </label>
-            {!isEdit && <button
-              type="button"
-              onClick={onHarvest}
-              disabled={isHarvesting || !draft.name?.trim()}
-              className={cn(
-                'flex items-center gap-1.5 text-[10px] uppercase font-bold tracking-wider px-3 py-1 rounded-full transition-all border',
-                isHarvesting
-                  ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 border-transparent animate-pulse'
-                  : 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 disabled:opacity-50 disabled:cursor-not-allowed'
-              )}
-              title={!draft.name?.trim() ? 'Isi Nama terlebih dahulu' : 'Ringkas diskusi menjadi field entri menggunakan AI'}
-            >
-              <Wand2 size={12} className={isHarvesting ? 'animate-spin' : ''} />
-              {isHarvesting ? 'Menarik...' : 'Tarik dari diskusi'}
-            </button>}
+        <details className="group rounded-xl border border-[var(--border-primary)] bg-background">
+          <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 rounded-xl px-3 py-2 text-sm font-medium hover:bg-[var(--bg-tertiary)] [&::-webkit-details-marker]:hidden">
+            Alias dan tag {metadataChanged && <ChangedBadge />}
+            {metadataSummary && <span className={cn('text-xs', muted)}>{metadataSummary}</span>}
+            <ChevronDown size={16} aria-hidden="true" className="ml-auto shrink-0 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="space-y-3 border-t border-[var(--border-primary)] px-3 py-3">
+            <div>
+              <label htmlFor={`${id}-aliases`} className={label}>Alias {changedFields.has('aliases') && <ChangedBadge />}</label>
+              <input id={`${id}-aliases`} className={control} placeholder="Pisahkan dengan koma"
+                value={aliasInput ?? aliases.join(', ')} onBlur={() => setAliasInput(null)} onChange={event => {
+                  const text = event.target.value;
+                  setAliasInput(text);
+                  setDraft(d => ({ ...d, aliases: text.split(',').map(alias => alias.trim()).filter(Boolean) }));
+                }} />
+            </div>
+            <div>
+              <label htmlFor={`${id}-tags`} className={label}>Tag {changedFields.has('tags') && <ChangedBadge />}</label>
+              <input id={`${id}-tags`} className={control} placeholder="Pisahkan dengan koma (misal: protagonis)"
+                value={tagInput ?? tags.join(', ')} onBlur={() => setTagInput(null)} onChange={event => {
+                  const text = event.target.value;
+                  setTagInput(text);
+                  setDraft(d => ({ ...d, tags: text.split(',').map(tag => tag.trim()).filter(Boolean) }));
+                }} />
+            </div>
           </div>
-          <textarea
-            id={`${inputId}-description`}
-            className="w-full min-h-[200px] bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-shadow dark:text-slate-100 resize-y font-serif leading-relaxed"
-            placeholder={isEdit ? 'Tulis deskripsi entri.' : 'Hasil diskusi muncul di sini — atau tulis sendiri. Deskripsi inilah yang dibaca AI sebagai lore.'}
-            value={draft.description ?? ''}
-            onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
-          />
-        </div>
+        </details>
       </fieldset>
 
-      <div className="p-4 border-t border-slate-200 dark:border-slate-800 shrink-0 space-y-2">
-        <div className="flex gap-2">
-          <button
-            onClick={onAudit}
-            disabled={!canAudit}
-            className="flex-1 px-3 py-2 bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/60 text-[11px] font-bold uppercase tracking-wider rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-900/30 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
-            title="Periksa entri ini terhadap Codex, Story Bible & relasi (tanpa membaca isi bab)"
-          >
-            {isAuditing ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
-            {isAuditing ? 'Mengaudit...' : 'Audit'}
+      <footer className="shrink-0 space-y-2 border-t border-[var(--border-primary)] px-3.5 py-3 sm:px-4">
+        {showSaveHint && <p className={cn('text-xs', muted)}>Isi {missingFields} untuk menyimpan.</p>}
+        {auditBusy && <p role="status" className={cn('text-xs', muted)}>{auditStatus}</p>}
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => setAuditOpen(true)} disabled={isSaving} aria-haspopup="dialog" className={secondaryButton}>
+            <ShieldCheck size={15} aria-hidden="true" /> Audit
           </button>
-          <button
-            onClick={onAuditDeep}
-            disabled={!canAuditDeep}
-            className="flex-1 px-3 py-2 bg-white dark:bg-slate-800 text-violet-600 dark:text-violet-400 border border-violet-200 dark:border-violet-800/60 text-[11px] font-bold uppercase tracking-wider rounded-lg hover:bg-violet-50 dark:hover:bg-violet-900/30 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
-            title="Bandingkan entri dengan prosa bab tempat entitas muncul (memakai token bab)"
-          >
-            {isAuditingDeep ? <Loader2 size={14} className="animate-spin" /> : <ScanText size={14} />}
-            {isAuditingDeep ? 'Menyisir...' : 'Mendalam'}
+          <button type="button" onClick={onSave} disabled={!canSave}
+            className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-600">
+            {isSaving ? <Loader2 size={15} aria-hidden="true" className="animate-spin" /> : <Check size={15} aria-hidden="true" />}
+            {isSaving ? 'Menyimpan…' : isEdit ? 'Simpan perubahan' : 'Simpan ke Codex'}
           </button>
         </div>
-        <button
-          onClick={onSave}
-          disabled={!canSave}
-          className="w-full px-5 py-2.5 bg-indigo-600 text-white text-sm font-bold rounded-lg shadow-sm hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
-        >
-          {isSaving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
-          {isSaving ? 'Menyimpan...' : mode === 'edit' ? 'Simpan perubahan' : 'Simpan ke Codex'}
-        </button>
-      </div>
+      </footer>
+
+      {auditOpen && (
+        <ModalDialog titleId={`${id}-audit-title`} descriptionId={`${id}-audit-description`}
+          initialFocus={closeAudit} onClose={() => setAuditOpen(false)} className="max-w-sm" closeOnBackdrop>
+          <div className="max-h-[85dvh] space-y-3 overflow-y-auto rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4 text-foreground">
+            <div className="flex items-center justify-between gap-2">
+              <h3 id={`${id}-audit-title`} className="text-base font-semibold">Audit konsistensi</h3>
+              <button ref={closeAudit} type="button" onClick={() => setAuditOpen(false)}
+                className="min-h-9 rounded-lg px-2 text-sm font-medium hover:bg-[var(--bg-tertiary)]">Tutup</button>
+            </div>
+            <p id={`${id}-audit-description`} className={cn('text-sm', muted)}>Hasil audit tampil di obrolan.</p>
+            {missingName || missingDescription ? (
+              <p className={cn('rounded-lg bg-[var(--bg-tertiary)] px-3 py-2 text-xs', muted)}>Isi nama dan deskripsi sebelum menjalankan audit.</p>
+            ) : !canAudit && (
+              <p role="status" className={cn('text-xs', muted)}>{auditStatus || 'Tunggu proses diskusi selesai.'}</p>
+            )}
+            <div className="space-y-2">
+              <button type="button" disabled={!canAudit || isSaving || isHarvesting}
+                onClick={() => { setAuditOpen(false); onAudit(); }} className={cn(secondaryButton, 'w-full justify-start py-2 text-left')}>
+                <ShieldCheck size={17} aria-hidden="true" className="shrink-0" />
+                <span><span className="block">Audit lore</span>
+                  <span className={cn('block text-xs font-normal', muted)}>Bandingkan dengan Codex, Story Bible, dan relasi.</span></span>
+              </button>
+              <button type="button" disabled={!canAuditDeep || isSaving || isHarvesting}
+                onClick={() => { setAuditOpen(false); onAuditDeep(); }} className={cn(secondaryButton, 'w-full justify-start py-2 text-left')}>
+                <ScanText size={17} aria-hidden="true" className="shrink-0" />
+                <span><span className="block">Audit naskah</span>
+                  <span className={cn('block text-xs font-normal', muted)}>Bandingkan dengan kutipan bab yang menyebut entri.</span></span>
+              </button>
+              {canAudit && !canAuditDeep && <p className={cn('px-1 text-xs', muted)}>Tambahkan bab untuk memakai Audit naskah.</p>}
+            </div>
+          </div>
+        </ModalDialog>
+      )}
     </div>
   );
 }

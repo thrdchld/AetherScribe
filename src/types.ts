@@ -139,6 +139,10 @@ export type ViewMode = 'notes' | 'write' | 'outline' | 'codex' | 'bible' | 'sett
  */
 export interface WorkshopTarget {
   mode: 'create' | 'edit';
+  /** Sesi yang dipilih dari riwayat Lokakarya. */
+  sessionId?: number;
+  /** Buka halaman entitas dari beranda meskipun belum ada percakapan. */
+  openEntryPage?: boolean;
   /** Diisi pada mode 'edit' (Fase 2): id entri Codex yang sedang dibahas. */
   entryId?: number;
   /** Jalur pembaruan deskripsi dengan cuplikan naskah untuk entri yang sudah ada. */
@@ -178,6 +182,7 @@ export interface ChatChapterReference {
   title: string;
   text?: string;
   status?: 'truncated' | 'empty' | 'limit' | 'unavailable';
+  workshopAttachment?: true;
 }
 
 export interface ChatRequestSnapshot {
@@ -222,8 +227,15 @@ export interface ChatSessionDraft {
   input: string;
   attachedCodexIds: number[];
   attachedChapterIds?: number[];
+  workshopReferences?: WorkshopReference[];
   revision: string;
 }
+
+export type WorkshopReference =
+  | { kind: 'codex' | 'chapter'; id: number; title: string }
+  | { kind: 'quote'; id: string; title: string; chapterId: number; revision: number; text: string };
+
+export type WorkshopDraft = Pick<CodexEntry, 'name' | 'category' | 'description' | 'aliases' | 'tags'>;
 
 export interface ChatSession {
   maxOutputTokens?: number;
@@ -233,6 +245,10 @@ export interface ChatSession {
   title: string;
   messages: ChatMessage[];
   draft?: ChatSessionDraft;
+  workshopDraft?: WorkshopDraft;
+  /** Pilihan per percakapan pembuatan entri, termasuk setelah ditautkan ke Codex. */
+  workshopAutoFill?: boolean;
+  workshopSourceQuote?: string;
   lastMessageAt: number;
   mode?: SessionMode;
   smartAutoEnabled?: boolean;
@@ -240,8 +256,8 @@ export interface ChatSession {
   /** Membedakan sesi workspace Studio dari sesi Scribble inline & Lokakarya Codex. undefined = legacy (diperlakukan sebagai 'studio'). */
   kind?: 'studio' | 'scribble' | 'workshop';
   /**
-   * Kunci sesi Lokakarya Codex (kind 'workshop') untuk resume per-target:
-   * `entry:<id>` (edit), `new:<seed>` (buat baru), atau `quote:<panjang>:<hash>` (kutipan).
+   * `entry:<id>` mengaitkan riwayat dengan entri Codex. Draf dibuka lewat ID sesi.
+   * Sesi lama bisa memiliki kunci literal `new:<seed>` atau `quote:<panjang>:<hash>`.
    */
   workshopKey?: string;
 }

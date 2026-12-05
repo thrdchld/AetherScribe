@@ -6,8 +6,8 @@ import { useToast } from '@/src/hooks/useToast';
 const presets = [[2048, 'Ringkas'], [4096, 'Standar'], [8192, 'Panjang']] as const;
 const format = (value: number) => value.toLocaleString('id-ID');
 
-export function ChatOutputControl({ id, value, provider, model }: {
-  id: number; value?: number; provider: string; model: string;
+export function ChatOutputControl({ id, value, provider, model, onSave }: {
+  id: number; value?: number; provider: string; model: string; onSave?: (limit: number) => Promise<void>;
 }) {
   const { toast } = useToast();
   const limit = sessionOutput(value);
@@ -20,7 +20,8 @@ export function ChatOutputControl({ id, value, provider, model }: {
     if (!validChatOutput(next)) return;
     setSaving(true);
     try {
-      await updateChatSession(id, { maxOutputTokens: next });
+      if (onSave) await onSave(next);
+      else await updateChatSession(id, { maxOutputTokens: next });
       setEditing(false);
     } catch { toast.error('Batas jawaban gagal disimpan.'); }
     finally { setSaving(false); }

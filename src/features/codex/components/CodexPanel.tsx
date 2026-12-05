@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Search, MessageSquareText, Database, Tags, FlaskConical, Download, ChevronDown } from 'lucide-react';
+import { Plus, Search, MessageSquareText, Database, Tags, Sparkles, Download, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ScribbleAssistantPanel } from '@/src/features/assistant/components/ScribbleAssistantPanel';
 import { useNavigation } from '@/src/contexts/NavigationContext';
@@ -195,14 +195,23 @@ export function CodexPanel({ projectId }: CodexPanelProps) {
             )}
           </div>
           {!isAdding && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={() => openWorkshop({ mode: 'create' })}
-                className="flex items-center gap-2 bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/60 px-4 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-[0.1em] hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-all active:scale-95"
-                title="Rancang entri Codex baru lewat diskusi dengan AI"
-              >
-                <FlaskConical size={16} /> Lokakarya
-              </button>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+              <div role="group" aria-label="Buat entri Codex" className="flex min-w-0 flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={startAdding}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-indigo-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-700"
+                >
+                  <Plus size={16} aria-hidden="true" className="shrink-0" /> Buat entri manual
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openWorkshop({ mode: 'create' })}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-sm font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/50"
+                >
+                  <Sparkles size={16} aria-hidden="true" className="shrink-0" /> Buat entri dengan AI
+                </button>
+              </div>
               <button
                 onClick={() => setIsManagingCategories(true)}
                 className="flex items-center gap-2 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 px-4 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-[0.1em] hover:bg-slate-50 dark:hover:bg-slate-700 transition-all active:scale-95"
@@ -225,12 +234,6 @@ export function CodexPanel({ projectId }: CodexPanelProps) {
                 className="flex items-center gap-2 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 px-4 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-[0.1em] hover:bg-slate-50 dark:hover:bg-slate-700 transition-all active:scale-95"
               >
                 <MessageSquareText size={16} /> Asisten AI
-              </button>
-              <button
-                onClick={startAdding}
-                className="flex items-center gap-2 bg-indigo-600 text-white px-5 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-[0.1em] hover:bg-indigo-700 transition-all shadow-md hover:shadow-indigo-500/20 active:scale-95"
-              >
-                <Plus size={16} /> Entri Baru
               </button>
             </div>
           )}

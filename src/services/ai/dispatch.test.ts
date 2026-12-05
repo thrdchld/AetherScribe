@@ -47,3 +47,27 @@ it('re-reads the browser credential before retrying', async () => {
     ['groq', 'first-key'], ['groq', ''],
   ]);
 });
+
+it('keeps received text out of automatic retry and reports the pause until the provider can be tried again', async () => {
+  vi.useFakeTimers();
+  const params = { ...prompt, provider: 'claude', preservePartialOnError: true, onChunk: vi.fn(), onRetry: vi.fn() };
+  proxy.mockImplementation(async (_provider, request) => {
+    request.onChunk?.('Bagian awal');
+    throw new Error('Aliran putus');
+  });
+  for (let count = 0; count < 2; count++) {
+    await expect(callAI(params)).rejects.toMatchObject({ code: 'INTERRUPTED', retryAt: undefined });
+  }
+  const retryAt = Date.now() + 30_000;
+  await expect(callAI(params)).rejects.toMatchObject({ code: 'INTERRUPTED', retryAt });
+  expect(params.onChunk).toHaveBeenCalledTimes(3);
+  expect(params.onRetry).not.toHaveBeenCalled();
+
+  localStorage.removeItem('ai_fallback_providers');
+  await expect(callAI(params)).rejects.toMatchObject({ code: 'CIRCUIT_OPEN', retryAt });
+  expect(proxy).toHaveBeenCalledTimes(3);
+  await vi.advanceTimersByTimeAsync(30_000);
+  proxy.mockResolvedValueOnce('Balasan lengkap');
+  await expect(callAI(params)).resolves.toBe('Balasan lengkap');
+  expect(proxy).toHaveBeenCalledTimes(4);
+});

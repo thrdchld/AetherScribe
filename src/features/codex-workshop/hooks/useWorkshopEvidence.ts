@@ -13,16 +13,25 @@ import { createWorkshopCharacterMatcher } from '@/src/lib/workshopRelationships'
 import { isWorkshopRelationshipQuestion, selectWorkshopEvidence } from '@/src/lib/workshopSourcesSelection';
 import { readChapter, readProjectChapters } from '@/src/services/chapterQueries';
 
-export function useWorkshopEvidence({ projectId, entryId, question }: {
+export function useWorkshopEvidence({ projectId, entryId, question, browseOnly = false }: {
   projectId: number;
   entryId: number | undefined;
   question: string;
+  browseOnly?: boolean;
 }) {
   const { activeChapterId } = useNavigation();
   const chapterList = useChapterList(entryId === undefined ? undefined : projectId);
   const scope = `${projectId}:${entryId}`;
   const result = useLiveQuery(async () => {
     if (entryId === undefined) return { scope, context: null };
+    if (browseOnly) {
+      const entry = await db.codex.get(entryId);
+      if (entry?.projectId !== projectId) return { scope, context: null };
+      return { scope, context: {
+        profile: { name: entry.name, aliases: entry.aliases ?? [], description: '', category: entry.category },
+        characters: [], recorded: [],
+      } };
+    }
     const entries = await db.codex.where('projectId').equals(projectId).toArray();
     const byId = new Map(entries.map(row => [row.id, row]));
     const entry = byId.get(entryId);
@@ -45,7 +54,7 @@ export function useWorkshopEvidence({ projectId, entryId, question }: {
         ? [{ id: row.id, name: row.name, aliases: row.aliases ?? [] }] : []),
       recorded,
     } };
-  }, [entryId, projectId, scope]);
+  }, [entryId, projectId, scope, browseOnly]);
   const context = result?.scope === scope ? result.context : undefined;
 
   const namesKey = context ? JSON.stringify([context.profile.name, ...context.profile.aliases]) : '';
@@ -148,10 +157,22 @@ export function useWorkshopEvidence({ projectId, entryId, question }: {
     chapterRevisions.has(chapter.chapterId)), [scanned, chapterRevisions]);
   const availableManual = useMemo(() => (manual ?? []).filter(source =>
     chapterRevisions.get(source.chapterId) === source.revision), [manual, chapterRevisions]);
-  const selected = useMemo(() => selectWorkshopEvidence(candidates, availableManual, restriction, activeChapterId, question, names, characters, matchQuestionCharacters),
-    [candidates, availableManual, restriction, activeChapterId, question, names, characters, matchQuestionCharacters]);
+  const selected = useMemo(() => browseOnly ? [] :
+    selectWorkshopEvidence(candidates, availableManual, restriction, activeChapterId, question, names, characters, matchQuestionCharacters),
+  [browseOnly, candidates, availableManual, restriction, activeChapterId, question, names, characters, matchQuestionCharacters]);
   const readyManual = manualResults?.request === manualRequest && manualResults?.revision === manualRevision ? manualResults : undefined;
   const matchedChapters = candidates.length;
+  const canAddManual = (chapterId: number) => availableManual.some(source => source.chapterId === chapterId) ||
+    availableManual.length < MAX_WORKSHOP_SOURCES;
+  const pinSource = (source: WorkshopEvidenceExcerpt, revision: string | undefined) => {
+    if (revision === undefined || chapterRevisions.get(source.chapterId) !== revision || !canAddManual(source.chapterId)) return false;
+    setChoice({
+      scope,
+      manual: [...availableManual.filter(item => item.chapterId !== source.chapterId), { ...source, revision }],
+      restriction: restriction && [...new Set([...restriction, source.chapterId])],
+    });
+    return true;
+  };
   const sourceChapters = useMemo(() => {
     const chapters = new Map(candidates.map(({ chapterId, title, mentions }) => [chapterId, { chapterId, title, mentions }]));
     for (const { chapterId, title } of availableManual) {
@@ -200,17 +221,12 @@ export function useWorkshopEvidence({ projectId, entryId, question }: {
     manualSources: readyManual?.sources ?? [],
     manualFailed: readyManual?.failed ?? false,
     isSearchingManual: !!manualRequest && !readyManual,
-    canAddManual: (chapterId: number) => availableManual.some(source => source.chapterId === chapterId) ||
-      availableManual.length < MAX_WORKSHOP_SOURCES,
-    addManual: (source: WorkshopEvidenceExcerpt) => {
-      const revision = chapterRevisions.get(source.chapterId);
-      if (!revision || readyManual?.revision !== revision) return;
-      setChoice({
-        scope,
-        manual: [...availableManual.filter(item => item.chapterId !== source.chapterId), { ...source, revision }],
-        restriction: restriction && [...new Set([...restriction, source.chapterId])],
-      });
-    },
+    canAddManual,
+    addManual: (source: WorkshopEvidenceExcerpt) =>
+      !!readyManual?.sources.includes(source) && pinSource(source, readyManual.revision),
+    pinOccurrence: (source: WorkshopEvidenceExcerpt) =>
+      status === 'ready' && candidates.some(chapter => chapter.chapterId === source.chapterId && chapter.sources.includes(source)) &&
+      pinSource(source, chapterRevisions.get(source.chapterId)),
     removeManual: (chapterId: number) => setChoice({
       scope, manual: availableManual.filter(item => item.chapterId !== chapterId), restriction,
     }),

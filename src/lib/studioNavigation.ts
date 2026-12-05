@@ -147,7 +147,7 @@ const VIEW_MODE_TO_STUDIO: Record<ViewMode, StudioId> = {
 
 /** Mengambil StudioId dari ViewMode */
 export function getStudioForViewMode(mode: ViewMode): StudioId {
-  return VIEW_MODE_TO_STUDIO[normalizeViewMode(mode, true)] || 'writing';
+  return VIEW_MODE_TO_STUDIO[normalizeViewMode(mode)] || 'writing';
 }
 
 /** Mengambil definisi Studio dari StudioId */
@@ -174,7 +174,7 @@ export function getLastActiveTabForStudio(studioId: StudioId): ViewMode {
 
 /** Menyimpan tab aktif terakhir per studio */
 export function rememberLastActiveTab(studioId: StudioId, mode: ViewMode): void {
-  // Jangan simpan mode transien seperti workshop
+  // Lokakarya dibuka lewat tabnya, tanpa menjadi tab bawaan studio.
   if (mode === 'workshop') return;
   try {
     const normalized = normalizeViewMode(mode);
@@ -186,10 +186,9 @@ export function rememberLastActiveTab(studioId: StudioId, mode: ViewMode): void 
   }
 }
 
-/** Only modes with a renderer may enter navigation; workshop requires a live target. */
-export function normalizeViewMode(value: unknown, allowWorkshop = false): ViewMode {
+/** Only modes with a renderer may enter navigation. */
+export function normalizeViewMode(value: unknown): ViewMode {
   if (value === 'arc') return 'continuity';
   if (value === 'orphans') return 'completeness';
-  if (value === 'workshop' && !allowWorkshop) return 'codex';
   return STUDIOS.some(studio => studio.tabs.some(tab => tab.mode === value)) ? value as ViewMode : 'write';
 }

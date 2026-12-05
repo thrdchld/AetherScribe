@@ -29,6 +29,13 @@ const object = (required: Record<string, Check>, optional: Record<string, Check>
   return Object.assign(check, { required, optional });
 };
 const date = object({ era: nonnegative, year: id, month: id, day: id });
+const workshopReference: Check = (value, path) => {
+  if (value?.kind === 'quote') {
+    object({ kind: choice('quote'), id: text, title: text, chapterId: id, revision: nonnegative, text })(value, path);
+  } else {
+    object({ kind: choice('chapter', 'codex'), id, title: text })(value, path);
+  }
+};
 const point = object({ x: number, y: number });
 const relativePoint: Check = (v, p) => { point(v, p); if (v.x < 0 || v.x > 1 || v.y < 0 || v.y > 1) fail(p); };
 const fields = array(object({ key: text, label: text, type: choice('text', 'textarea', 'number', 'select') }, { options: array(text) }));
@@ -129,13 +136,18 @@ const backupSchemas = {
       message: text, chapterContext: text, chapterTitle: text, loreNames: array(text), timelineContext: text,
       workshopEvidenceStatus: choice('included', 'empty', 'unavailable'),
       workshopRecordedRelations: text,
-      chapterReferences: array(object({ title: text }, { text, status: choice('truncated', 'empty', 'limit', 'unavailable') })),
+      chapterReferences: array(object({ title: text }, { text, status: choice('truncated', 'empty', 'limit', 'unavailable'), workshopAttachment: choice(true) })),
     }),
     sentContext: chatSentContext, continuationContext: chatSentContext,
   })), lastMessageAt: nonnegative }, {
     chapterId: id, activeChapterId: id, mode: choice('prose-review', 'plot-check', 'brainstorm'), smartAutoEnabled: bool, maxOutputTokens: id,
     kind: choice('studio', 'scribble', 'workshop'), workshopKey: text,
-    draft: object({ input: text, attachedCodexIds: array(id), revision: text }, { attachedChapterIds: array(id) }),
+    workshopDraft: object({ name: text, category: text, description: text, aliases: array(text), tags: array(text) }),
+    workshopAutoFill: bool,
+    workshopSourceQuote: text,
+    draft: object({ input: text, attachedCodexIds: array(id), revision: text }, {
+      attachedChapterIds: array(id), workshopReferences: array(workshopReference),
+    }),
   }),
   codexCategories: object({ id, projectId: id, slug: text, label: text, icon: text, color: text, order: nonnegative }, { fields }),
   plotPromises: object({ id, projectId: id, title: text, status: choice('open', 'paid', 'abandoned'), createdAt: nonnegative, updatedAt: nonnegative }, {
@@ -280,6 +292,10 @@ export function validateBackup(backup: unknown, scope?: BackupScope): asserts ba
       }
       for (const codexId of row.draft?.attachedCodexIds ?? []) {
         ref({ projectId: row.projectId, codexId }, 'codexId', codex, 'chatSessions.draft');
+      }
+      for (const reference of row.draft?.workshopReferences ?? []) {
+        if (reference.kind === 'codex') ref({ projectId: row.projectId, codexId: reference.id }, 'codexId', codex, 'chatSessions.draft');
+        else ref({ projectId: row.projectId, chapterId: reference.kind === 'quote' ? reference.chapterId : reference.id }, 'chapterId', chapters, 'chatSessions.draft');
       }
       const entryId = parseWorkshopEntryKey(row.workshopKey);
       if (entryId === null) fail('chatSessions.workshopKey referensi tidak valid');

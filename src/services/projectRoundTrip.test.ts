@@ -4,7 +4,8 @@ import { db } from '@/src/db';
 import { backupService } from './backupService';
 import { remapTriage } from '@/src/lib/importRemap';
 import { deleteCodexEntry } from './entityDeletion';
-import { addChatSession, findWorkshopSession, updateChatSession } from './chatSessionOperations';
+import { addChatSession, deleteWorkshopSession, findWorkshopSession, updateChatSession } from './chatSessionOperations';
+import { getPublishedWorkshopAutoFill, publishWorkshopDraft, savePublishedWorkshopAutoFill, saveWorkshopDraft } from './workshopDraftOperations';
 import type { ChatRequestSnapshot } from '@/src/types';
 
 beforeEach(async () => {
@@ -21,11 +22,72 @@ beforeEach(async () => {
 afterEach(async () => { vi.restoreAllMocks(); for (const table of db.tables) await table.clear(); });
 afterAll(async () => { await db.delete(); });
 
+it('preserves the workshop form, source quote, and output limit in project backup and import', async () => {
+  const form = { name: 'Aruna', description: 'Guru Raka', category: 'character', aliases: ['Guru'], tags: ['mentor'] };
+  const sourceQuote = 'Raka memerlukan guru.';
+  const id = await addChatSession({ projectId: 1, kind: 'workshop', title: 'Draf', messages: [], lastMessageAt: 1, workshopSourceQuote: sourceQuote });
+  await saveWorkshopDraft(1, id, form, false);
+  await updateChatSession(id, { maxOutputTokens: 3300, draft: {
+    input: 'Kembangkan Aruna', attachedCodexIds: [], revision: 'unsent', workshopReferences: [
+      { kind: 'codex', id: 10, title: 'Entity' },
+      { kind: 'chapter', id: 20, title: 'Chapter' },
+      { kind: 'quote', id: 'quote-1', chapterId: 20, title: 'Chapter', revision: 1, text: 'Text entry:10' },
+    ],
+  } });
+  const backup = JSON.parse(JSON.stringify(await backupService.collectProjectData(1)));
+  const { projectId } = await backupService.importProjectData(backup);
+  const imported = await db.chatSessions.where('projectId').equals(projectId).and(session => session.title === 'Draf').first();
+  expect(imported).toMatchObject({ workshopDraft: form, workshopAutoFill: false, workshopSourceQuote: sourceQuote, maxOutputTokens: 3300 });
+  const entry = await db.codex.where('projectId').equals(projectId).first();
+  const chapter = await db.chapters.where('projectId').equals(projectId).first();
+  expect(imported?.draft).toMatchObject({ input: 'Kembangkan Aruna', workshopReferences: [
+    { kind: 'codex', id: entry?.id }, { kind: 'chapter', id: chapter?.id },
+    { kind: 'quote', chapterId: chapter?.id, revision: chapter?.lastModified, text: 'Text entry:10' },
+  ] });
+});
+
+it('publishes one entry and keeps its messages when two saves target the same workshop draft', async () => {
+  const form = { name: 'Aruna', description: 'Guru Raka', category: 'character', aliases: [], tags: [] };
+  const messages = [{ role: 'user' as const, content: 'Buat guru untuk Raka.', timestamp: 1 }];
+  const id = await addChatSession({ projectId: 1, kind: 'workshop', title: 'Draf', messages, lastMessageAt: 1, workshopDraft: form });
+  await expect(publishWorkshopDraft(2, id, form, false)).rejects.toThrow(/tidak tersedia/);
+  const results = await Promise.allSettled([publishWorkshopDraft(1, id, form, false), publishWorkshopDraft(1, id, form, false)]);
+  expect(results.map(result => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+  const [entry] = await db.codex.where('projectId').equals(1).and(item => item.name === 'Aruna').toArray();
+  expect(await db.codex.count()).toBe(2);
+  expect(await db.chatSessions.get(id)).toMatchObject({ workshopKey: `entry:${entry.id}`, workshopAutoFill: false, messages });
+  expect((await db.chatSessions.get(id))?.workshopDraft).toBeUndefined();
+  await expect(saveWorkshopDraft(1, id, form, true)).rejects.toThrow(/tidak tersedia/);
+  await expect(savePublishedWorkshopAutoFill(1, id, 10, true)).rejects.toThrow(/tidak tersedia/);
+  await savePublishedWorkshopAutoFill(1, id, entry.id!, true);
+  expect(await db.chatSessions.get(id)).toMatchObject({ workshopAutoFill: true, messages });
+  expect(await db.codex.get(entry.id!)).toEqual(entry);
+  await expect(deleteWorkshopSession(1, id)).rejects.toThrow(/tidak tersedia/);
+  await expect(deleteWorkshopSession(2, id, entry.id)).rejects.toThrow(/tidak tersedia/);
+  await deleteWorkshopSession(1, id, entry.id);
+  expect(await db.chatSessions.get(id)).toBeUndefined();
+  expect(await db.codex.count()).toBe(2);
+});
+
+it('restores disabled autofill for recognisable legacy creation conversations only', async () => {
+  const manual = (await findWorkshopSession(1, 'entry:10'))!;
+  expect(getPublishedWorkshopAutoFill(manual)).toBeUndefined();
+  await expect(savePublishedWorkshopAutoFill(1, manual.id!, 10, true)).rejects.toThrow(/penyuntingan manual/);
+  const legacy = {
+    ...manual,
+    messages: [{ role: 'model' as const, content: 'Mari rancang entri Codex baru lewat diskusi. Ceritakan ide.', isWelcome: true, timestamp: 1 }, ...manual.messages],
+  };
+  await updateChatSession(manual.id!, { messages: legacy.messages });
+  expect(getPublishedWorkshopAutoFill(legacy)).toBe(false);
+  await savePublishedWorkshopAutoFill(1, manual.id!, 10, true);
+  expect(getPublishedWorkshopAutoFill((await db.chatSessions.get(manual.id!))!)).toBe(true);
+});
+
 it('exports/imports triage and workshop references with new IDs and preserves literal texts', async () => {
   const session = (await findWorkshopSession(1, 'entry:10'))!;
   const snapshot: ChatRequestSnapshot = {
     chapterContext: 'Profil dan relasi saat dikirim',
-    chapterReferences: [{ title: 'Chapter', text: 'Text entry:10 gap-10' }],
+    chapterReferences: [{ title: 'Chapter', text: 'Text entry:10 gap-10', workshopAttachment: true }],
     workshopEvidenceStatus: 'included',
     workshopRecordedRelations: 'Entity (self) -> Entity',
   };

@@ -7,83 +7,7 @@
 Seluruh 17 temuan P1–P3 pada [audit 30 November 2026](#audit-30-november-2026)
 sudah ditangani.
 
-### Lokakarya Codex
-
-**Status per 4 Desember 2026 — Prioritas 1 selesai. Prioritas 2 mencakup halaman Lokakarya, riwayat per entitas, serta rujukan dan kendali draf. Pengerjaannya belum dijadwalkan.**
-Lokakarya menjadi ruang diskusi AI untuk mengembangkan satu entitas berdasarkan
-apa yang sudah ditulis di naskah. Penulis boleh selesai setelah mendapat ide.
-Jika ingin memperbarui Codex, penulis mengedit formulir sendiri lalu menyimpan.
-
-#### Prioritas 1 — Kembangkan entitas yang sudah ada
-
-- [x] **Buka diskusi dari detail entitas.** Dari entri Raka, penulis bisa memilih
-  **Kembangkan Raka di Lokakarya** dan langsung bertanya. Pertahankan obrolan
-  di kiri dan formulir entri di kanan. Hapus pengisian atau penyalinan hasil
-  obrolan ke formulir secara otomatis. [Verifikasi desktop dan ponsel](docs/reports/audits/2026-12-03-lokakarya-edit-manual.md).
-- [x] **Pertahankan kemunculan di naskah sebagai referensi baca-saja.** Gunakan
-  pencarian nama dan alias yang sudah tersedia. Tampilkan bab dan kutipan asli
-  serta sediakan ringkasan singkat peran entitas di bab yang dipilih. Penulis
-  bisa memeriksa semuanya tanpa harus memulai diskusi atau mengedit entri.
-- [x] **Gunakan konteks naskah saat menjawab.** Untuk pertanyaan seperti
-  “Bagaimana cara mengembangkan Raka?”, gunakan profil, relasi tercatat, dan
-  cuplikan relevan. Tunjukkan bab yang dipakai. Pemilihan bab bersifat opsional:
-  penulis bisa membatasi konteks atau menambahkan bab secara manual, termasuk
-  adegan yang menyebut Raka hanya sebagai “murid itu”. [Verifikasi sumber obrolan](docs/reports/audits/2026-12-03-lokakarya-konteks-naskah.md).
-- [x] **Telusuri hubungan melalui relasi dan adegan.** Untuk pertanyaan
-  “Bagaimana hubungan Raka dengan karakter lain?”, bedakan relasi yang tercatat,
-  interaksi yang didukung kutipan, dan tafsir AI. Kemunculan dalam bab yang
-  sama saja belum cukup sebagai bukti hubungan. [Verifikasi penelusuran hubungan](docs/reports/audits/2026-12-04-lokakarya-hubungan.md).
-
-**Patokan selesai.** Penulis dapat membuka Raka, menemukan adegan yang relevan,
-mendapat saran yang merujuk adegan tersebut, lalu menutup Lokakarya dengan isi
-entri tetap utuh. Jika penulis mengedit formulir dan memilih **Simpan**, hanya
-edit penulis yang masuk ke Codex.
-
-#### Prioritas 2 — Halaman Lokakarya dan percakapan per entitas
-
-**Tahap 1 — Akses, riwayat, dan draf**
-
-- [ ] **Buka halaman Lokakarya dari sidebar.** Tampilkan entitas yang memiliki
-  percakapan dan bagian **Draf entri**, dengan aktivitas terbaru lebih dahulu.
-  Sediakan **Buat entri baru** dan pencarian melalui **Kembangkan entri**.
-- [ ] **Kelompokkan diskusi menurut entitas yang dikembangkan.** Membuka Raka
-  menampilkan topik percakapannya dan pilihan **Mulai diskusi baru**. Dari
-  detail Codex, langsung buka diskusi jika Raka belum memiliki riwayat.
-- [ ] **Pulihkan percakapan dan draf bersama.** Setiap **Buat entri baru**
-  membuka pekerjaan tersendiri, termasuk sebelum penulis menentukan nama.
-  Draf “Guru untuk Raka” memiliki riwayat sendiri meskipun Raka dilampirkan.
-  Saat guru disimpan sebagai Aruna, semua diskusi draf bisa dibuka dari Aruna.
-- [ ] **Tempatkan Kemunculan di naskah di halaman entitas.** Saat penulis
-  membuka Raka, tampilkan tab **Percakapan** terlebih dahulu. Di sebelahnya,
-  tab **Kemunculan di naskah** menampilkan daftar bab yang menyebut nama atau
-  alias Raka. Pilih satu bab untuk membaca ringkasan dan kutipan aslinya.
-- [ ] **Buka kemunculan dari obrolan saat diperlukan.** Sediakan tombol
-  **Lihat kemunculan** di dekat nama entitas. Penulis bisa membaca kutipan,
-  memilih **Gunakan sebagai rujukan** bila ingin membahasnya dengan AI,
-  lalu kembali ke posisi obrolan semula. Tampilkan **Bab yang dipakai**
-  pada pesan terkait agar penulis bisa memeriksa sumbernya.
-
-**Tahap 2 — Rujukan dan kendali draf untuk entri baru**
-
-Mode **Buat entri baru** sudah menyediakan obrolan, pengisian otomatis draf,
-dan penyimpanan manual. Penulis dapat langsung berdiskusi sebelum menentukan
-nama. Tanpa lampiran, AI tetap memakai konteks bawaan Codex, Story Bible,
-dan relasi proyek sesuai pengaturan AI.
-
-- [ ] **Lampirkan rujukan opsional di percakapan.** Penulis dapat memilih entri
-  Codex, bab, atau kutipan naskah yang ingin dijadikan rujukan AI. Tampilkan
-  lampiran di percakapan agar penulis dapat melihat rujukan yang dipakai.
-- [ ] **Tambahkan sakelar Isi draf otomatis di panel kanan.** Sakelar aktif
-  secara bawaan. Saat dinonaktifkan, AI tetap menjawab di percakapan dan isi
-  draf tetap utuh. Penulis bisa mengisi formulir sendiri atau memilih
-  **Tarik dari diskusi** untuk mengisinya saat siap.
-
-**Patokan selesai.** Penulis bisa mulai membahas calon guru tanpa lampiran,
-lalu melampirkan profil Raka saat ingin menjadikannya rujukan. Formulir di
-kanan tetap untuk calon guru. Saat membahas kota baru, AI memakai bab atau
-kutipan yang dilampirkan. Setelah isi otomatis dinonaktifkan, balasan berikutnya
-tetap muncul di percakapan dan formulir mempertahankan isinya. Entri baru
-dibuat saat penulis memilih **Simpan ke Codex**.
+Paket [Lokakarya Codex](#lokakarya-codex) selesai pada 5 Desember 2026.
 
 ## Verifikasi terbuka
 
@@ -121,6 +45,23 @@ dibuat saat penulis memilih **Simpan ke Codex**.
 <a id="prioritas-lanjutan"></a>
 
 ## Pekerjaan selesai
+
+### Lokakarya Codex
+
+**Selesai pada 5 Desember 2026.** Lokakarya mendukung dua alur penulis,
+membuat entri baru bersama AI dan mengembangkan entri yang sudah ada dengan
+memeriksa sumber dalam naskah.
+
+| Area | Hasil | Rujukan |
+| --- | --- | --- |
+| Pengembangan entri | Diskusi memakai profil, relasi tercatat, dan cuplikan bab. Kemunculan dapat dibaca dari halaman entitas atau ruang obrolan. Penulis meninjau perubahan profil sebelum menyimpan. | [Edit manual](docs/reports/audits/2026-12-03-lokakarya-edit-manual.md), [Konteks naskah](docs/reports/audits/2026-12-03-lokakarya-konteks-naskah.md), [Penelusuran hubungan](docs/reports/audits/2026-12-04-lokakarya-hubungan.md) |
+| Beranda dan riwayat | Sidebar membuka beranda dengan pencarian entitas, topik, dan draf. Satu tombol **Buat entri baru** membuka formulir untuk memilih kategori. Riwayat dikelompokkan per entitas dan topik, dengan penghapusan melalui konfirmasi. | [Panduan Lokakarya](docs/features.md#lokakarya-codex-codex-workshop) |
+| Draf dan penyimpanan | Formulir draf, pesan yang belum dikirim, serta lampiran Codex, bab, dan kutipan disimpan per percakapan. Pembuatan entri menautkan riwayat ke Codex sambil mempertahankan ruang obrolan dan pilihan isi otomatis. | [Cadangan proyek](docs/backup-format.md), [Data percakapan](docs/database.md) |
+| Ruang obrolan | Lampiran tersedia untuk pembuatan dan pengembangan entri. **Konteks permintaan** menampilkan sumber dan model yang tercatat. Panjang jawaban tersimpan per sesi. Balasan parsial dapat dilanjutkan dan posisi baca dipertahankan saat penulis menggulir ke pesan lama. | [Verifikasi UI dan alur obrolan](docs/reports/audits/2026-12-04-lokakarya-halaman-awal.md) |
+
+[Mockup beranda](docs/mockups/lokakarya-codex/index.html) dan
+[mockup obrolan](docs/mockups/lokakarya-codex/chat.html) merekam rancangan awal.
+Panduan fitur menjelaskan alur yang tersedia di aplikasi.
 
 ### Audit 30 November 2026
 

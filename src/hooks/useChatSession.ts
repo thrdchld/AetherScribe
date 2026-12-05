@@ -39,18 +39,23 @@ interface UseChatSessionProps {
   extraSystem?: string;
   /** Bersihkan teks balasan yang dikirim sebagai riwayat tanpa mengubah pesan tersimpan. */
   transformModelHistory?: (content: string) => string;
+  /** Bersihkan akhiran internal sebelum meminta dan menempelkan sambungan. */
+  transformContinuationPrefix?: (content: string) => string;
   sourceQuote?: string;
   captureSentContext?: boolean;
+  /** Catat sumber tanpa mengubah cara cuplikan dikirim atau menggandakan riwayat. */
+  recordRequestSources?: boolean;
   initialMessages?: ChatMessage[];
   /** Session ID (opsional). Digunakan untuk mencegah kebocoran state/persisten saat ganti sesi. */
   sessionId?: number | null;
   /** Studio menggunakan riwayat sesi aktif dari live query dan membiarkan giliran lain selesai. */
   keepRunningOnSessionChange?: boolean;
+  preservePartialOnError?: boolean;
   onMessageAdded?: (messages: ChatMessage[], targetSessionId?: number | null) => void | Promise<void>;
-  onResponseReceived?: (response: string, sessionId?: number | null) => void;
+  onResponseReceived?: (response: string, sessionId: SessionId, finishStatus: StreamFinishStatus) => void;
   maxTokens?: number;
   showInlineErrors?: boolean;
-  onError?: (error: string) => void;
+  onError?: (message: string, error: unknown) => void;
 }
 
 export function useChatSession({
@@ -64,11 +69,14 @@ export function useChatSession({
   provider = 'google',
   extraSystem,
   transformModelHistory,
+  transformContinuationPrefix,
   sourceQuote,
   captureSentContext = false,
+  recordRequestSources = false,
   initialMessages = [],
   sessionId,
   keepRunningOnSessionChange = false,
+  preservePartialOnError = keepRunningOnSessionChange,
   onMessageAdded,
   onResponseReceived,
   onError,
@@ -124,7 +132,7 @@ export function useChatSession({
     const previous = keepRunningOnSessionChange ? initialMessages : messagesRef.current;
     const original = continuationIndex === undefined ? undefined : previous[continuationIndex];
     if (continuationIndex !== undefined && (original?.role !== 'model' ||
-      (original.finishStatus !== 'length' && !(keepRunningOnSessionChange && original.finishStatus === 'interrupted' && original.content)))) return;
+      (original.finishStatus !== 'length' && !(preservePartialOnError && original.finishStatus === 'interrupted' && original.content)))) return;
     const userMsg: ChatMessage = {
       id: Date.now().toString(), role: 'user', content: text, timestamp: Date.now(),
     };
@@ -176,10 +184,9 @@ export function useChatSession({
         userMsg.requestSnapshot = prepared.snapshot;
       }
       const snapshot = retryMessages?.at(-1)?.requestSnapshot ?? prepared?.snapshot;
-      const originalContext = original && (keepRunningOnSessionChange || captureSentContext)
-        ? turn.slice(0, -1).reverse().find(message => message.role === 'user')?.requestSnapshot
-        : undefined;
-      const chapterSnapshot = originalContext ?? snapshot;
+      const originalQuestion = original && (preservePartialOnError || captureSentContext)
+        ? turn.slice(0, -1).findLast(message => message.role === 'user') : undefined;
+      const chapterSnapshot = originalQuestion?.requestSnapshot ?? snapshot;
       const referenceTexts = chapterSnapshot?.chapterReferences?.flatMap(reference => reference.text
         ? [chapterSnapshot.workshopEvidenceStatus ? `[Bab: ${reference.title}]\n${reference.text}` : reference.text]
         : []) ?? [];
@@ -201,10 +208,12 @@ export function useChatSession({
       }
       if (running.stopped) return;
       const history = (original ? turn : turn.slice(0, -1)).filter(m => !m.isError).slice(-10).flatMap(m => {
-        const content = m.role === 'model' && transformModelHistory ? transformModelHistory(m.content) : m.content;
-        if (m.role === 'model' && transformModelHistory && !content.trim()) return [];
+        const transform = m === original ? transformContinuationPrefix ?? transformModelHistory : transformModelHistory;
+        const content = m.role === 'model' && transform ? transform(m.content) : m.content;
+        if (m.role === 'model' && transform && !content.trim()) return [];
+        const savedQuestion = m === originalQuestion ? m.requestSnapshot?.message : undefined;
         return [{
-          role: m.role, parts: [{ text: [stripLoreTags(content), ...(m.requestSnapshot?.loreNames ?? [])].filter(Boolean).join('\n') }],
+          role: m.role, parts: [{ text: savedQuestion ?? [stripLoreTags(content), ...(m.requestSnapshot?.loreNames ?? [])].filter(Boolean).join('\n') }],
         }];
       });
       const requestMessage = snapshot?.message ?? resolveLoreTags(text, codexEntries, bibleRules);
@@ -221,17 +230,18 @@ export function useChatSession({
           preparedChapterContext: !captureSentContext && (chapterSnapshot?.chapterTitle !== undefined ||
             chapterSnapshot?.workshopEvidenceStatus !== undefined || referenceTexts.length > 0),
           chapterReferenceTexts: captureSentContext ? referenceTexts : undefined,
-          stream: true, maxTokens, preservePartialOnError: keepRunningOnSessionChange,
-          onContextSent: keepRunningOnSessionChange || captureSentContext ? context => {
+          stream: true, maxTokens, preservePartialOnError,
+          onContextSent: keepRunningOnSessionChange || captureSentContext || recordRequestSources ? context => {
             sentContext = {
               ...context,
-              ...(captureSentContext && context.manuscript === undefined && requestManuscript ? { manuscript: requestManuscript } : {}),
+              ...(recordRequestSources && { history: [] }),
+              ...((captureSentContext || recordRequestSources) && context.manuscript === undefined && requestManuscript ? { manuscript: requestManuscript } : {}),
               ...(!original && !snapshot?.message && requestMessage !== text ? { message: requestMessage } : {}),
             };
           } : undefined,
           onFinish: status => { finishStatus = status; },
           onRetry: (attempt, _error, currentProvider) => {
-            if (buffer) lastPartial = buffer;
+            if (buffer.trim()) lastPartial = buffer;
             buffer = '';
             if (running.stopped) return;
             display(retryMessages || original ? previous : turn,
@@ -251,7 +261,7 @@ export function useChatSession({
         });
       } catch (error) {
         clearTimeout(flushTimer);
-        const partial = buffer || lastPartial;
+        const partial = buffer.trim() ? buffer : lastPartial;
         const message = error instanceof Error ? error.message : 'Gagal mengirim pesan ke AI.';
         if (running.discarded) return;
         if (!original && !keepPreviousAnswer && (running.stopped || showInlineErrors)) {
@@ -262,7 +272,7 @@ export function useChatSession({
           await onMessageAdded?.(updated, targetSessionId);
         }
         if (running.stopped) return partial;
-        onError?.(message);
+        onError?.(message, error);
         throw error;
       }
 
@@ -270,20 +280,23 @@ export function useChatSession({
       if (running.discarded) return;
       // Pengganti yang terpotong tidak boleh menghapus jawaban yang masih dapat dibaca.
       if (keepPreviousAnswer && finishStatus !== 'complete') {
-        throw new Error('Jawaban pengganti belum selesai. Jawaban sebelumnya tetap tersimpan.');
+        const error = new Error('Jawaban pengganti belum selesai. Jawaban sebelumnya tetap tersimpan.');
+        onError?.(error.message, error);
+        throw error;
       }
       let finalMessages: ChatMessage[];
       if (original) {
-        const separator = /\s$/.test(original.content) || /^[\s.,;:!?)]/.test(reply) ? '' : ' ';
+        const prefix = transformContinuationPrefix?.(original.content) ?? original.content;
+        const separator = !prefix || /\s$/.test(prefix) || /^[\s.,;:!?)]/.test(reply) ? '' : ' ';
         finalMessages = previous.map((m, i) => i === continuationIndex
-          ? { ...m, content: original.content + separator + reply, finishStatus, ...sentContext && { continuationContext: sentContext } }
+          ? { ...m, content: prefix + separator + reply, finishStatus, ...sentContext && { continuationContext: sentContext } }
           : m);
       } else {
         finalMessages = withReply(reply, { finishStatus });
       }
       await onMessageAdded?.(finalMessages, targetSessionId);
       display(finalMessages);
-      if (!running.discarded) onResponseReceived?.(reply, targetSessionId);
+      if (!running.discarded) onResponseReceived?.(reply, targetSessionId, finishStatus);
       return reply;
     } finally {
       clearTimeout(flushTimer);
@@ -295,8 +308,8 @@ export function useChatSession({
       });
     }
   }, [abortKeyPrefix, bibleRules, captureSentContext, chapterId, codexEntries, contextText, extraSystem, initialMessages,
-    keepRunningOnSessionChange, onError, onMessageAdded, onResponseReceived, maxTokens, provider,
-    relationships, sessionId, sessionMode, showInlineErrors, sourceQuote, transformModelHistory]);
+    keepRunningOnSessionChange, preservePartialOnError, recordRequestSources, onError, onMessageAdded, onResponseReceived, maxTokens, provider,
+    relationships, sessionId, sessionMode, showInlineErrors, sourceQuote, transformContinuationPrefix, transformModelHistory]);
 
   const sendMessage = useCallback((text: string, customContext?: string, options?: SendTurnOptions) =>
     runTurn(text, customContext, undefined, undefined, options), [runTurn]);

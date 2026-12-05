@@ -54,8 +54,8 @@ function LoadingFallback() {
 
 export function MainView() {
   const { projectId } = useProject();
-  const { viewMode: requestedMode, activeChapterId, chapterSelectionState, retryFirstChapter, workshopTarget, setViewMode } = useNavigation();
-  const viewMode = normalizeViewMode(requestedMode, !!workshopTarget);
+  const { viewMode: requestedMode, activeChapterId, chapterSelectionState, retryFirstChapter, setViewMode } = useNavigation();
+  const viewMode = normalizeViewMode(requestedMode);
   const [discussionProjectId, setDiscussionProjectId] = useState<number | null>(null);
   const [guideOrigin, setGuideOrigin] = useState<{ projectId: number; topic: 'continuity' | 'promises' | 'consistency' | 'prose' | 'heatmap' } | null>(null);
   const guideTopic = viewMode === 'guide' && guideOrigin?.projectId === projectId ? guideOrigin?.topic : undefined;
@@ -318,9 +318,11 @@ export function MainView() {
           )}
 
           {viewMode === 'workshop' && projectId && (
-            <Suspense key="workshop" fallback={<LoadingFallback />}>
-              <CodexWorkshopPanel projectId={projectId} />
-            </Suspense>
+            <ViewContainer key="workshop" className="z-20 !p-0 !overflow-hidden">
+              <Suspense fallback={<LoadingFallback />}>
+                <CodexWorkshopPanel projectId={projectId} />
+              </Suspense>
+            </ViewContainer>
           )}
         </AnimatePresence>
       </div>

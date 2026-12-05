@@ -86,7 +86,8 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   const [pendingChapterResume, setPendingChapterResume] = useState<ChapterResumeTarget | null>(null);
   const [pendingCodexEntryId, setPendingCodexEntryId] = useState<number | null>(null);
   const [pendingAtlasTarget, setPendingAtlasTarget] = useState<{ mapId: number; markerId?: number } | null>(null);
-  const [workshopTarget, setWorkshopTarget] = useState<WorkshopTarget | null>(null);
+  const [workshopSelection, setWorkshopSelection] = useState<{ projectId: number; target: WorkshopTarget } | null>(null);
+  const workshopTarget = workshopSelection?.projectId === projectId ? workshopSelection.target : null;
   // Lacak proyek sebelumnya agar bisa membedakan refresh (restore panel) vs ganti proyek (reset ke editor).
   const prevProjectIdRef = useRef<number | null>(null);
   // Panel asal sebelum membuka Lokakarya, agar tombol Kembali memulihkan tempat semula.
@@ -135,9 +136,12 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   }, [activeChapterId, chapterSelectionState, navigate, setActiveChapterId, viewMode]);
 
   const selectView = useCallback((mode: ViewMode) => {
-    const next = normalizeViewMode(mode, !!workshopTarget);
-    if (next === viewMode) return Promise.resolve(true);
-    return navigate(viewMode === 'write', () => setViewMode(next));
+    const next = normalizeViewMode(mode);
+    if (next === viewMode && (next !== 'workshop' || !workshopTarget)) return Promise.resolve(true);
+    return navigate(viewMode === 'write', () => {
+      setWorkshopSelection(null);
+      setViewMode(next);
+    });
   }, [navigate, viewMode, workshopTarget]);
 
   const jumpToText = useCallback((chapterId: number, text: string) => {
@@ -196,20 +200,20 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   const clearPendingAtlasTarget = useCallback(() => setPendingAtlasTarget(null), []);
 
   const openWorkshop = useCallback((target: WorkshopTarget) => {
+    if (projectId == null) return;
     void navigate(viewMode === 'write', () => {
-      if (viewMode !== 'workshop') workshopReturnRef.current = viewMode;
-      setWorkshopTarget(target);
+      if (!workshopTarget || viewMode !== 'workshop') workshopReturnRef.current = viewMode;
+      setWorkshopSelection({ projectId, target });
       setViewMode('workshop');
     });
-  }, [navigate, viewMode]);
+  }, [navigate, projectId, viewMode, workshopTarget]);
 
   const closeWorkshop = useCallback(() => {
-    setWorkshopTarget(null);
+    setWorkshopSelection(null);
     setViewMode(workshopReturnRef.current || 'codex');
   }, []);
 
-  // Simpan panel terakhir agar bertahan setelah refresh browser. 'workshop' sengaja
-  // TIDAK dipersist (sesi transien tanpa sasaran tersimpan) → refresh kembali ke panel asal.
+  // Refresh dari Lokakarya memulihkan panel terakhir yang disimpan.
   useEffect(() => {
     if (viewMode === 'workshop') return;
     try {
@@ -229,6 +233,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
         ++navigationRequest.current;
         setPendingChapterSearch(null);
         setPendingChapterResume(null);
+        setWorkshopSelection(null);
         setViewMode('write');
       }
       prevProjectIdRef.current = projectId;

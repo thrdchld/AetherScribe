@@ -8,6 +8,7 @@ Gunakan [referensi aplikasi](../README.md) untuk perilaku saat ini dan
 
 | Periode | Laporan |
 | --- | --- |
+| Lokakarya Codex 4–5 Desember 2026 | [Beranda, riwayat, draf, dan alur obrolan](audits/2026-12-04-lokakarya-halaman-awal.md) |
 | Lokakarya Codex 4 Desember 2026 | [Relasi tercatat, interaksi dalam adegan, dan batas bukti](audits/2026-12-04-lokakarya-hubungan.md) |
 | Lokakarya Codex 3 Desember 2026 | [Kemunculan entitas dan konteks naskah per pertanyaan](audits/2026-12-03-lokakarya-konteks-naskah.md) |
 | Lokakarya Codex 3 Desember 2026 | [Diskusi entri dan penyimpanan edit manual](audits/2026-12-03-lokakarya-edit-manual.md) |

@@ -47,7 +47,7 @@ export function ModalDialog({ children, titleId, descriptionId, initialFocus, on
         event.stopPropagation();
         if (event.key !== 'Tab') return;
         const dialog = event.currentTarget;
-        const controls = [...dialog.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]')]
+        const controls = [...dialog.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, summary, [tabindex]')]
           .filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && !element.closest('[inert]') &&
             element.getClientRects().length > 0 && getComputedStyle(element).visibility === 'visible');
         const first = controls[0], last = controls.at(-1);

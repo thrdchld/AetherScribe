@@ -1,7 +1,7 @@
 import type { AppError } from '@/src/types';
 
 const providers = new Set(['google', 'groq', 'openrouter', 'claude', 'huggingface', 'openai', 'ollama']);
-const codes = new Set(['INVALID_KEY', 'RATE_LIMIT', 'QUOTA_EXCEEDED', 'MODEL_NOT_FOUND', 'NETWORK_ERROR', 'EMPTY_RESPONSE', 'CIRCUIT_OPEN', 'TIMEOUT', 'API_ERROR', 'PROVIDER_POLICY']);
+const codes = new Set(['INVALID_KEY', 'RATE_LIMIT', 'QUOTA_EXCEEDED', 'MODEL_NOT_FOUND', 'NETWORK_ERROR', 'EMPTY_RESPONSE', 'CIRCUIT_OPEN', 'TIMEOUT', 'API_ERROR', 'INTERRUPTED', 'PROVIDER_POLICY']);
 const sources = new Set(['Global (window.error)', 'Global (unhandledrejection)', 'ProjectContext', 'React Error Boundary', 'Panel Error Boundary', 'Toast Notification']);
 
 /** Logs accept structural diagnostics, never arbitrary messages, stacks or payloads. */

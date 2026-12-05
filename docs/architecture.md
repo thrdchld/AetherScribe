@@ -234,6 +234,25 @@ Untuk menjaga antarmuka penulisan tetap mulus (60 FPS) tanpa terblokir (*zero UI
 - Kutipan balasan yang dibawa ke Lokakarya ikut dalam prompt pengguna saat
   mengirim pesan dan melakukan regenerasi. Kutipan tetap utuh saat konteks
   draf diringkas dan berada di luar instruksi sistem serta cache lore.
+- Penyimpanan draf membuat entri dan menautkan sesi yang sama dalam satu
+  transaksi. Ruang obrolan beralih ke penyuntingan profil sambil membawa ID
+  sesi dan pilihan isi otomatis. Isian dari AI tetap menjadi suntingan
+  formulir sampai penulis menyimpan perubahan profil.
+- Dalam kedua mode Lokakarya, lampiran opsional memakai pemilih cuplikan bab dan
+  worker pencarian kutipan. Lokakarya memeriksa proyek sumber dan revisi
+  bab kutipan sebelum menyimpan pesan. Snapshot menyimpan teks profil
+  dalam pesan yang diproses serta nama Codex dan teks naskah untuk
+  ditampilkan dan dipakai kembali saat regenerasi.
+- **Konteks permintaan** Lokakarya menggabungkan snapshot dan metadata sumber
+  dari proxy pada balasan. Pencatatan memakai `sentContext` dan
+  `continuationContext` sambil mempertahankan jalur pengiriman cuplikan.
+- Lokakarya menyimpan bagian balasan yang terputus dan menawarkan sambungan
+  dengan snapshot pertanyaan semula. Dispatch berhenti mencoba ulang setelah
+  menerima teks. Jika penyedia dijeda, waktu percobaan berikutnya diteruskan
+  ke Lokakarya untuk menampilkan hitung mundur.
+- Kendali panjang jawaban Lokakarya memakai `ChatOutputControl` dan kolom
+  `chatSessions.maxOutputTokens` yang juga dipakai Diskusi AI dan Nova.
+  Permintaan obrolan memakai batas yang dipilih setelah penyimpanan selesai.
 - Lewati ringkasan manual sebelum meminta ringkasan otomatis. Saat menyimpan
   hasil otomatis, pakai hash isi sumber dan periksa kembali status manual
   dalam transaksi. Pertahankan nilai nol yang valid pada pengaturan
@@ -367,7 +386,8 @@ tidak diteruskan ke shortcut global aplikasi. Unit jsdom mengemulasi metode nati
 bukti trap/nesting/backdrop berasal dari browser Chromium.
 
 studioNavigation.normalizeViewMode memakai STUDIOS sebagai daftar tujuan aktif,
-mengalihkan legacy arc/orphans dan memberi fallback unknown/workshop tanpa target.
+mengalihkan mode lama arc/orphans dan memberi fallback untuk mode asing.
+Lokakarya tanpa target membuka halaman awalnya.
 NavigationContext menerapkannya pada pemuatan/setter; MainView juga memvalidasi
 sebelum memilih renderer. Riwayat studio menormalisasi sebelum membaca/menyimpan.
 ViewMode legacy tetap dikenali untuk kompatibilitas, tetapi bukan tujuan render
