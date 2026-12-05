@@ -13,6 +13,13 @@ function editorSelection(page: Page) {
   });
 }
 
+function setEditorCaret(page: Page, position: number) {
+  return editor(page).evaluate((element, head) => {
+    const { editor } = element as HTMLElement & { editor: import('@tiptap/core').Editor };
+    editor.commands.setTextSelection(head);
+  }, position);
+}
+
 async function dismissMobileSidebar(page: Page, touch = false) {
   const backdrop = page.locator('div.fixed.inset-0.z-40.backdrop-blur-sm');
   const position = { x: 370, y: 400 };
@@ -276,10 +283,7 @@ for (const width of [1280, 390]) {
     if (width === 390) await dismissMobileSidebar(page);
     const before = { head: 2, text: '' };
     await editor(page).focus();
-    await editor(page).evaluate((element, position) => {
-      const { editor } = element as HTMLElement & { editor: import('@tiptap/core').Editor };
-      editor.commands.setTextSelection(position);
-    }, before.head);
+    await setEditorCaret(page, before.head);
     await expect.poll(() => editorSelection(page)).toEqual(before);
     await page.getByRole('button', { name: 'Codex di Bab Ini', exact: true }).click();
     await page.getByRole('button', { name: 'Cari di novel lain' }).click();
@@ -404,8 +408,9 @@ for (const width of [1280, 390]) {
     await page.keyboard.insertText('!');
     await expect(editor(page).getByText('Titik kerja penulis!', { exact: true })).toBeVisible();
     const saved = await editorSelection(page);
-    await editor(page).getByText('Awal bab kerja.', { exact: true }).click();
-    expect((await editorSelection(page)).head).not.toBe(saved.head);
+    expect(saved.head).toBeGreaterThan(1);
+    await setEditorCaret(page, 1);
+    await expect.poll(() => editorSelection(page)).toEqual({ head: 1, text: '' });
 
     if (width === 390) await toggleSidebar.click();
     await page.getByRole('complementary').getByText('Bab Dermaga', { exact: true }).click();
@@ -427,7 +432,7 @@ for (const width of [1280, 390]) {
       await dashboardTab.click();
       await continuation.click();
       await expect(editor(page).getByText('Awal bab kerja.', { exact: true })).toBeInViewport({ ratio: 1 });
-      expect((await editorSelection(page)).head).not.toBe(saved.head);
+      await expect.poll(async () => (await editorSelection(page)).head).not.toBe(saved.head);
     }
   });
 

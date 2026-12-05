@@ -38,7 +38,7 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium --no-shell
       - name: Native browser critical paths
-        run: npm run test:e2e
+        run: npm run test:e2e -- --workers=2
       - name: Native data-path correctness and benchmark
         run: npm run test:data-paths -- --output=test-results/data-paths.json
       - name: Build and clean production startup smoke

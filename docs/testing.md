@@ -125,7 +125,8 @@ dapat dijalankan pada seluruh checkout lama karena kontrak antar-modul berubah.
 ## CI dan artefak
 
 `.github/workflows/critical-tests.yml` berjalan pada push, pull request dan manual,
-di Windows serta Ubuntu dengan Node 24.15.0. Setiap job menjalankan `npm ci`,
+di Windows serta Ubuntu dengan Node 24.15.0. Suite Chromium di CI memakai
+dua worker. Setiap job menjalankan `npm ci`,
 typecheck umum dan strict bertahap, pemeriksaan maintenance, unit/integrasi
 dengan coverage, Chromium, regresi jalur data, smoke test produksi, dan
 startup offline. Workflow memakai izin baca repo.
