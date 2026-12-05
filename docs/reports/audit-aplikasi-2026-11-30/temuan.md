@@ -2,6 +2,8 @@
 
 Nomor baris mengacu ke commit audit. **High/Medium/Low** menyatakan akibat teknis. **P1–P3** mempertimbangkan jalur yang benar-benar digunakan penulis. Biaya ialah estimasi satu pengembang, termasuk tes terarah. Kategori dan paparan keamanan dibahas pada §10 laporan utama.
 
+Seluruh 17 temuan telah ditangani. Lihat [hasil penanganan A01–A17](../../archive/2026-12-05-roadmap-selesai.md#audit-30-november-2026) untuk perbaikan dan batas verifikasi tiap paket. Temuan di bawah merekam kondisi pada commit audit.
+
 | ID | Severity | Modul | Temuan | Bukti | Dampak | Rekomendasi | Effort |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [A01](#a01) | High / P1 | Papan Rencana | Tiga kolom menerima input yang ditolak kontrak penyimpanan. | [src/features/chapters/components/OutlinePanel.tsx:691,721,754](../../../src/features/chapters/components/OutlinePanel.tsx#L691) | POV, target kata, dan ringkasan tidak bertahan. | Satukan kontrak patch UI/layanan untuk tiga field yang memang didukung skema, tampilkan penolakan dengan draf tetap dapat disalin. | 0,5–1,5 hari |

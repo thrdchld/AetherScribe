@@ -3,7 +3,7 @@
 > **Jenis:** snapshot analisis, bukan implementasi perbaikan.  
 > **Konteks:** aplikasi pribadi, single-user, local-first.  
 > **Baseline source:** `a47f895a47a633f02f95511192bddfa47397bef2` (working tree source bersih saat audit).  
-> **Pelacakan kerja:** [ROADMAP.md](../../../ROADMAP.md#audit-2026-11-09).<br>
+> **Pelacakan kerja:** [riwayat F01–F29](../../archive/2026-11-15-roadmap-audit-completed.md).<br>
 > **Rincian temuan:** [register F01–F29](2026-11-09-findings.md).
 
 Laporan ini menyimpan hasil investigasi pada sesi audit sebelumnya. Hasil build, test, dan probe di bawah berasal dari sesi tersebut; tidak diklaim sebagai pengujian ulang saat dokumentasi ditulis. Tidak ada perbaikan source, migrasi, akses IndexedDB pengguna, pemanggilan provider/Drive, deployment, atau eksploitasi destruktif dalam audit. Build verifikasi dibuat di direktori sementara OS. Nomor baris merujuk baseline dan dapat bergeser setelah perbaikan.

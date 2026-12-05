@@ -13,11 +13,11 @@ Aplikasi-Pembuatan-Novel/
 │   ├── components/             # Komponen UI lintas-fitur
 │   │   ├── common/             # Tombol, modal dasar, error boundary, badge
 │   │   ├── layout/             # Header, Sidebar, MainView, StudioTabBar
-│   │   ├── modals/             # Modal global (impor, ekspor, snapshot)
+│   │   ├── modals/             # Modal proyek, ekspor, dan ganti teks lintas bab
 │   │   └── panels/             # Panel mandiri (Dashboard, Settings, Guide, ErrorLog)
 │   ├── contexts/               # State global React Context (Project, Nav, UI, Editor)
 │   ├── features/               # Modul fitur berbasis domain
-│   │   ├── assistant/          # Obrolan AI Studio & multi-sesi
+│   │   ├── assistant/          # Diskusi AI, Nova Editor, dan Nova Codex
 │   │   ├── atlas/              # Peta interaktif Leaflet CRS.Simple
 │   │   ├── chapters/           # Outline, daftar bab, Kanban babak
 │   │   ├── codex/              # Ensiklopedia entri, graf lore, form entri
@@ -93,7 +93,7 @@ Untuk menjaga antarmuka penulisan tetap mulus (60 FPS) tanpa terblokir (*zero UI
    - Perhitungan token presisi menggunakan `js-tiktoken`.
 2. **`src/services/rag/oramaWorker.ts`** (dikendalikan `oramaStore.ts` & `oramaSync.ts`):
    - Mesin pencarian leksikal **BM25 Orama** sebagai pelengkap pencarian semantik (pencarian federated).
-3. **`src/features/codex/workers/loreGraphWorker.ts`**:
+3. **`src/workers/loreGraphWorker.ts`**:
    - Menghitung kalkulasi graf keterhubungan entitas lore ratusan node di latar belakang agar kanvas `react-force-graph` tidak membekukan browser.
 4. **`src/workers/tokenWorker.ts`**:
    - Menghitung live meter token pada panel editor dan pratinjau konteks.

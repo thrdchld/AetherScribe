@@ -4,32 +4,18 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ---
 
-Cuplikan Nova Codex mempertahankan tanda baca di sekitar teks miring dan tebal. **Sorot di editor** juga dapat mencocokkan cuplikan lama dengan spasi tambahan pada batas format.
-
-Percakapan Nova Editor dari bab yang dihapus tetap tersedia di **Riwayat → Semua bab** sebagai arsip berlabel **Bab dihapus**.
-
-Nova melindungi percakapan yang dibuka dari dua tab. Tab kedua mempertahankan pesan yang belum terkirim, dan transaksi penyimpanan menolak balasan yang memakai versi riwayat lama.
-
-Nova Codex dapat menyertakan satu bab rujukan. **Sorot di editor** pada catatan konteks membuka bab asal dan menyorot cuplikan yang dikirim.
-
-Nova Codex menambahkan **? Cara kerja Nova**, sambutan sesuai proyek, dan contoh pertanyaan yang dapat diedit sebelum dikirim. Balasan Nova Codex melepas tombol **Salin** dan saran pintasan Lokakarya untuk nama yang baru terdeteksi.
-
-Nova Codex menampilkan **Konteks permintaan** di bawah balasan baru. Penulis dapat memeriksa lore, relasi, dan rujukan eksplisit yang dikirim.
-
-Nova Editor dan Nova Codex meneruskan relasi dari graf proyek saat menyusun konteks AI.
-
-Riwayat Nova Editor menyediakan **Bab ini** dan **Semua bab** dengan pencarian judul serta isi pesan. Percakapan bab lain bisa dibaca sambil mempertahankan posisi menulis dan dilanjutkan dari bab asal.
-
-Nova Editor dan Nova Codex menyediakan **Percakapan baru** dan **Riwayat**. Judul berasal dari pertanyaan pertama, panel membuka kembali percakapan terakhir, dan penghapusan satu sesi tersedia di menu riwayat dengan konfirmasi.
-
-Penyimpanan Nova Editor dan Nova Codex mendukung beberapa percakapan per bab atau proyek. Percakapan lama tetap terbaca dan permintaan yang berjalan menyimpan balasan ke sesi asal saat penulis berganti sesi dalam panel.
-
-Heatmap memperjelas asal nilai tensi, menjelaskan pola antar bab, dan menautkan panduan membaca grafik.
-
-Pilihan bab di Gaya Prosa mengikuti daftar bab proyek. Memilih bab yang belum tercakup memperbarui laporan otomatis. Gaya Prosa menampilkan lima temuan per langkah, dengan pilihan seluruh naskah atau satu bab dan batas 40 temuan untuk masing-masing pilihan. Panel mendahulukan pengulangan berdekatan dan menyediakan panduan membaca hasil.
-
-
 ## 2026-12-05
+
+- Cuplikan Nova Codex mempertahankan tanda baca di sekitar teks miring dan tebal. **Sorot di editor** juga dapat mencocokkan cuplikan lama dengan spasi tambahan pada batas format.
+- Percakapan Nova Editor dari bab yang dihapus tetap tersedia di **Riwayat → Semua bab** sebagai arsip berlabel **Bab dihapus**.
+- Nova melindungi percakapan yang dibuka dari dua tab. Tab kedua mempertahankan pesan yang belum terkirim, dan transaksi penyimpanan menolak balasan yang memakai versi riwayat lama.
+- Nova Codex dapat menyertakan satu bab rujukan. **Sorot di editor** pada catatan konteks membuka bab asal dan menyorot cuplikan yang dikirim.
+- Nova Codex menambahkan **? Cara kerja Nova**, sambutan sesuai proyek, dan contoh pertanyaan yang dapat diedit sebelum dikirim. Balasan Nova Codex melepas tombol **Salin** dan saran pintasan Lokakarya untuk nama yang baru terdeteksi.
+- Nova Codex menampilkan **Konteks permintaan** di bawah balasan baru. Penulis dapat memeriksa lore, relasi, dan rujukan eksplisit yang dikirim.
+- Nova Editor dan Nova Codex meneruskan relasi dari graf proyek saat menyusun konteks AI.
+- Riwayat Nova Editor menyediakan **Bab ini** dan **Semua bab** dengan pencarian judul serta isi pesan. Percakapan bab lain bisa dibaca sambil mempertahankan posisi menulis dan dilanjutkan dari bab asal.
+- Nova Editor dan Nova Codex menyediakan **Percakapan baru** dan **Riwayat**. Judul berasal dari pertanyaan pertama, panel membuka kembali percakapan terakhir, dan penghapusan satu sesi tersedia di menu riwayat dengan konfirmasi.
+- Penyimpanan Nova Editor dan Nova Codex mendukung beberapa percakapan per bab atau proyek. Percakapan lama tetap terbaca dan permintaan yang berjalan menyimpan balasan ke sesi asal saat penulis berganti sesi dalam panel.
 
 - Beranda Lokakarya memakai satu tombol **Buat entri baru** dan memberi lebar penuh pada daftar riwayat dan draf.
 
@@ -62,6 +48,9 @@ Pilihan bab di Gaya Prosa mengikuti daftar bab proyek. Memilih bab yang belum te
 - Pemilih bab rujukan Nova bisa dicari dan membatasi tinggi daftar di dalam sidebar. Teks di bawah pemilih menjelaskan kapan cuplikan bab lain digunakan.
 
 ## 2026-12-02
+
+- Heatmap memperjelas asal nilai tensi, menjelaskan pola antar bab, dan menautkan panduan membaca grafik.
+- Pilihan bab di Gaya Prosa mengikuti daftar bab proyek. Memilih bab yang belum tercakup memperbarui laporan otomatis. Gaya Prosa menampilkan lima temuan per langkah, dengan pilihan seluruh naskah atau satu bab dan batas 40 temuan untuk masing-masing pilihan. Panel mendahulukan pengulangan berdekatan dan menyediakan panduan membaca hasil.
 
 - Nova dapat menyertakan cuplikan satu bab rujukan untuk satu pertanyaan. Rinciannya tampil di bawah balasan tanpa berpindah bab di editor.
 
@@ -686,7 +675,7 @@ Pilihan bab di Gaya Prosa mengikuti daftar bab proyek. Memilih bab yang belum te
 
 - Menambahkan [indeks dokumentasi](README.md), [laporan audit 21 bagian](reports/audits/2026-11-09-application-audit.md), dan [register 29 temuan F01–F29](reports/audits/2026-11-09-findings.md).
 - Menyimpan bukti source/baris, severity, metode dan batas verifikasi, rekomendasi, effort, dependensi, risiko perubahan, serta kriteria penerimaan tiap temuan.
-- Menambahkan checklist P1/P2/P3 di [ROADMAP.md](../ROADMAP.md#audit-2026-11-09) sebagai satu-satunya tracker aktif; seluruh temuan masih terbuka.
+- Saat audit dibuka, roadmap mencatat 29 temuan terbuka menurut prioritas P1–P3. [Riwayat pelaksanaan F01–F29](archive/2026-11-15-roadmap-audit-completed.md)
 - Menjelaskan perbedaan temuan baseline sekarang dengan klaim/keputusan dokumentasi historis tanpa mengubah arsip atau menyatakan keputusan baru sudah diterapkan.
 - Hasil 43 berkas/473 tes, typecheck, build dan probe mock berasal dari sesi audit; penulisan dokumentasi ini tidak menjalankan ulang pengujian aplikasi atau layanan eksternal.
 - **Cakupan perubahan:** hanya dokumentasi dan roadmap; tidak ada perubahan source, schema, fitur, API, atau implementasi mitigasi.

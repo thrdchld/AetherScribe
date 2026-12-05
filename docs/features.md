@@ -64,7 +64,7 @@ Referensi fitur AetherScribe, file implementasi, tabel database, dan kontrak tek
 - **F11:** Penghapusan pada ChapterList dan papan outline memakai service domain yang sama. Snapshot/indeks bab ikut dihapus; timeline, chat dan janji plot tetap ada dengan tautan bab dilepas. Urutan sisa bab tetap dinormalisasi atomik. Penghapusan peta, Codex, dan proyek juga memakai `entityDeletion.ts`; kebijakan retensi/unlink lengkap ada di [database](database.md).
 - **Perbaikan F06:** ChapterList memakai tipe metadata tanpa content. Duplikasi melakukan flush editor sebelum membaca entitas lengkap dari DB, menyalin HTML/metadata ke ID baru dan menempatkannya sesudah sumber. Operasi daftar memakai `chapterOperations.ts`: urutan awal order lalu ID, dinormalisasi 0..N-1 dalam transaksi pada tambah/hapus/duplikasi/perpindahan. Kegagalan transaksi rollback; kegagalan flush membatalkan duplikasi dan ditampilkan melalui toast. Relasi/snapshot/chat bab tidak ikut digandakan; cleanup referensi saat delete ditangani service F11.
 - **Deskripsi:** Pengorganisasian bab naskah dengan drag-and-drop reordering, penetapan status draf, target kata per bab, dan visualisasi babak naratif (Act I, II-A, II-B, III).
-- **File terkait:** `src/features/chapters/components/OutlinePanel.tsx`, `src/features/chapters/components/ChapterList.tsx`, `src/features/chapters/hooks/useChapters.ts`
+- **File terkait:** `src/features/chapters/components/OutlinePanel.tsx`, `src/features/chapters/components/ChapterList.tsx`, `src/features/chapters/hooks/useChapterManagement.ts`
 - **Tabel DB:** `chapters`
 - **Endpoint:** Tidak ada (lokal)
 - **Catatan:** Field `act` menumpang objek `Chapter` sebagai field JSON inert (non-indeks) sehingga tidak memerlukan migrasi tabel baru.
@@ -418,7 +418,7 @@ peristiwa sekali per periode yang dicakup.
 
 ## Papan & Hubungan Faksi (React Flow)
 - **Deskripsi:** Visualisasi hierarki dan relasi politik antar kelompok faksi di kanvas interaktif React Flow dengan pewarnaan otomatis dan pemetaan wilayah.
-- **File terkait:** `src/features/lore/components/FactionsPanel.tsx`, `src/features/lore/components/FactionBoardCanvas.tsx`, `src/lib/factions.ts`
+- **File terkait:** `src/features/lore/components/FactionsPanel.tsx`, `src/features/lore/components/faction-board/FactionBoardCanvas.tsx`, `src/lib/factions.ts`
 - **Tabel DB:** `codex` (`factionTag`, `factionBoard`), `relationships`
 - **Endpoint:** Tidak ada (lokal)
 - **Catatan:** ⚠️ Pewarnaan garis edge React Flow WAJIB menggunakan inline `style: { stroke: ... }`, bukan atribut `stroke`.
@@ -701,10 +701,9 @@ Tinjau judul bab dan kutipan untuk setiap usulan. Sunting usulan bila perlu, cen
 
 ---
 
-## Scribble & Aksi Rewrite Prosa
+<a id="scribble--aksi-rewrite-prosa"></a>
 
-Di panel Snippet, tombol **Opsi** pada setiap kartu selalu terlihat dan
-menyediakan aksi **Ubah** dan **Hapus**.
+## Nova Editor dan Nova Codex
 
 Gunakan **Percakapan baru** untuk memulai topik lain dan **Riwayat** untuk
 membuka kembali topik sebelumnya. Nova Editor menampilkan percakapan bab
@@ -760,9 +759,15 @@ Sorot di editor** untuk membuka bab sumber dan menyorot teksnya sementara.
 Jika lokasi cuplikan sudah berubah atau tidak bisa dipastikan, editor
 menampilkan pemberitahuan dan salinan yang dikirim tetap tersedia.
 
-Pilih **Tambah bab rujukan** di kolom obrolan Nova untuk mencari dan memilih satu bab lain dari proyek. Daftar bergulir di dalam panel. Nova menyiapkan cuplikan berdasarkan pertanyaan, lalu mengosongkan pilihan setelah pertanyaan tersimpan. **Konteks permintaan** menampilkan cuplikan bab aktif dan bab rujukan secara terpisah. Tombol sorot tersedia pada cuplikan bab aktif. Saat mencoba ulang atau melanjutkan balasan, Nova memakai cuplikan rujukan yang sama.
+Di Nova Editor, pilih **Tambah bab rujukan** untuk mencari dan memilih satu bab lain dari proyek. Daftar bergulir di dalam panel. Nova menyiapkan cuplikan berdasarkan pertanyaan, lalu mengosongkan pilihan setelah pertanyaan tersimpan. **Konteks permintaan** menampilkan cuplikan bab aktif dan bab rujukan secara terpisah. Tombol sorot tersedia pada cuplikan bab aktif. Saat mencoba ulang atau melanjutkan balasan, Nova memakai cuplikan rujukan yang sama.
 
 **Coba Lagi** tersedia pada balasan terakhir yang gagal atau terputus. Nova mengirim ulang pertanyaan pada giliran itu dan mengganti balasannya pada riwayat sesi.
+
+## Snippet dan penulisan ulang prosa
+
+Di panel Snippet, tombol **Opsi** pada setiap kartu selalu terlihat dan
+menyediakan aksi **Ubah** dan **Hapus**.
+
 - **Deskripsi:** Fitur penyuntingan dan penulisan ulang teks langsung dari seleksi editor (Tulis Ulang, Perpanjang, Cek Dialog, dll) dengan opsi preview perbandingan.
 - **File terkait:** `src/features/editor/components/ActionsPanel.tsx`, `src/services/ai/index.ts`, `src/lib/cleanRewriteOutput.ts`
 - **Tabel DB:** `aiActions`, `chapters`, `snapshots`
@@ -845,7 +850,7 @@ Pilih **Tambah bab rujukan** di kolom obrolan Nova untuk mencari dan memilih sat
 
 ## Snapshot & Visual Diff Revisi
 - **Deskripsi:** Sistem versioning draf naskah bab per-titik waktu dengan modal perbandingan visual kata-demi-kata (LCS diff) berwarna hijau/merah.
-- **File terkait:** `src/features/editor/components/SnapshotPanel.tsx`, `src/components/modals/SnapshotDiffModal.tsx`, `src/lib/textDiff.ts`
+- **File terkait:** `src/features/editor/components/SnapshotPanel.tsx`, `src/features/editor/components/SnapshotDiffModal.tsx`, `src/lib/textDiff.ts`
 - **Tabel DB:** `snapshots`
 - **Endpoint:** Tidak ada (lokal)
 - **Catatan:** Algoritma diff beroperasi di level kata dengan fallback cerdas per-baris untuk dokumen masif guna mencegah kehabisan memori.

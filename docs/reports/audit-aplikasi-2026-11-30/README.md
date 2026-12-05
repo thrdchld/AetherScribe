@@ -2,6 +2,8 @@
 
 30 November 2026 · Windows · commit `e7aa4bff8e42ed9590b5112727e5c1cf6bf4ff0a` · penggunaan pribadi pada localhost.
 
+Seluruh 17 temuan telah ditangani. Lihat [hasil penanganan A01–A17](../../archive/2026-12-05-roadmap-selesai.md#audit-30-november-2026) untuk perbaikan dan batas verifikasi tiap paket. Temuan di bawah merekam kondisi pada commit audit.
+
 ## 1. Executive Summary
 
 **Prioritas pertama ialah membatasi penghapusan otomatis di Google Drive.** Dalam simulasi sinkronisasi, aplikasi memilih file lain di folder cadangan untuk dihapus. Pada akun nyata, dampaknya bergantung pada file yang dapat dilihat dan dihapus oleh aplikasi. Sampai filter kepemilikan dan daftar versi diperbaiki, gunakan ekspor cadangan mandiri untuk salinan penting. [A03](temuan.md#a03) · [A05](temuan.md#a05)

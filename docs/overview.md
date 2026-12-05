@@ -8,11 +8,11 @@
 
 ## 2. Target Pengguna
 - Penulis novel panjang fiksi/fantasi/fiksi-ilmiah yang memiliki *worldbuilding* kompleks.
-- Penulis yang mengutamakan privasi dan kedaulatan data (semua karya tersimpan di perangkat lokal pengguna, bukan server pihak ketiga).
+- Penulis yang ingin menyimpan naskah di perangkat sendiri dan memilih kapan memakai layanan daring.
 - Penulis yang membutuhkan sistem pelacak kontinuitas deterministik (bebas biaya token) yang dipadukan dengan model bahasa besar (LLM) adaptif.
 
 ## 3. Filosofi Arsitektur
-- **Local-First & Offline-Ready:** Seluruh data novel, bab, dan ensiklopedia disimpan di browser pengguna via IndexedDB (Dexie). Tidak ada database di sisi backend.
+- **Local-First & Offline-Ready:** Seluruh data novel, bab, dan ensiklopedia disimpan di browser pengguna via IndexedDB (Dexie). Saat memakai penyedia AI cloud, aplikasi mengirim konteks permintaan ke penyedia tersebut melalui proxy. Penulis juga dapat mengaktifkan cadangan Google Drive.
 - **BYOK (Bring Your Own Key):** Kunci API yang baru disimpan di sesi tab
   secara default dan dikirim saat memanggil proxy. Pengguna dapat memilih
   menyimpannya di browser. [Privasi kredensial](features.md#privasi-kredensial-dan-log-f27)
@@ -27,7 +27,7 @@
 |---|---|---|
 | **Editor Manuskrip** | `src/features/editor/` | Editor TipTap 3 kaya fitur dengan jaring pengaman kehilangan data (*autosave lifecycle*), metrik kata, dan integrasi inline rewrite. |
 | **Manajemen Bab & Babak** | `src/features/chapters/` | Pengorganisasian bab, penataan babak naratif (Act I–III), Kanban tensi, dan reordering bab. |
-| **Codex & Ensiklopedia** | `src/features/codex/`, `codex-workshop/` | Ensiklopedia dunia (Karakter, Tempat, Sihir, Item) dengan dukungan kebenaran rahasia, tag faksi, custom category fields, dan studio lokakarya entri. |
+| **Codex & Ensiklopedia** | `src/features/codex/`, `src/features/codex-workshop/` | Ensiklopedia dunia (Karakter, Tempat, Sihir, Item) dengan dukungan kebenaran rahasia, tag faksi, custom category fields, dan studio lokakarya entri. |
 | **Story Bible & Hubungan** | `src/features/lore/` | Catatan kanon proyek (aturan nada/dunia) dan pemetaan graf visual hubungan antar-entitas / kanvas faksi (React Flow). |
 | **Konsistensi & Kontinuitas** | `src/features/consistency/` | Peta kontinuitas cerita, pelacak Janji Plot (Chekhov's Gun), glosarium istilah in-world, analisis pacing/heatmap, dan laporan prosa. |
 | **Atlas Dunia** | `src/features/atlas/` | Kanvas peta interaktif Leaflet (CRS.Simple) untuk menandai pin, wilayah faksi (poligon), rute, kalkulasi jarak tempuh, dan peta bertingkat (*sub-maps*). |

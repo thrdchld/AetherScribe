@@ -3,6 +3,10 @@
 Rencana, ruang lingkup, dan catatan pelaksanaan pada saat masing-masing
 pekerjaan dilakukan. Periksa [roadmap](../../ROADMAP.md) untuk status pekerjaan.
 
+## Riwayat roadmap
+
+- [Pekerjaan selesai hingga 5 Desember 2026](2026-12-05-roadmap-selesai.md) mencakup Nova, Lokakarya Codex, hasil audit 30 November, dan penyempurnaan sebelumnya.
+
 ## Audit, pengujian, dan database
 
 - [Rencana awal penguatan database DB01–DB10](2026-11-18-database-improvement-plan.md)

@@ -16,7 +16,7 @@ Untuk memahami tujuan dan modul AetherScribe, baca [gambaran aplikasi](overview.
 
 ## Pekerjaan dan riwayat
 
-- [Roadmap](../ROADMAP.md) untuk pekerjaan berikutnya, pemicu, dan ide diparkir.
+- [Roadmap](../ROADMAP.md) untuk prioritas implementasi, verifikasi terbuka, pekerjaan bersyarat, dan ide yang diparkir.
 - [Changelog](changelog.md) untuk riwayat perubahan.
 - [Keputusan arsitektur](decisions.md) untuk konteks pemilihan desain.
 - [Panduan agen](../AGENTS.md) untuk aturan repositori dan rujukan sesuai perubahan.
