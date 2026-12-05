@@ -33,7 +33,9 @@ atau jsdom per-file; DB integration memakai fake-indexeddb dan teardown DB/tabel
 
 `playwright.config.ts` menjalankan Chromium bundled dalam mode headless, satu
 worker, tanpa retry yang dapat menyembunyikan flakiness. Server uji memiliki
-origin `http://127.0.0.1:4177`, HMR 4178 dan cache `node_modules/.vite-e2e`.
+origin `http://127.0.0.1:4177` dan cache `node_modules/.vite-e2e`.
+HMR dan pemantauan perubahan berkas dinonaktifkan agar browser uji tidak
+memuat ulang halaman saat berkas workspace berubah.
 Server yang sudah ada tidak boleh dipakai ulang. Harness ini memakai Express dan
 Vite middleware asli; konfigurasi cache/HMR khusus berada di `e2e/server.ts` dan
 tidak dibundle ke production.

@@ -149,14 +149,21 @@ test('seleksi editor mengisi judul dan bab serta mempertahankan teks setelah bat
   await page.evaluate(() => localStorage.setItem('aether_view_mode', 'write'));
   await page.goto('/');
   const editor = page.locator('.tiptap[contenteditable=true]');
-  await expect(editor).toContainText('Budi membuka warung.');
-  await editor.click();
-  await page.keyboard.press('Home');
-  await page.keyboard.press('Shift+End');
+  const excerpt = 'Budi membuka warung.';
+  const selection = () => page.evaluate(() => window.getSelection()?.toString());
+  await editor.focus();
+  await editor.getByText(excerpt, { exact: true }).evaluate(paragraph => {
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    const current = window.getSelection()!;
+    current.removeAllRanges();
+    current.addRange(range);
+  });
+  await expect.poll(selection).toBe(excerpt);
   for (const save of [false, true]) {
     await page.getByRole('button', { name: 'Catat ke Linimasa' }).click();
     const form = page.getByRole('dialog');
-    await expect(form.getByLabel('Nama peristiwa')).toHaveValue('Budi membuka warung.');
+    await expect(form.getByLabel('Nama peristiwa')).toHaveValue(excerpt);
     await expect(form.getByLabel('Bab (opsional)')).toHaveValue('1');
     if (save) {
       await form.getByLabel('Nama peristiwa').fill('Warung dibuka');
@@ -164,9 +171,9 @@ test('seleksi editor mengisi judul dan bab serta mempertahankan teks setelah bat
     }
     await form.getByRole('button', { name: save ? 'Simpan peristiwa' : 'Batal' }).click();
     await expect(editor).toBeFocused();
-    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('Budi membuka warung.');
+    await expect.poll(selection).toBe(excerpt);
   }
-  await expect(editor).toHaveText('Budi membuka warung.');
+  await expect(editor).toHaveText(excerpt);
   await expect(editor.locator('[title*="terlalu dini"]')).toHaveCount(0);
   const saved = await page.evaluate(async () => { const path = '/src/db.ts'; return (await import(path)).db.timeline.toArray(); });
   expect(saved).toHaveLength(2);
