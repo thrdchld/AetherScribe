@@ -274,10 +274,12 @@ for (const width of [1280, 390]) {
     });
     await page.goto('/');
     if (width === 390) await dismissMobileSidebar(page);
-    await editor(page).getByText('Awal cerita.', { exact: true }).click();
-    await page.keyboard.press('Home');
-    await page.keyboard.press('ArrowRight');
     const before = { head: 2, text: '' };
+    await editor(page).focus();
+    await editor(page).evaluate((element, position) => {
+      const { editor } = element as HTMLElement & { editor: import('@tiptap/core').Editor };
+      editor.commands.setTextSelection(position);
+    }, before.head);
     await expect.poll(() => editorSelection(page)).toEqual(before);
     await page.getByRole('button', { name: 'Codex di Bab Ini', exact: true }).click();
     await page.getByRole('button', { name: 'Cari di novel lain' }).click();
