@@ -7,15 +7,32 @@ Per 5 Desember 2026 belum ada paket implementasi berikutnya yang dijadwalkan.
 
 ## Verifikasi terbuka
 
-| Kapan | Pemeriksaan | Bukti yang dicari |
-| --- | --- | --- |
-| Saat commit siap dibagikan | Verifikasi CI Windows dan Ubuntu | Hasil job dan artefak dari SHA yang sama. |
-| Saat menilai alur kerja dan prioritas penyempurnaan | Uji dengan salinan proyek nyata di profil terpisah | Kelancaran menulis, Atlas, ekspor, backup, dan pemulihan. |
-| Saat menulis satu adegan dengan proyek nyata | Coba referensi editor di desktop dan ponsel | Penulis bisa menemukan informasi dan kembali ke titik edit. Catat kapan perlu kalimat asli dari bab lain dan kapan Codex atau catatan cukup. |
-| Saat meninjau satu rahasia di naskah nyata | Coba **Tinjau urutan petunjuk** di Janji Plot | Penulis dapat memutuskan kapan pembaca sebaiknya menemukan petunjuk. Catat juga kecocokan yang bergantung pada konteks adegan. |
-| Saat menyunting satu kutipan dari naskah nyata | Coba **Beri masukan** di menu **Tanya AI** | Komentar menjelaskan efek pilihan kata atau dialog dan membantu penulis merevisi sendiri. |
-| Saat model generatif siap diuji | Bandingkan prompt lama dan baru di [Diskusi AI](docs/reports/audits/2026-11-29-diskusi-ai-mode-percakapan.md#perbandingan-kualitas-jawaban) | Pakai model dan konteks yang sama. Periksa kutipan prosa, temuan plot dengan bukti terbatas, usulan yang merujuk lore, dan pilihan bahasa. |
-| Saat ada lingkungan atau integrasi yang perlu dipastikan | Uji sesuai kebutuhan pengguna | Perilaku Drive atau provider nyata, beberapa tab, browser lain, atau aksesibilitas. |
+Impor, simpan edit setelah muat ulang, Atlas, ekspor Markdown, dan
+pemulihan sudah lulus dengan proyek contoh **Lonceng Ketiga**.
+[Laporan verifikasi](docs/reports/audits/2026-12-05-verifikasi-roadmap.md)
+
+- **Sebelum penggabungan atau rilis.** Pastikan CI Windows dan Ubuntu
+  lulus pada SHA yang sama dan kedua artefak tersedia.
+- **Saat mencoba satu adegan dan satu rahasia dari proyek aktif.** Nilai
+  apakah referensi Editor di desktop dan ponsel membantu kembali ke titik
+  edit, apakah **Tinjau urutan petunjuk** membantu menentukan waktu
+  pengungkapan, dan apakah **Beri masukan** membantu penulis merevisi
+  kutipan sendiri. Pakai salinan di profil terpisah jika integritas data
+  proyek itu juga perlu diperiksa.
+- **Saat model yang dipakai penulis tersedia.** Ulangi [perbandingan prompt
+  Diskusi AI](docs/reports/audits/2026-12-05-verifikasi-roadmap.md#perbandingan-keluaran-ai)
+  dengan model dan konteks yang sama. Periksa ketepatan kutipan, bukti
+  plot, penggunaan lore, dan bahasa jawaban.
+- **Saat ada kebutuhan khusus.** Uji Google Drive atau provider nyata,
+  skenario lintas tab tambahan, browser lain, atau aksesibilitas sesuai
+  lingkungan yang dipakai.
+
+## Perbaikan yang belum dijadwalkan
+
+- **Editor gagal dibuka di Firefox.** Pada Firefox 159.0 di Windows,
+  profil bersih menampilkan galat TipTap saat membuka Editor dari build
+  produksi. Periksa akses DOM di mode mesin tik dan uji buka, edit, serta
+  muat ulang bab setelah perbaikan. [Bukti reproduksi](docs/reports/audits/2026-12-05-verifikasi-roadmap.md#firefox)
 
 <a id="database-improvement"></a>
 

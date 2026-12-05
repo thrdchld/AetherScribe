@@ -8,6 +8,7 @@ Gunakan [referensi aplikasi](../README.md) untuk perilaku saat ini dan
 
 | Periode | Laporan |
 | --- | --- |
+| Roadmap 5 Desember 2026 | [Verifikasi terbuka, CI, dan uji proyek](audits/2026-12-05-verifikasi-roadmap.md) |
 | Nova 5 Desember 2026 | [Penyimpanan beberapa percakapan](audits/2026-12-05-nova-penyimpanan-percakapan.md) |
 | Lokakarya Codex 4–5 Desember 2026 | [Beranda, riwayat, draf, dan alur obrolan](audits/2026-12-04-lokakarya-halaman-awal.md) |
 | Lokakarya Codex 4 Desember 2026 | [Relasi tercatat, interaksi dalam adegan, dan batas bukti](audits/2026-12-04-lokakarya-hubungan.md) |

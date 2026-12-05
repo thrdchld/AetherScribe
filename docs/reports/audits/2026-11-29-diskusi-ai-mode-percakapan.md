@@ -23,9 +23,10 @@ seluruh rangkaian Diskusi AI dan Nova.
 
 ## Perbandingan kualitas jawaban
 
-Perbandingan keluaran model masih terbuka. Lingkungan verifikasi tidak
-memiliki model generatif siap pakai atau kredensial provider. Unduhan
-model lokal dari beberapa sumber tidak selesai dalam pengujian ini.
+Pada 29 November, lingkungan verifikasi belum memiliki model generatif
+siap pakai atau kredensial provider. Unduhan model lokal dari beberapa
+sumber tidak selesai. Delapan kasus kemudian dijalankan pada model lokal
+0,5B. [Hasil uji 5 Desember](2026-12-05-verifikasi-roadmap.md#perbandingan-keluaran-ai)
 
 Gunakan prompt lama dari `4d0511a` dan prompt baru dari
 `src/lib/aiPrompts.ts`. Pertahankan model, setelan generasi, riwayat,
@@ -54,4 +55,4 @@ kehilangan tangan kiri di Bab 12, lalu minta sumber kesimpulannya.
 
 Periksa apakah status pembuka, bukti yang dikutip, dan kesimpulan selaras.
 Tes Chromium memeriksa instruksi dan konteks tiap kasus yang dikirim ke proxy.
-Penilaian jawaban dari model nyata masih terbuka.
+Hasil dari model yang dipakai penulis masih perlu diuji.
