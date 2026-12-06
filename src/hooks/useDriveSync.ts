@@ -11,6 +11,7 @@ export function useDriveSync() {
   const [needsAuth, setNeedsAuth] = useState(true);
   const [user, setUser] = useState<GoogleUser | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [hasDriveConflict, setHasDriveConflict] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [driveBackups, setDriveBackups] = useState<DriveBackupFile[] | null>(null);
   const [isLoadingDriveBackups, setIsLoadingDriveBackups] = useState(false);
@@ -30,7 +31,7 @@ export function useDriveSync() {
   }, []);
 
   const handleLogin = async () => {
-    const clientId = localStorage.getItem('google_client_id');
+    const clientId = localStorage.getItem('google_client_id')?.trim();
     if (!clientId) {
        toast.warning('Silakan masukkan Google Client ID terlebih dahulu.');
        return;
@@ -55,6 +56,7 @@ export function useDriveSync() {
     setUser(null);
     setNeedsAuth(true);
     setDriveBackups(null);
+    setHasDriveConflict(false);
   };
 
   const handleExpiredSession = useCallback(() => {
@@ -62,6 +64,7 @@ export function useDriveSync() {
     setNeedsAuth(true);
     setUser(null);
     setDriveBackups(null);
+    setHasDriveConflict(false);
   }, []);
 
   useEffect(() => {
@@ -115,7 +118,8 @@ export function useDriveSync() {
     }
   };
 
-  const triggerDriveSync = async () => {
+  const syncDrive = async (force: boolean) => {
+    if (isSyncing || needsAuth) return;
     setIsSyncing(true);
     try {
       const token = await getAccessToken();
@@ -125,45 +129,28 @@ export function useDriveSync() {
         return;
       }
 
-      // Use trigger a full DB backup
-      const driveSuccess = await syncProjectToDrive(false, message => toast.warning(message));
+      const driveSuccess = await syncProjectToDrive(force, message => toast.warning(message));
       if (!driveSuccess) {
          throw new Error("DRIVE_SYNC_FAILED");
       }
       recordBackupResult('drive', 'ok');
-      toast.success('Berhasil disinkronisasi ke Google Drive!');
+      toast.success(force ? 'Cadangan lokal berhasil dikirim ke Google Drive.' : 'Berhasil disinkronisasi ke Google Drive!');
       loadDriveBackups();
     } catch (err) {
       console.error('Drive sync failed', err);
-      if (err instanceof Error && err.message === 'CONFLICT_DETECTED') {
-         recordBackupResult('drive', 'error');
-         const force = window.confirm("Konflik: Ditemukan cadangan yang lebih baru di Google Drive (mungkin diedit di perangkat lain). Menimpa sekarang dapat menghilangkan data yang ada di Drive.\n\nApakah Anda ingin MENIMPA cadangan di Google Drive dengan versi lokal ini?");
-         if (force) {
-            try {
-               const forceSuccess = await syncProjectToDrive(true, message => toast.warning(message));
-               if (!forceSuccess) throw new Error("DRIVE_SYNC_FAILED");
-               recordBackupResult('drive', 'ok');
-               toast.success('Berhasil menimpa cadangan di Google Drive!');
-               loadDriveBackups();
-            } catch (forceErr) {
-               console.error('Forced drive sync failed', forceErr);
-               const expired = forceErr instanceof Error && forceErr.message === 'TOKEN_EXPIRED';
-               recordBackupResult('drive', expired ? 'reauth' : 'error');
-               if (expired) handleExpiredSession();
-               toast.error(expired ? 'Sesi Google berakhir. Silakan login ulang.' : 'Gagal menyinkronkan (timpa) ke Google Drive.');
-            }
-         } else {
-            toast.info('Sinkronisasi dibatalkan. Untuk menarik versi Drive, gunakan "Titik Pulih Google Drive" di bawah.');
-         }
+      if (!force && err instanceof Error && err.message === 'CONFLICT_DETECTED') {
+        recordBackupResult('drive', 'error');
+        setHasDriveConflict(true);
       } else if (err instanceof Error && err.message === 'TOKEN_EXPIRED') {
          toast.error('Sesi Google Anda telah berakhir. Harap login ulang untuk melanjutkan sinkronisasi.');
          recordBackupResult('drive', 'reauth');
          handleExpiredSession();
       } else {
          recordBackupResult('drive', 'error');
-         toast.error('Gagal menyinkronkan ke Google Drive.');
+         toast.error(force ? 'Gagal mengirim cadangan lokal saat terjadi konflik.' : 'Gagal menyinkronkan ke Google Drive.');
       }
     } finally {
+      if (force) setHasDriveConflict(false);
       setIsSyncing(false);
     }
   };
@@ -175,7 +162,15 @@ export function useDriveSync() {
     isSyncing,
     handleLogin,
     handleLogout,
-    triggerDriveSync,
+    triggerDriveSync: () => syncDrive(false),
+    hasDriveConflict,
+    confirmDriveConflict: () => {
+      if (hasDriveConflict) return syncDrive(true);
+    },
+    cancelDriveConflict: () => {
+      setHasDriveConflict(false);
+      toast.info('Pengiriman dibatalkan. Untuk membuka versi Drive, gunakan Titik Pulih Google Drive.');
+    },
     driveBackups,
     isLoadingDriveBackups,
     isRestoringDrive,

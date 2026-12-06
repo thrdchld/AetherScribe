@@ -343,6 +343,16 @@ export function AutoBackupSection({ internalBackups }: { internalBackups: Backup
       </div>
 
       <ConfirmDialog
+        open={driveSync.hasDriveConflict}
+        busy={driveSync.isSyncing}
+        title="Cadangan Google Drive lebih baru"
+        message="Cadangan di Drive mungkin memuat perubahan dari perangkat lain. Jika diteruskan, versi lokal akan dikirim sebagai cadangan terbaru dan aturan retensi Drive akan berlaku."
+        confirmLabel="Kirim versi lokal"
+        onConfirm={driveSync.confirmDriveConflict}
+        onCancel={driveSync.cancelDriveConflict}
+      />
+
+      <ConfirmDialog
         open={pendingRestore !== null}
         tone="danger"
         title="Timpa semua data?"

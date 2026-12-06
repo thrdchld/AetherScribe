@@ -1,3 +1,4 @@
+import { useDeleteConfirmation } from '@/src/hooks/useDeleteConfirmation';
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
@@ -49,7 +50,7 @@ interface CodexDetailModalProps {
     onEdit: (entry: CodexEntry) => void;
     onDelete: (id: number) => void;
     onAddBond: (sourceId: number, targetId: number, type: string) => void;
-    onDeleteRelationship: (id: number) => void;
+    onDeleteRelationship: (id: number) => Promise<void>;
   };
   onOpenInCodex?: () => void;
   onOpenEntry?: (entry: CodexEntry) => void;
@@ -70,6 +71,7 @@ export function CodexDetailModal({
   onOpenInCodex,
   onOpenEntry
 }: CodexDetailModalProps) {
+  const { requestDelete, deleteDialog } = useDeleteConfirmation();
   const titleId = useId();
   const tabsId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -595,7 +597,15 @@ export function CodexDetailModal({
                         </div>
                         {management && (
                           <button
-                            onClick={() => management.onDeleteRelationship(r.id!)}
+                            onClick={() => {
+                              const id = r.id;
+                              if (id == null) return;
+                              requestDelete({
+                                title: 'Hapus hubungan?',
+                                message: `Hubungan ${getRelationshipLabel(r.type, isSource)} antara "${entry.name}" dan "${otherEntry.name}" akan dihapus.`,
+                                run: () => management.onDeleteRelationship(id),
+                              });
+                            }}
                             className="shrink-0 p-1 text-indigo-300 dark:text-indigo-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/40 rounded-lg opacity-0 group-hover/bond:opacity-100 focus:opacity-100 transition-all"
                             title="Hapus hubungan"
                           >
@@ -705,6 +715,8 @@ export function CodexDetailModal({
           </div>
         </div>
       </motion.div>
+
+      {deleteDialog}
 
       {showPromise && (
         <QuickPromiseModal

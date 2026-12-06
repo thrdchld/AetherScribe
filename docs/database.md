@@ -1,7 +1,20 @@
 # Dokumentasi Database — AetherScribe
 
-> **Penyimpanan Primer:** Browser IndexedDB via **Dexie.js** (`AetherScribeDB`, versi skema saat ini: **v40** di `src/db.ts`).
-> Aplikasi tidak menggunakan database SQL server. Seluruh data tersimpan secara lokal di browser pengguna.
+## Skema aktif
+
+Workspace AetherScribe tersimpan di IndexedDB melalui Dexie.
+[Definisi `AetherScribeDB`](../src/db.ts) memakai **skema v40**.
+[Format backup](backup-format.md) memiliki versi tersendiri. Data dasar ekspor
+memakai **format v13** dan gambar Moodboard dikemas dalam kontainer biner
+ketika disertakan pada ekspor.
+
+| Versi Dexie | Perubahan penyimpanan |
+| --- | --- |
+| v34 | Menambah indeks metadata dan revisi bab serta indeks `[projectId+id]` untuk indeks adegan. Migrasi mengisi `listMetadata` satu bab per langkah. |
+| v35 | Menambah `codexCovers` untuk sampul dan thumbnail. |
+| v36 sampai v38 | Menambah atribut opsional untuk titik rute, batas area, dan pin lokasi penting dalam record `mapMarkers`. Ketiganya memakai indeks Atlas yang sama. |
+| v39 | Menambah `novelNotes` dengan indeks `projectId`. |
+| v40 | Menambah `moodboardImages`, `moodboardAssets`, dan `moodboardBackupAssets`. Ketiga tabel mulai kosong saat upgrade. |
 
 ---
 
@@ -97,8 +110,8 @@ Daftar ini mencakup tabel yang terdaftar dalam [katalog dan kebijakan data](#kat
   - `tension` | `1|2|3|4|5` | Ya | `undefined` | Field inert: tingkat tensi dramatik (1=tenang, 5=klimaks)
   - `act` | `'act-1'|'act-2a'|'act-2b'|'act-3'|'unassigned'` | Ya | `undefined` | Field inert: babak naratif bab
 - **Relasi:** FK `projectId` -> `projects.id`
-- **Index penting:** `++id`, `projectId`, `order`
-- **File migration terkait:** `src/db.ts`
+- **Indeks:** `++id`, `projectId`, `order`, `[projectId+listMetadata]`, `[projectId+lastModified]`.
+- **Migrasi terkait:** [covering metadata v34](#f23-covering-metadata-dan-schema-v34).
 
 ---
 
@@ -368,8 +381,8 @@ snapshot yang dipertahankan.
   - `embedding` | `Float32Array` | Tidak | - | Vektor dense representasi makna teks
   - `lastUpdated` | `number` | Tidak | - | Timestamp pembuatan embedding
 - **Relasi:** FK `projectId` -> `projects.id`, FK `chapterId` -> `chapters.id`
-- **Index penting:** `id` (primary key unik teks), `projectId`, `chapterId`, `[projectId+chapterId]`
-- **File migration terkait:** `src/db.ts` (v20)
+- **Indeks:** `id` (primary key teks), `projectId`, `chapterId`, `[projectId+chapterId]`, `[projectId+id]`.
+- **Migrasi terkait:** `src/db.ts` (v20 dan v34).
 
 ---
 
@@ -540,9 +553,10 @@ di proyek yang sama. Pemeriksaan dan penulisan berbagi transaksi IndexedDB.
 | Induk yang dihapus | Anak yang dihapus | Referensi yang dilepas |
 | --- | --- | --- |
 | Proyek | Record milik proyek, termasuk snapshot yang babnya teridentifikasi | Tautan lama dari proyek lain ke bab, Codex, dan peta yang ikut terhapus |
-| Bab | Snapshot dan embedding adegan | Tautan bab pada timeline, sesi AI, janji plot, dan riwayat detail Codex. Teks catatan Codex dan judul bab lama dipertahankan |
-| Entri Codex | Relasi dengan ujung pada entri tersebut, embedding entri, sampul, thumbnail, dan metadata Moodboard | Peserta timeline, penanda, janji plot, dan target lokakarya. Percakapan lokakarya yang masih ada menjadi sesi Studio |
-| Peta | Penanda yang memakai peta tersebut sebagai induk | Portal dari penanda yang masih ada |
+| Bab | Snapshot milik bab dan embedding adegan | Tautan bab pada timeline, sesi dan draf AI, janji plot, catatan novel, dan riwayat detail Codex. Catatan, percakapan, dan teks revisi tetap tersedia. |
+| Entri Codex | Relasi dengan ujung pada entri tersebut, embedding entri, sampul, thumbnail, dan metadata Moodboard | Peserta timeline, penanda dan titik rute, janji plot, serta referensi Codex pada draf AI. Percakapan lokakarya yang kehilangan entri asal menjadi sesi Studio. |
+| Peta | Penanda yang memakai peta tersebut sebagai induk | Portal dari penanda yang masih ada. |
+| Pin Atlas | Record pin | Referensi pin pada titik rute dan daftar lokasi penting area dilepas dalam transaksi yang sama. |
 | Kategori Codex kustom | Definisi kategori | Entri dengan slug itu di proyek yang sama pindah ke kategori `other`. Field dan deskripsi entri dipertahankan |
 
 Snapshot hanya dapat dipulihkan atau dihapus melalui bab pemiliknya. Hasil
@@ -570,13 +584,18 @@ proyek. Tes mencocokkan katalog dengan tabel Dexie dan memeriksa indeks
 | Tabel data utama, termasuk `novelNotes` | Masuk ekspor. Impor menetapkan ID baru dan memetakan ulang relasi. | Diganti saat pemulihan. Record proyek dihapus sesuai aturan relasi. |
 | `maps` | File dan Drive memuat gambar lengkap. Cadangan otomatis internal menyimpan referensi hash. | Blob disiapkan sebelum transaksi pemulihan. Penghapusan peta menangani penanda dan portal. |
 | `codexCovers` | File dan Drive memuat sampul dan thumbnail. Cadangan otomatis internal menyimpan referensi hash. | Pasangan gambar dipulihkan dalam transaksi yang sama dengan entri. Impor novel memetakan `codexId`. |
-| `moodboardImages`, `moodboardAssets`, `moodboardBackupAssets` | Arsip biner membawa metadata dan WebP. Impor memetakan ID entri dan proyek. | Metadata diganti saat pemulihan. Blob yang masih dirujuk galeri atau snapshot dipertahankan. Tautan snapshot hanya berlaku di workspace asal. |
+| `moodboardImages` | Arsip biner membawa metadata dan hash aset. Impor memetakan ID entri dan proyek. | Metadata galeri diganti saat pemulihan dan dihapus bersama proyek pemilik. |
+| `moodboardAssets` | Arsip biner membawa Blob WebP yang dirujuk metadata. Pemulihan dan impor menyimpan aset berdasarkan hash. | Blob dipertahankan selama dirujuk oleh galeri atau cadangan internal. |
+| `moodboardBackupAssets` | Tautan aset ke cadangan internal berlaku di workspace asal dan dikecualikan dari ekspor serta impor. | Tautan aset ke cadangan internal dipertahankan saat pemulihan workspace. Retensi cadangan menghapus tautan milik cadangan yang dipangkas. |
 | `embeddings`, `sceneEmbeddings` | Dikecualikan dan dibangun ulang sesuai kebutuhan. | Dibersihkan saat pemulihan atau bersama proyek pemilik. |
 | `backups`, `errors`, `aiUsageLogs` | Dikecualikan dari ekspor dan impor. | Riwayat lokal dipertahankan saat pemulihan dan penghapusan proyek. |
 
-Urutan tabel yang sudah ada dipertahankan. Cadangan v9 menambahkan
-`codexCovers` setelah tabel v8. Remap ID, pengolahan aset, deduplikasi Bible, dan penanganan relasi
-saat penghapusan tetap berada di layanan yang menangani operasi tersebut.
+Urutan tabel lama dipertahankan saat tabel ekspor ditambahkan. Kebijakan di
+katalog membentuk daftar tabel ekspor, impor, pemulihan, dan penghapusan proyek.
+[Pemetaan impor](../src/lib/importRemap.ts) menangani ID dan referensi dalam
+record. [Layanan penghapusan](../src/services/entityDeletion.ts) menangani
+pembersihan relasi. Pengolahan aset Moodboard memakai
+[jalur aset khusus](../src/services/moodboardOperations.ts).
 Simpan kebijakan tabel baru di katalog bersama perubahan skemanya dan lengkapi
 jalur remap jika tabel ikut impor proyek.
 

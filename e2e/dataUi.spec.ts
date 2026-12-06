@@ -282,19 +282,28 @@ test('A06 retries the Google script and shows the complete Drive backup list', a
 
 test('DB01 Drive failure preserves the last successful backup and asks for login again', async ({ page }) => {
   let uploadStatus = 200;
+  let uploadAttempts = 0;
+  let hasRemoteBackup = true;
   await page.route('https://www.googleapis.com/**', async route => {
     const url = new URL(route.request().url());
     if (url.pathname.includes('/upload/')) {
+      uploadAttempts++;
       await route.fulfill({ status: uploadStatus, json: { id: 'db01-upload' } });
     } else if (url.pathname.endsWith('/userinfo')) {
       await route.fulfill({ json: { name: 'DB01', email: 'db01@example.test' } });
     } else {
       const isFolderQuery = url.searchParams.get('q')?.startsWith('name');
-      await route.fulfill({ json: { files: isFolderQuery ? [{ id: 'db01-folder' }] : [] } });
+      const files = isFolderQuery ? [{ id: 'db01-folder' }] : hasRemoteBackup ? [{
+        id: 'db01-existing',
+        name: 'AetherScribe_Backup_2026-11-30T10-30-00-000Z.json.gz',
+        createdTime: '2026-11-30T10:30:00Z',
+        appProperties: { aetherScribeBackup: 'workspace-v1' },
+      }] : [];
+      await route.fulfill({ json: { files } });
     }
   });
   await page.evaluate(() => {
-    localStorage.setItem('google_client_id', 'db01-client');
+    localStorage.setItem('google_client_id', '   ');
     Reflect.set(window, 'google', { accounts: { oauth2: {
       initTokenClient: () => ({
         callback: (_response: { access_token: string }) => {},
@@ -303,9 +312,24 @@ test('DB01 Drive failure preserves the last successful backup and asks for login
     } } });
   });
   await settings(page);
-  await page.getByRole('button', { name: 'Login Google', exact: true }).click();
+  const login = page.getByRole('button', { name: 'Login Google', exact: true });
+  await login.click();
+  await expect(page.getByText('Silakan masukkan Google Client ID terlebih dahulu.')).toBeVisible();
+  await page.evaluate(() => localStorage.setItem('google_client_id', 'db01-client'));
+  await login.click();
   const send = page.getByRole('button', { name: 'Kirim Cadangan' });
+  const conflict = page.getByRole('alertdialog', { name: 'Cadangan Google Drive lebih baru' });
   await send.click();
+  const cancel = conflict.getByRole('button', { name: 'Batal', exact: true });
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  await expect(conflict).toBeHidden();
+  expect(uploadAttempts).toBe(0);
+  await send.click();
+  await conflict.getByRole('button', { name: 'Kirim versi lokal' }).click();
+  await expect(conflict).toBeHidden();
+  expect(uploadAttempts).toBe(1);
+  hasRemoteBackup = false;
   const lastSuccess = page.getByText(/Cadangan berhasil terakhir/);
   await expect(lastSuccess).toBeVisible();
   const successText = await lastSuccess.textContent();
@@ -793,7 +817,16 @@ test('Codex keeps the detail header visible while a long entry scrolls on deskto
       await links.getByTitle('Entri tujuan').selectOption('3');
       await links.getByRole('button', { name: 'Tambah', exact: true }).click();
       await expect(links.getByTitle('Hapus hubungan', { exact: true })).toHaveCount(2);
-      await links.getByTitle('Hapus hubungan', { exact: true }).last().click();
+      const remove = links.getByTitle('Hapus hubungan', { exact: true }).last();
+      const confirmation = page.getByRole('alertdialog', { name: 'Hapus hubungan?' });
+      await remove.click();
+      await expect(confirmation.getByRole('button', { name: 'Batal' })).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(confirmation).toBeHidden();
+      await expect(remove).toBeFocused();
+      await expect(links.getByTitle('Hapus hubungan', { exact: true })).toHaveCount(2);
+      await remove.click();
+      await confirmation.getByRole('button', { name: 'Hapus', exact: true }).click();
       await expect(links.getByTitle('Hapus hubungan', { exact: true })).toHaveCount(1);
     }
     await detailsTab.click();
@@ -1114,8 +1147,8 @@ test('DB03 deleting a relationship keeps its Codex endpoints', async ({ page }) 
   });
   const before = await state(page);
   await page.reload();
-  page.once('dialog', dialog => dialog.accept());
   await page.getByTitle('Hapus hubungan', { exact: true }).click();
+  await page.getByRole('alertdialog', { name: 'Hapus hubungan?' }).getByRole('button', { name: 'Hapus', exact: true }).click();
   await expect.poll(async () => (await state(page)).relationships.map(row => row.id)).toEqual([2]);
   expect((await state(page)).codex).toEqual(before.codex);
 });
@@ -1130,14 +1163,63 @@ test('DB03 restores the selected version and keeps the previous draft', async ({
   await editor.fill('Draf sebelum pemulihan');
   await page.getByRole('button', { name: 'Riwayat Versi', exact: true }).click();
   await expect(page.getByText('Versi lama', { exact: true })).toBeVisible();
-  page.once('dialog', dialog => dialog.accept());
-  await page.getByRole('button', { name: 'Pulihkan', exact: true }).click();
+  const restore = page.getByRole('button', { name: 'Pulihkan', exact: true });
+  const confirmation = page.getByRole('alertdialog', { name: 'Pulihkan versi bab?' });
+  await restore.click();
+  await expect(confirmation).toContainText('Versi lama');
+  await confirmation.getByRole('button', { name: 'Batal', exact: true }).click();
+  await expect(editor).toHaveText('Draf sebelum pemulihan');
+  await restore.click();
+  await confirmation.getByRole('button', { name: 'Pulihkan versi', exact: true }).click();
   await expect(editor).toHaveText('Versi lama bab ini');
   const result = await state(page);
   expect(result.chapters[0].content).toBe('<p>Versi lama bab ini</p>');
   expect(result.snapshots).toContainEqual(expect.objectContaining({
     chapterId: 1, content: '<p>Draf sebelum pemulihan</p>', auto: true,
   }));
+});
+
+test('snapshot deletion keeps the recovery copy until confirmed', async ({ page }) => {
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: DbModule = await import(path);
+    await db.snapshots.update(1, { label: 'Draf pengaman', auto: true });
+  });
+  await page.getByRole('button', { name: 'Riwayat Versi', exact: true }).click();
+  const remove = page.getByRole('button', { name: 'Hapus snapshot Draf pengaman' });
+  const confirmation = page.getByRole('alertdialog', { name: 'Hapus snapshot?' });
+  await remove.click();
+  await expect(confirmation).toContainText('Draf pengaman');
+  await confirmation.getByRole('button', { name: 'Batal' }).click();
+  expect((await state(page)).snapshots).toContainEqual(expect.objectContaining({ id: 1, auto: true }));
+  await remove.click();
+  await confirmation.getByRole('button', { name: 'Hapus', exact: true }).click();
+  await expect.poll(async () => (await state(page)).snapshots).toEqual([]);
+});
+
+test('faction declaration deletion requires confirmation', async ({ page }) => {
+  await page.evaluate(async () => {
+    const path = '/src/db.ts';
+    const { db }: DbModule = await import(path);
+    await db.codex.update(1, { name: 'Arsip', factionTag: 'arsip' });
+    await db.codex.add({ id: 3, projectId: 1, name: 'Penjaga', category: 'location',
+      aliases: [], description: '', tags: [], factionTag: 'penjaga' });
+    await db.relationships.add({ id: 2, projectId: 1, sourceId: 1, targetId: 3, type: 'Ally' });
+    localStorage.setItem('aether_view_mode', 'factions');
+  });
+  await page.reload();
+  const remove = page.getByTitle('Hapus deklarasi', { exact: true });
+  const confirmation = page.getByRole('alertdialog', { name: 'Hapus deklarasi faksi?' });
+  await remove.click();
+  await expect(confirmation).toContainText('Arsip');
+  await expect(confirmation).toContainText('Penjaga');
+  await confirmation.getByRole('button', { name: 'Batal' }).click();
+  expect((await state(page)).relationships.map(row => row.id)).toEqual([1, 2]);
+  await page.getByRole('button', { name: 'Kanvas', exact: true }).click();
+  await page.locator('.react-flow__node').getByText('Arsip', { exact: true }).click();
+  await remove.click();
+  await confirmation.getByRole('button', { name: 'Hapus', exact: true }).click();
+  await expect.poll(async () => (await state(page)).relationships.map(row => row.id)).toEqual([1]);
 });
 
 test('DB03 integrity report finds a foreign chapter link and leaves the text intact', async ({ page }) => {

@@ -266,7 +266,7 @@ test('proyek tanpa kalender menyimpan draf setelah kegagalan dan bisa mengatur k
   await form.getByLabel('Tanggal belum ditentukan').uncheck();
   await form.getByRole('button', { name: 'Simpan peristiwa' }).click();
   await page.getByLabel('Garis waktu').getByRole('button', { name: /Kabar dari pelabuhan/ }).click();
-  page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Hapus', exact: true }).click();
+  await page.getByRole('alertdialog', { name: 'Hapus peristiwa?' }).getByRole('button', { name: 'Hapus', exact: true }).click();
   await expect(page.getByText('Kabar dari pelabuhan', { exact: true })).toHaveCount(0);
 });

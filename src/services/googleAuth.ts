@@ -117,10 +117,7 @@ export const initAuth = async (
 };
 
 export const googleSignIn = async (clientId: string): Promise<{ user: GoogleUser; accessToken: string } | null> => {
-  if (!clientId || clientId.trim() === '') {
-    alert("Silakan masukkan Google Client ID di Pengaturan terlebih dahulu.");
-    return null;
-  }
+  if (!clientId?.trim()) return null;
 
   await loadGisScript();
 

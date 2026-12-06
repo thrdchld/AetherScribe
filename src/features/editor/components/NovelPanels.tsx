@@ -153,6 +153,7 @@ export function NovelPanels({ projectId, chapterId, editor, codexEntries, codexC
 
             {activePanel === 'snapshots' && (
               <SnapshotPanel
+                key={chapterId}
                 chapterId={chapterId}
                 currentContent={editor?.getHTML() || ''}
                 onRestore={async (snapshotId) => {

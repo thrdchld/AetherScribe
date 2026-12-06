@@ -65,6 +65,17 @@ for (const width of [1280, 390]) {
     await list.selectOption('quiet');
     await expect(page.getByRole('heading', { name: 'Raka kembali ke rumah' })).toBeVisible();
     await expect(page.getByText('Kata kunci: rumah kosong')).toBeVisible();
+    const remove = page.getByRole('button', { name: 'Hapus', exact: true });
+    const dialog = page.getByRole('alertdialog', { name: 'Hapus janji plot?' });
+    await remove.click();
+    await expect(dialog).toContainText('Raka kembali ke rumah');
+    await expect(dialog.getByRole('button', { name: 'Batal' })).toBeFocused();
+    await dialog.getByRole('button', { name: 'Batal' }).click();
+    await expect(page.getByRole('heading', { name: 'Raka kembali ke rumah' })).toBeVisible();
+    await remove.click();
+    await dialog.getByRole('button', { name: 'Hapus', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(remove).toBeHidden();
   });
 
   test(`meninjau urutan petunjuk Janji Plot pada lebar ${width}px`, async ({ context, page, baseURL }) => {

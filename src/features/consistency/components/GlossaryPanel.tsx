@@ -7,6 +7,7 @@
  * `ConsistencyUnderline` (deterministik, nol token). Logika di `src/lib/glossary.ts`.
  */
 
+import { useDeleteConfirmation } from '@/src/hooks/useDeleteConfirmation';
 import React, { useMemo, useState } from 'react';
 import { addGlossaryEntry, updateGlossaryEntry, deleteGlossaryEntry } from '@/src/services/continuityOperations';
 import { db } from '@/src/db';
@@ -19,6 +20,7 @@ import { cn } from '@/src/lib/utils';
 const inputCls = 'w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-400 dark:text-slate-100';
 
 export function GlossaryPanel({ projectId }: { projectId: number }) {
+  const { requestDelete, deleteDialog } = useDeleteConfirmation();
   const entries = useLiveQuery(
     () => db.glossary.where('projectId').equals(projectId).toArray(),
     [projectId],
@@ -32,11 +34,18 @@ export function GlossaryPanel({ projectId }: { projectId: number }) {
   const loading = entries === undefined;
 
   const remove = (e: GlossaryEntry) => {
-    if (e.id != null && confirm(`Hapus istilah "${e.term}"?`)) deleteGlossaryEntry(e.id);
+    const id = e.id;
+    if (id == null) return;
+    requestDelete({
+      title: 'Hapus istilah?',
+      message: `"${e.term}" akan dihapus dari proyek ini.`,
+      run: () => deleteGlossaryEntry(id),
+    });
   };
 
   return (
     <div className="p-6 md:p-10 max-w-4xl mx-auto space-y-8 pb-20 w-full">
+      {deleteDialog}
       <header className="space-y-3">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400 text-xs font-semibold tracking-wide uppercase border border-teal-100 dark:border-teal-800/50">
           <BookMarked size={14} />

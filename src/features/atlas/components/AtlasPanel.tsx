@@ -1198,9 +1198,9 @@ export function AtlasPanel({ projectId }: AtlasPanelProps) {
                   if (selectedMarker.id !== undefined) mapCanvasRef.current?.centerMarker(selectedMarker.id);
                 }}
                 onSave={(patch) => selectedMarker.id && updateMarker(selectedMarker.id, patch)}
-                onDelete={() => {
-                  if (selectedMarker.id) {
-                    deleteMarker(selectedMarker.id);
+                onDelete={async () => {
+                  if (selectedMarker.id != null) {
+                    await deleteMarker(selectedMarker.id);
                     clearMarkerSelection();
                   }
                 }}

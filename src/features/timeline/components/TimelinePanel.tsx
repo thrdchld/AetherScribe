@@ -1,3 +1,4 @@
+import { useDeleteConfirmation } from '@/src/hooks/useDeleteConfirmation';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ChevronRight, Plus } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -24,6 +25,7 @@ type Window = Pick<Period, 'first' | 'last' | 'label'>;
 type Zoom = { window: Window; days: boolean };
 
 export function TimelinePanel({ projectId }: { projectId: number }) {
+  const { requestDelete, deleteDialog } = useDeleteConfirmation();
   const { setViewMode } = useNavigation();
   const { toast } = useToast();
   const { codexEntries } = useProjectData(projectId);
@@ -141,10 +143,14 @@ export function TimelinePanel({ projectId }: { projectId: number }) {
         {!!e.characterIds?.length && <p>Entitas Codex terkait · {codexEntries.filter(c => c.id != null && e.characterIds?.includes(c.id)).map(c => c.name).join(', ')}</p>}
         <div className="flex flex-wrap gap-2">
           <button className={control} onClick={() => setSeed({ event: e })}>Edit peristiwa</button>
-          <button className={control} onClick={async () => {
-            if (e.id && window.confirm('Hapus peristiwa ini?')) {
-              try { await deleteTimelineEvent(e.id); } catch { toast.error('Gagal menghapus peristiwa.'); }
-            }
+          <button className={control} onClick={() => {
+            const id = e.id;
+            if (id == null) return;
+            requestDelete({
+              title: 'Hapus peristiwa?',
+              message: `"${e.title}" akan dihapus dari linimasa.`,
+              run: () => deleteTimelineEvent(id),
+            });
           }}>Hapus</button>
           {siblings.length > 1 && [-1, 1].map(delta => <button key={delta} className={control} disabled={!siblings[index + delta]} onClick={async () => {
             try { await moveTimelineEvent(projectId, e.id!, siblings[index + delta].id!); } catch { toast.error('Gagal mengurutkan peristiwa.'); }
@@ -154,6 +160,7 @@ export function TimelinePanel({ projectId }: { projectId: number }) {
     </details>
   );
   return <section className="mx-auto w-full min-w-0 max-w-7xl space-y-4 px-4 pt-4 pb-20 md:px-8 md:pt-8 dark:text-slate-100">
+    {deleteDialog}
     <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 md:gap-x-4">
       <h1 className="font-serif text-xl sm:text-2xl md:text-3xl">Kronologi Cerita</h1>
       <button className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"

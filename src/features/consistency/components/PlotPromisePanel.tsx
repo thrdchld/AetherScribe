@@ -7,6 +7,7 @@
  * Pelacakan deterministik & nol token (via PresenceIndex / kata kunci).
  */
 
+import { useDeleteConfirmation } from '@/src/hooks/useDeleteConfirmation';
 import React, { useMemo, useState } from 'react';
 import { addPlotPromise, updatePlotPromise, deletePlotPromise, setPlotPromiseStatus } from '@/src/services/continuityOperations';
 import { db } from '@/src/db';
@@ -36,6 +37,7 @@ const IMPORTANCE_META: Record<PlotPromiseImportance, { label: string; cls: strin
 };
 
 export function PlotPromisePanel({ projectId, onOpenGuide }: PlotPromisePanelProps) {
+  const { requestDelete, deleteDialog } = useDeleteConfirmation();
   const { setActiveChapterId, setViewMode } = useNavigation();
   const { codexEntries } = useProjectData(projectId);
 
@@ -68,7 +70,13 @@ export function PlotPromisePanel({ projectId, onOpenGuide }: PlotPromisePanelPro
     if (p.id != null) setPlotPromiseStatus(p.id, status);
   };
   const remove = (p: PlotPromise) => {
-    if (p.id != null && confirm(`Hapus janji "${p.title}"?`)) deletePlotPromise(p.id);
+    const id = p.id;
+    if (id == null) return;
+    requestDelete({
+      title: 'Hapus janji plot?',
+      message: `"${p.title}" akan dihapus dari proyek ini.`,
+      run: () => deletePlotPromise(id),
+    });
   };
 
   const analyses = report?.analyses ?? [];
@@ -97,6 +105,7 @@ export function PlotPromisePanel({ projectId, onOpenGuide }: PlotPromisePanelPro
 
   return (
     <div className="p-6 md:p-10 max-w-4xl mx-auto space-y-8 pb-20 w-full">
+      {deleteDialog}
       {/* Header */}
       <header className="space-y-3">
         <h1 className="text-3xl md:text-4xl font-serif text-slate-900 dark:text-slate-100 tracking-tight">

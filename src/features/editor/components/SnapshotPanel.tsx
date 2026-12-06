@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { useDeleteConfirmation } from '@/src/hooks/useDeleteConfirmation';
+import { ConfirmDialog } from '@/src/components/common/ConfirmDialog';
 import { useChapterSnapshots } from '@/src/hooks/useChapterQueries';
 import React, { useState } from 'react';
 import { History, RotateCcw, Trash2, Camera, Sparkles, GitCompare } from 'lucide-react';
@@ -21,11 +23,14 @@ interface SnapshotPanelProps {
 }
 
 export function SnapshotPanel({ chapterId, currentContent, onRestore }: SnapshotPanelProps) {
+  const { requestDelete, deleteDialog } = useDeleteConfirmation();
   const { toast } = useToast();
   const { checkStorageQuota } = useStorageQuota();
   const snapshots = useChapterSnapshots(chapterId);
 
   const [label, setLabel] = useState('');
+  const [pendingRestore, setPendingRestore] = useState<Snapshot | null>(null);
+  const [isRestoring, setIsRestoring] = useState(false);
   const [diffSnap, setDiffSnap] = useState<Snapshot | null>(null);
 
   const takeSnapshot = async () => {
@@ -44,14 +49,6 @@ export function SnapshotPanel({ chapterId, currentContent, onRestore }: Snapshot
     }
   };
 
-  const removeSnapshot = async (id: number) => {
-    try {
-      await deleteSnapshot(chapterId, id);
-    } catch {
-      toast.error('Gagal menghapus snapshot bab.');
-    }
-  };
-
   const doRestore = async (snap: Snapshot) => {
     try {
       await onRestore(snap.id!);
@@ -62,13 +59,15 @@ export function SnapshotPanel({ chapterId, currentContent, onRestore }: Snapshot
     }
   };
 
-  // Pemulihan langsung dari kartu → konfirmasi dulu (belum melihat perbandingan).
-  const restoreSnapshot = async (snap: Snapshot) => {
-    const ok = window.confirm(
-      `Pulihkan ke versi "${snap.label}"?\n\nNaskah saat ini akan ditimpa. Sebuah snapshot otomatis dari naskah sekarang akan dibuat lebih dulu agar perubahan ini bisa dikembalikan.`
-    );
-    if (!ok) return;
-    await doRestore(snap);
+  const confirmRestore = async () => {
+    if (!pendingRestore || pendingRestore.chapterId !== chapterId || isRestoring) return;
+    setIsRestoring(true);
+    try {
+      await doRestore(pendingRestore);
+    } finally {
+      setPendingRestore(null);
+      setIsRestoring(false);
+    }
   };
 
   return (
@@ -122,9 +121,19 @@ export function SnapshotPanel({ chapterId, currentContent, onRestore }: Snapshot
                   </h3>
                   <p className="text-[10px] text-slate-400 dark:text-slate-500">{format(snap.timestamp, 'MMM d, yyyy HH:mm:ss')}</p>
                 </div>
-                <button 
-                  onClick={() => removeSnapshot(snap.id!)}
-                  className="opacity-0 group-hover:opacity-100 p-1 text-slate-300 hover:text-red-500 transition-all"
+                <button
+                  type="button"
+                  aria-label={`Hapus snapshot ${snap.label}`}
+                  onClick={() => {
+                    const id = snap.id;
+                    if (id == null) return;
+                    requestDelete({
+                      title: 'Hapus snapshot?',
+                      message: `Versi "${snap.label}" akan dihapus dari Riwayat Versi.`,
+                      run: () => deleteSnapshot(chapterId, id),
+                    });
+                  }}
+                  className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1 text-slate-300 hover:text-red-500 transition-all"
                 >
                   <Trash2 size={12} />
                 </button>
@@ -140,7 +149,7 @@ export function SnapshotPanel({ chapterId, currentContent, onRestore }: Snapshot
                   Bandingkan
                 </button>
                 <button
-                  onClick={() => restoreSnapshot(snap)}
+                  onClick={() => setPendingRestore(snap)}
                   className="flex-1 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded flex items-center justify-center gap-1.5 text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 transition-all"
                 >
                   <RotateCcw size={10} />
@@ -158,6 +167,17 @@ export function SnapshotPanel({ chapterId, currentContent, onRestore }: Snapshot
           </div>
         )}
       </div>
+
+      {deleteDialog}
+      <ConfirmDialog
+        open={pendingRestore?.chapterId === chapterId}
+        busy={isRestoring}
+        title="Pulihkan versi bab?"
+        message={<>Versi <strong className="wrap-anywhere">{pendingRestore?.label}</strong> akan menggantikan naskah saat ini. Snapshot otomatis akan menyimpan draf saat ini sebelum pemulihan.</>}
+        confirmLabel="Pulihkan versi"
+        onCancel={() => setPendingRestore(null)}
+        onConfirm={confirmRestore}
+      />
 
       {diffSnap && (
         <SnapshotDiffModal

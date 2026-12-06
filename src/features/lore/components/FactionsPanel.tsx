@@ -1,3 +1,4 @@
+import { useDeleteConfirmation } from '@/src/hooks/useDeleteConfirmation';
 import React, { lazy, Suspense, useState } from 'react';
 import { Users, Plus, X, Trash2, ExternalLink, ChevronRight, UserPlus, List, LayoutGrid } from 'lucide-react';
 import { useFactions, type FactionRelationRow } from '@/src/features/lore/hooks/useFactions';
@@ -40,14 +41,25 @@ function TallyChips({ tally, empty }: { tally: Record<string, number>; empty?: s
 
 export function FactionsPanel({ projectId }: Props) {
   const f = useFactions(projectId);
+  const { requestDelete, deleteDialog } = useDeleteConfirmation();
   const { openCodexEntry } = useNavigation();
   const { theme } = useUI();
   const [view, setView] = useState<'list' | 'canvas'>('list');
 
+  const requestRelationDelete = (id: number) => {
+    const relation = f.relData.pairs.flatMap(pair => pair.declared).find(item => item.id === id);
+    if (!relation) return;
+    requestDelete({
+      title: 'Hapus deklarasi faksi?',
+      message: `Deklarasi hubungan antara "${f.nameOf(relation.sourceId)}" dan "${f.nameOf(relation.targetId)}" akan dihapus.`,
+      run: () => f.deleteRelation(id),
+    });
+  };
   const canvas = view === 'canvas';
 
   return (
     <div className={cn('mx-auto', canvas ? 'max-w-none h-full flex flex-col' : 'max-w-6xl')}>
+      {deleteDialog}
       <header className={cn('flex items-start justify-between gap-4', canvas ? 'mb-3 shrink-0' : 'mb-5')}>
         <div className="min-w-0">
           <div className="flex items-center gap-2 mb-1">
@@ -95,7 +107,7 @@ export function FactionsPanel({ projectId }: Props) {
               onOpenEntry={openCodexEntry}
               onPersistPosition={f.setFactionBoard}
               onAddRelation={f.addRelationBetween}
-              onDeleteRelation={f.deleteRelation}
+              onDeleteRelation={requestRelationDelete}
             />
           </Suspense>
         </div>
@@ -129,7 +141,7 @@ export function FactionsPanel({ projectId }: Props) {
           </div>
 
           {/* Kanan: detail faksi terpilih */}
-          {f.selected && <FactionDetail f={f} onOpenEntry={openCodexEntry} />}
+          {f.selected && <FactionDetail f={f} onOpenEntry={openCodexEntry} onDeleteRelation={requestRelationDelete} />}
         </div>
       )}
     </div>
@@ -150,9 +162,9 @@ function EmptyState() {
 }
 
 function FactionDetail({
-  f, onOpenEntry,
+  f, onOpenEntry, onDeleteRelation,
 }: {
-  f: ReturnType<typeof useFactions>; onOpenEntry: (id: number) => void;
+  f: ReturnType<typeof useFactions>; onOpenEntry: (id: number) => void; onDeleteRelation: (id: number) => void;
 }) {
   const sel = f.selected!;
   const [addingMember, setAddingMember] = React.useState(false);
@@ -233,7 +245,7 @@ function FactionDetail({
         ) : (
           <div className="space-y-2">
             {f.relationRows.map(row => (
-              <RelationRow key={row.faction.id} row={row} f={f} />
+              <RelationRow key={row.faction.id} row={row} f={f} onDeleteRelation={onDeleteRelation} />
             ))}
           </div>
         )}
@@ -249,7 +261,11 @@ function FactionDetail({
   );
 }
 
-function RelationRow({ row, f }: { row: FactionRelationRow; f: ReturnType<typeof useFactions> }) {
+function RelationRow({ row, f, onDeleteRelation }: {
+  row: FactionRelationRow;
+  f: ReturnType<typeof useFactions>;
+  onDeleteRelation: (id: number) => void;
+}) {
   const [adding, setAdding] = React.useState(false);
   const [type, setType] = React.useState('Ally');
   const [note, setNote] = React.useState('');
@@ -274,7 +290,7 @@ function RelationRow({ row, f }: { row: FactionRelationRow; f: ReturnType<typeof
                       {typeLabel(r.type)}
                     </span>
                     {r.description && <span className="text-[11px] text-slate-500 dark:text-slate-400 italic">"{r.description}"</span>}
-                    <button onClick={() => f.deleteRelation(r.id!)} title="Hapus deklarasi" className="text-slate-300 hover:text-red-500 ml-auto shrink-0">
+                    <button onClick={() => onDeleteRelation(r.id!)} title="Hapus deklarasi" className="text-slate-300 hover:text-red-500 ml-auto shrink-0">
                       <Trash2 size={12} />
                     </button>
                   </div>

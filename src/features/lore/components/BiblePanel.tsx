@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { DB_KEY_MAP } from '@/src/lib/constants';
+import { useDeleteConfirmation } from '@/src/hooks/useDeleteConfirmation';
 import React, { useState, useMemo } from 'react';
 import { cn } from '@/src/lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
@@ -159,6 +161,7 @@ function AiAssistZone({ field, assist, canAppend, onGenerate, onCancel, onClose,
 }
 
 export function BiblePanel({ projectId, onReturnToCheck }: BiblePanelProps) {
+  const { requestDelete, deleteDialog } = useDeleteConfirmation();
   const {
     allRules,
     formData,
@@ -219,11 +222,12 @@ export function BiblePanel({ projectId, onReturnToCheck }: BiblePanelProps) {
   // Helper clear field with safety confirm
   const handleClear = (field: 'title' | 'tagline' | 'premise' | 'setting' | 'themes' | 'notes', label: string) => {
     if (!formData[field]) return;
-    if (window.confirm(`Apakah Anda yakin ingin menghapus isi "${label}"? Tindakan ini akan segera disimpan.`)) {
-      handleFieldChange(field, '');
-      handleBlur(field);
-      toast.info(`"${label}" telah dibersihkan.`);
-    }
+    requestDelete({
+      title: `Hapus isi "${label}"?`,
+      message: 'Kolom ini akan dikosongkan dan perubahannya langsung disimpan.',
+      confirmLabel: 'Hapus isi',
+      run: () => saveBibleInstruction(projectId, DB_KEY_MAP[field], ''),
+    });
   };
 
   // Helper to inject prompt text — simpan nilai gabungan secara eksplisit & langsung
@@ -324,6 +328,7 @@ export function BiblePanel({ projectId, onReturnToCheck }: BiblePanelProps) {
 
   return (
     <div className="max-w-4xl mx-auto pb-40 pt-10 px-4 sm:px-8 lg:px-12 selection:bg-indigo-100 dark:selection:bg-indigo-950">
+      {deleteDialog}
       
       {/* Static Integrated Progress Header */}
       {onReturnToCheck && <button disabled={!!ruleDraft} onClick={onReturnToCheck} className="mb-3 text-sm font-semibold text-indigo-700 underline disabled:opacity-50 dark:text-indigo-300">Kembali ke Cek AI</button>}

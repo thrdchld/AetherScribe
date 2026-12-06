@@ -6,6 +6,14 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-12-06
 
+- Panduan database menyelaraskan ringkasan skema Dexie v40, indeks bab dan adegan, serta kebijakan penghapusan dan pencadangan aset.
+
+- Penghapusan snapshot, hubungan dari detail Codex, deklarasi hubungan faksi, dan penanda Atlas kini meminta konfirmasi.
+
+- Pemulihan versi bab dan konflik cadangan Google Drive memakai dialog aplikasi. Google Client ID kosong memunculkan pemberitahuan di Pengaturan.
+
+- Enam alur penghapusan kini memakai dialog aplikasi, termasuk pengosongan kolom Story Bible dan pembersihan cache semantik.
+
 - Mode **Perluas** membatasi lebar area Codex dan menyejajarkan deskripsi satu kolom dengan sisi kiri tab. Penampil menempatkan keterangan singkat di bawah gambar dan memakai kolom samping untuk keterangan panjang jika ruang cukup.
 - Penampil Moodboard menambahkan kontrol perbesar, perkecil, dan **Pas ke layar**. Skala berlaku pada gambar yang sedang dibuka.
 - Penampil Moodboard menempatkan gambar di tengah dan memungkinkan gambar panjang digulir sampai ke keterangan.

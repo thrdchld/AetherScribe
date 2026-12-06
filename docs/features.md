@@ -1,10 +1,14 @@
 # Katalog Fitur — AetherScribe
 
 Referensi fitur AetherScribe, file implementasi, tabel database, dan kontrak teknis.
+Penghapusan istilah glosarium, janji plot, peristiwa linimasa, hubungan karakter, isi kolom Story Bible, dan cache semantik memakai dialog aplikasi dengan fokus awal pada **Batal**. Konfirmasi juga berlaku saat menghapus snapshot, hubungan dari detail Codex, deklarasi hubungan faksi, dan penanda Atlas.
+
 
 ---
 
 ## Editor Manuskrip (TipTap 3)
+
+Pemulihan langsung dari kartu Riwayat Versi meminta persetujuan di dialog aplikasi sebelum menyimpan snapshot pengaman dan mengganti naskah.
 - **Deskripsi:** Editor kaya fitur berbasis TipTap 3 yang dioptimalkan untuk penulisan novel panjang dengan penghitung kata langsung, mode fokus, dan jaring pengaman autosave anti kehilangan data.
 - **File terkait:** `src/features/editor/components/NovelEditor.tsx`, `src/features/editor/components/EditorToolbar.tsx`, `src/features/editor/hooks/useEditorSave.ts`, `src/features/editor/editorBridge.ts`, `src/hooks/useGlobalEvents.ts`
 - **Tabel DB:** `chapters`, `snapshots`
@@ -878,6 +882,8 @@ menyediakan aksi **Ubah** dan **Hapus**.
 ---
 
 ## Pencadangan Otomatis & Google Drive Sync
+
+Konflik dengan cadangan Drive yang lebih baru perlu persetujuan di dialog aplikasi sebelum mengirim versi lokal. Login dengan Google Client ID kosong menampilkan pemberitahuan di Pengaturan.
 
 - **Data & Cadangan** menampilkan titik pulih terakhir dan aksi unduhan di awal tab. Pemulihan file menampilkan nama file, tanggal arsip, dan jumlah novel setelah validasi. Perlindungan penyimpanan, pemeriksaan relasi, dan cache semantik tersedia di **Pemeliharaan data**.
 - **F19/F20:** Backup penuh dan per-proyek menunggu simpan editor lalu membaca snapshot cadangan dalam satu transaksi readonly. Serialisasi Blob dan kompresi dilakukan di luar transaksi. Drive memulai retensi setelah unggahan mengembalikan ID. Kegagalan retensi dilaporkan terpisah. [Kontrak backup](backup-format.md)

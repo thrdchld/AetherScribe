@@ -1,3 +1,4 @@
+import { useDeleteConfirmation } from '@/src/hooks/useDeleteConfirmation';
 import React from 'react';
 import { Trash2, Edit2, Link as LinkIcon, Users, Search, UserCircle2, UserPlus, Activity, AlignLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -20,6 +21,7 @@ const getColorForName = (name: string) => {
 };
 
 export function RelationshipMapper({ projectId }: RelationshipMapperProps) {
+  const { requestDelete, deleteDialog } = useDeleteConfirmation();
   const {
     characters,
     allEntries,
@@ -344,9 +346,13 @@ export function RelationshipMapper({ projectId }: RelationshipMapperProps) {
                   <div className="flex items-center shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                     <button onClick={() => startEditing(rel)} title="Ubah hubungan" className="p-1.5 text-slate-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 rounded transition-all"><Edit2 size={14} /></button>
                     <button onClick={() => {
-                      if (window.confirm(`Hapus hubungan dengan ${otherCharName}?`)) {
-                        deleteRelationship(rel.id!);
-                      }
+                      const id = rel.id;
+                      if (id == null) return;
+                      requestDelete({
+                        title: 'Hapus hubungan?',
+                        message: `Hubungan dengan ${otherCharName} akan dihapus.`,
+                        run: () => deleteRelationship(id),
+                      });
                     }} title="Hapus hubungan" className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 rounded transition-all"><Trash2 size={14} /></button>
                   </div>
                 </div>
@@ -365,6 +371,7 @@ export function RelationshipMapper({ projectId }: RelationshipMapperProps) {
 
   return (
     <div className="flex flex-col h-full bg-background">
+      {deleteDialog}
       <header className="mb-4 p-1 flex items-center justify-between">
         <div>
           <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">

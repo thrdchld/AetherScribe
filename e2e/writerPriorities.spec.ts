@@ -426,8 +426,8 @@ for (const width of [1280, 390]) {
 
     if (width === 1280) {
       await page.getByRole('button', { name: 'Riwayat Versi', exact: true }).click();
-      page.once('dialog', dialog => dialog.accept());
       await page.getByRole('button', { name: 'Pulihkan', exact: true }).click();
+      await page.getByRole('alertdialog', { name: 'Pulihkan versi bab?' }).getByRole('button', { name: 'Pulihkan versi', exact: true }).click();
       await expect(editor(page)).toContainText('Titik kerja penulis?');
       await dashboardTab.click();
       await continuation.click();

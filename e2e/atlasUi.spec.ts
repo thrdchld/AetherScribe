@@ -458,7 +458,15 @@ test('Atlas links selected route points to a pin and Codex and keeps their ident
   await expect(section.getByRole('button', { name: 'Perkemahan 1' })).toBeVisible();
   await section.getByRole('button', { name: 'L04 pin', exact: true }).click();
   await page.getByText('Pengaturan penanda', { exact: true }).click();
-  await page.getByRole('button', { name: 'Hapus penanda' }).click();
+  const remove = page.getByRole('button', { name: 'Hapus penanda' });
+  const confirmation = page.getByRole('alertdialog', { name: 'Hapus penanda?' });
+  await remove.click();
+  await expect(confirmation).toContainText('L04 pin');
+  await confirmation.getByRole('button', { name: 'Batal' }).click();
+  expect((await data()).pin).toBeDefined();
+  expect((await data()).points?.[9]).toMatchObject({ pinId: 1 });
+  await remove.click();
+  await confirmation.getByRole('button', { name: 'Hapus', exact: true }).click();
   await expect.poll(async () => (await data()).pin).toBeUndefined();
   expect((await data()).points?.[9]).toMatchObject({ pinId: undefined, ...moved.pin });
 });

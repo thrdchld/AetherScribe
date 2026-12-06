@@ -7,6 +7,7 @@
  * dan hapus. Klik "Buka di Codex" → `openCodexEntry` (deep-link dua-arah §4).
  */
 
+import { useDeleteConfirmation } from '@/src/hooks/useDeleteConfirmation';
 import { useEffect, useState } from 'react';
 import { MapPin, Route as RouteIcon, Hexagon, X, Trash2, BookOpen, Link2, Move, Check, Clock, Ruler, AlertTriangle, ExternalLink, EyeOff, ArrowLeft, LocateFixed, ChevronDown } from 'lucide-react';
 import { CodexEntry, MapMarker, AtlasMap, RoutePoint, TravelSpeedProfile } from '@/src/types';
@@ -53,7 +54,7 @@ interface MarkerSidebarProps {
   onToggleEdit: () => void;
   onCenterMarker: () => void;
   onSave: (patch: Partial<MapMarker>) => void;
-  onDelete: () => void;
+  onDelete: () => Promise<void>;
   onClose: () => void;
   onOpenCodex: (id: number) => void;
   onJumpChapter: (id: number) => void;
@@ -120,6 +121,7 @@ export default function MarkerSidebar({
   const Meta = KIND_META[marker.kind] ?? KIND_META.pin;
   const Icon = Meta.icon;
   const isHiddenSecret = !!(fogMode && entry?.hidden);
+  const { requestDelete, deleteDialog } = useDeleteConfirmation();
   const heading = isHiddenSecret ? '??? (Lokasi Rahasia)' : (entry?.name || marker.title || Meta.label);
   const description = entry?.description ? stripHtml(entry.description) : '';
   const areaStyle = marker.meta?.areaStyle === 'curved' ? 'curved' : 'straight';
@@ -436,7 +438,12 @@ export default function MarkerSidebar({
               </span>
             </label>
             <button
-              onClick={onDelete}
+              type="button"
+              onClick={() => requestDelete({
+                title: 'Hapus penanda?',
+                message: `"${heading}" akan dihapus dari peta.`,
+                run: onDelete,
+              })}
               className={cn('w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium',
                 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-900/20 hover:bg-rose-100 dark:hover:bg-rose-900/40')}
             >
@@ -445,6 +452,7 @@ export default function MarkerSidebar({
           </div>
         </details>
       </div>
+      {deleteDialog}
     </aside>
   );
 }
