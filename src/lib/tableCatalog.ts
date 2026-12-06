@@ -8,7 +8,7 @@ interface TablePolicy {
   scope: 'project-root' | 'project' | 'chapter' | 'workspace';
   relations: readonly string[];
   retention: string;
-  backup: 'records' | 'map-assets' | 'cover-assets' | 'exclude';
+  backup: 'records' | 'map-assets' | 'cover-assets' | 'moodboard' | 'exclude';
   projectImport: 'remap' | 'regenerate' | 'skip';
   restore: 'replace' | 'clear' | 'preserve';
   projectDeletion: 'delete' | 'preserve';
@@ -79,6 +79,9 @@ export const TABLE_CATALOG = {
   },
   codexCovers: { ...projectData, kind: 'asset', backup: 'cover-assets', relations: ['projectId → projects', 'codexId → codex', '[codexId+kind] unik'] },
   novelNotes: { ...projectData, relations: ['projectId → projects', 'chapterIds[] → chapters'] },
+  moodboardImages: { ...projectData, backup: 'moodboard', relations: ['projectId → projects', 'codexId → codex', 'imageHash dan thumbnailHash → moodboardAssets'] },
+  moodboardAssets: { ...workspaceLocal, kind: 'asset', backup: 'moodboard', retention: 'Disimpan selama dirujuk galeri atau cadangan internal.' },
+  moodboardBackupAssets: { ...workspaceLocal, kind: 'backup', relations: ['backupId → backups', 'hash → moodboardAssets'], retention: 'Dihapus ketika cadangan pemilik dipangkas.' },
   embeddings: {
     ...derivedCache,
     relations: ['projectId → projects', 'codexId → codex'],
@@ -100,12 +103,13 @@ export const TABLE_CATALOG = {
 
 export type CatalogTableName = keyof typeof TABLE_CATALOG;
 export type BackupTableName = {
-  [Name in CatalogTableName]: typeof TABLE_CATALOG[Name]['backup'] extends 'exclude' ? never : Name;
+  [Name in CatalogTableName]: typeof TABLE_CATALOG[Name]['backup'] extends 'exclude' | 'moodboard' ? never : Name;
 }[CatalogTableName];
 
 const names = Object.keys(TABLE_CATALOG) as CatalogTableName[];
 
-export const BACKUP_TABLES = names.filter((name): name is BackupTableName => TABLE_CATALOG[name].backup !== 'exclude');
+export const BACKUP_TABLES = names.filter((name): name is BackupTableName =>
+  TABLE_CATALOG[name].backup !== 'exclude' && TABLE_CATALOG[name].backup !== 'moodboard');
 export const PROJECT_IMPORT_TABLES = names.filter(name => TABLE_CATALOG[name].projectImport === 'remap');
 export const PROJECT_DELETE_TABLES = names.filter(name => TABLE_CATALOG[name].projectDeletion !== 'preserve');
 export const RESTORE_TABLES = names.filter(name => TABLE_CATALOG[name].restore !== 'preserve');

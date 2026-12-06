@@ -2,8 +2,12 @@
 
 ## Prioritas implementasi
 
-Per 5 Desember 2026 belum ada paket implementasi berikutnya yang dijadwalkan.
-[Rincian pekerjaan yang selesai](docs/archive/2026-12-05-roadmap-selesai.md) mencakup Nova, Lokakarya Codex, dan penutupan audit 30 November.
+Belum ada paket implementasi berikutnya yang dijadwalkan.
+
+## Pekerjaan selesai
+
+- [Moodboard Codex](docs/archive/2026-12-06-moodboard-codex-selesai.md) selesai pada 6 Desember 2026.
+- [Riwayat hingga 5 Desember 2026](docs/archive/2026-12-05-roadmap-selesai.md) mencakup Nova, Lokakarya Codex, dan penutupan audit 30 November.
 
 ## Verifikasi terbuka
 
@@ -52,9 +56,8 @@ Daftar ini berisi pengingat. Setiap pekerjaan baru perlu ditinjau saat kondisi d
 
 ## Ide diparkir
 
-Keempat ide ini belum dijadwalkan.
+Ketiga ide ini belum dijadwalkan.
 
-- **Moodboard Codex — paling menarik untuk dikaji.** Saat ini satu entri punya satu sampul. Galeri kecil bisa menampung beberapa referensi sekaligus, misalnya wajah dan kostum tokoh. Sebelum menentukan batas gambar, ukur ruang penyimpanan lokal dan uji ekspor serta pemulihan cadangan proyek dengan banyak gambar.
 - **Lensa suara dialog — simpan untuk nanti.** Penulis bisa membaca dialog dua tokoh berdampingan untuk menilai apakah gaya bicara mereka cukup berbeda. Saat ide ini ditinjau, periksa apakah dialog bisa dikaitkan dengan tokoh yang tepat, terutama ketika nama pembicara tidak disebut.
 - **Simulator dunia — prioritas rendah.** Untuk pertanyaan sesekali seperti “Siapa yang terakhir membawa pedang ini?”, penulis sudah bisa bertanya ke AI. Pertimbangkan pelacakan khusus jika penulis sering perlu mengetahui pemilik barang atau status tokoh pada bab tertentu.
 - **Peringatan perpindahan POV — prioritas rendah.** Penulis dapat memantau sendiri sudut pandang adegan. Tinjau lagi jika perpindahan yang tidak disengaja sering terlewat saat revisi. Peringatan yang keliru bisa mengganggu ketika perpindahan memang disengaja.

@@ -1,6 +1,6 @@
 import { CODEX_COVER_BYTES, CODEX_COVER_SOURCE_BYTES, isCodexCoverType, type CodexCoverPair } from '@/src/lib/codexCoverLimits';
 
-async function encodeImage(bitmap: ImageBitmap, maxSide: number, maxBytes: number) {
+export async function encodeCodexWebP(bitmap: ImageBitmap, maxSide: number, maxBytes: number) {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Browser tidak dapat memproses gambar sampul.');
@@ -24,8 +24,8 @@ export async function prepareCodexCover(file: File): Promise<CodexCoverPair> {
   if (!file.size || file.size > CODEX_COVER_SOURCE_BYTES) throw new Error('Ukuran gambar maksimal 20 MiB.');
   const bitmap = await createImageBitmap(file).catch(() => { throw new Error('Gambar tidak bisa dibuka. Periksa format dan coba lagi.'); });
   try {
-    const cover = await encodeImage(bitmap, 1200, CODEX_COVER_BYTES.cover);
-    const thumbnail = await encodeImage(bitmap, 192, CODEX_COVER_BYTES.thumbnail);
+    const cover = await encodeCodexWebP(bitmap, 1200, CODEX_COVER_BYTES.cover);
+    const thumbnail = await encodeCodexWebP(bitmap, 192, CODEX_COVER_BYTES.thumbnail);
     return { cover, thumbnail };
   } finally {
     bitmap.close();

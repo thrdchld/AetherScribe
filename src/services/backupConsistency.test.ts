@@ -33,7 +33,7 @@ it('F19 scoped snapshot includes only requested project and its snapshots', asyn
   await db.projects.add({ id: 2, name: 'Other', description: '', createdAt: 1, lastOpened: 1 });
   await db.chapters.add({ id: 2, projectId: 2, title: 'Other', content: 'Other', order: 0, lastModified: 1 });
   await db.snapshots.add({ chapterId: 2, content: 'Other', label: '', timestamp: 1 });
-  const result = await readBackupSnapshot(1);
+  const { rows: result } = await readBackupSnapshot(1);
   expect(result.projects.map(r => r.id)).toEqual([1]); expect(result.chapters.map(r => r.id)).toEqual([1]); expect(result.snapshots).toEqual([]);
 });
 it('F19 concurrent atomic writer cannot mix table generations', async () => {
@@ -45,7 +45,7 @@ it('F19 concurrent atomic writer cannot mix table generations', async () => {
     }));
     return original();
   });
-  const snapshot = await readBackupSnapshot();
+  const { rows: snapshot } = await readBackupSnapshot();
   await writer;
   expect(snapshot.projects[0].name).toBe('Old'); expect(snapshot.chapters[0].content).toBe('Old');
   expect((await db.chapters.get(1))!.content).toBe('New');

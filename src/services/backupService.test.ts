@@ -518,8 +518,10 @@ describe('bounded decoding and raster-only images', () => {
   });
 
   it('rejects oversized input before reading bytes and cancels oversized streams', async () => {
-    const arrayBuffer = vi.fn();
-    await expect(readBackupFile({ size: BACKUP_LIMITS.fileBytes + 1, arrayBuffer } as unknown as Blob)).rejects.toThrow(/64 MiB/);
+    const file = new Blob(['{"data":{}}']);
+    Object.defineProperty(file, 'size', { value: BACKUP_LIMITS.fileBytes + 1 });
+    const arrayBuffer = vi.spyOn(file, 'arrayBuffer');
+    await expect(readBackupFile(file)).rejects.toThrow(/64 MiB/);
     expect(arrayBuffer).not.toHaveBeenCalled();
     const cancel = vi.fn();
     const stream = new ReadableStream({ start(c) { c.enqueue(new Uint8Array(11)); }, cancel });

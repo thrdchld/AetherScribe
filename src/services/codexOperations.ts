@@ -4,6 +4,8 @@ import { validateWriteFields } from '@/src/lib/backupValidation';
 import { slugifyFieldKey } from '@/src/lib/codexFields';
 import type { CategoryFieldDef, CodexEntry, CustomCategory } from '@/src/types';
 import { CODEX_COVER_BYTES, isCodexCoverType, type CodexCoverPair } from '@/src/lib/codexCoverLimits';
+import type { MoodboardDraft } from '@/src/lib/moodboard';
+import { appendMoodboardImages, validateMoodboardDrafts } from './moodboardOperations';
 
 async function validateDetailChapters({ details }: Pick<CodexEntry, 'details'>, projectId: number) {
   const ids = new Set<number>();
@@ -29,13 +31,15 @@ async function saveCover(projectId: number, codexId: number, pair: CodexCoverPai
   }));
 }
 
-export function addCodexEntry(entry: Omit<CodexEntry, 'id'>, cover?: CodexCoverPair | null) {
+export async function addCodexEntry(entry: Omit<CodexEntry, 'id'>, cover?: CodexCoverPair | null, images: readonly MoodboardDraft[] = []) {
   const dependencies = entry.details ? [db.chapters] : [];
-  const add = () => addOwned(db.codex, entry, dependencies, validateDetailChapters);
-  if (!cover) return add();
-  return db.transaction('rw', [db.codex, db.projects, db.codexCovers, ...dependencies], async () => {
+  const add = () => addOwned(db.codex, { ...entry }, dependencies, validateDetailChapters);
+  if (!cover && !images.length) return add();
+  await validateMoodboardDrafts(images);
+  return db.transaction('rw', [db.codex, db.projects, db.codexCovers, db.moodboardImages, db.moodboardAssets, ...dependencies], async () => {
     const id = await add();
-    await saveCover(entry.projectId, id, cover);
+    if (cover) await saveCover(entry.projectId, id, cover);
+    await appendMoodboardImages(entry.projectId, id, images);
     return id;
   });
 }

@@ -1,5 +1,6 @@
 import type { AtlasMap, CodexCoverImage, NovelNote, Snapshot } from '@/src/types';
 import type { ChapterExportRecord, PersistedChapter } from './chapterContracts';
+import type { MoodboardBundle } from './moodboard';
 
 export const MIN_BACKUP_VERSION = 3;
 export const BACKUP_FORMAT_VERSION = 13;
@@ -60,6 +61,7 @@ export interface BackupData<ChapterRow extends PersistedChapter = ChapterExportR
 }
 
 export type VerifiedBackup = BackupData<PersistedChapter & { listMetadata?: unknown }>;
+export type BackupWithMoodboard<T extends BackupData<PersistedChapter> = BackupData> = T & { moodboard?: MoodboardBundle };
 
 export interface PortableBackup extends BackupData {
   version: typeof BACKUP_FORMAT_VERSION;

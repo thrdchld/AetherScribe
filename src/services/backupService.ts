@@ -8,7 +8,7 @@ import { deserializeCoverImages, serializeCoverImages } from '@/src/services/bac
 import { db } from '@/src/db';
 import { PROJECT_IMPORT_TABLES, RESTORE_RECORD_TABLES, RESTORE_TABLES } from '@/src/lib/tableCatalog';
 import type { BackupRecord } from '@/src/types';
-import { BACKUP_FORMAT_VERSION, type BackupData, type BackupMapRecord, type BackupScope } from '@/src/lib/backupFormat';
+import { BACKUP_FORMAT_VERSION, type BackupData, type BackupMapRecord, type BackupScope, type BackupWithMoodboard } from '@/src/lib/backupFormat';
 import { backupChecksum } from '@/src/lib/backupEnvelope';
 import { BACKUP_LIMITS } from '@/src/lib/backupLimits';
 import {
@@ -20,6 +20,9 @@ import { prepareAutoBackup, serializeInternalBackup } from './internalBackupWork
 import { blobToDataUrl, dataUrlToBlob } from '@/src/lib/blobCodec';
 import { validateBackup } from '@/src/lib/backupValidation';
 import { decodeBackupText } from '@/src/lib/backupIO';
+import { validateMoodboardBundle, writeMoodboardArchive } from '@/src/lib/moodboardArchive';
+import { moodboardHashes } from '@/src/lib/moodboard';
+import { pruneMoodboardAssets, resolveMoodboardAssets, storeMoodboardAssets } from './moodboardOperations';
 import {
   remapProjectDependents,
   remapTriage,
@@ -30,6 +33,27 @@ import {
 } from '@/src/lib/importRemap';
 
 export type { BackupData } from '@/src/lib/backupFormat';
+
+interface BackupDownload {
+  blob: Blob;
+  compressed: boolean;
+  archive?: true;
+}
+
+export function backupExtension(backup: BackupDownload) {
+  return backup.archive ? '.aetherscribe' : backup.compressed ? '.json.gz' : '.json';
+}
+
+async function deleteInternalBackups(ids: number[]) {
+  if (!ids.length) return;
+  await db.transaction('rw', [db.backups, db.moodboardImages, db.moodboardAssets, db.moodboardBackupAssets], async () => {
+    const refs = db.moodboardBackupAssets.where('backupId').anyOf(ids);
+    const deleted = await refs.toArray();
+    await refs.delete();
+    await db.backups.bulkDelete(ids);
+    await pruneMoodboardAssets(deleted.map(row => row.hash));
+  });
+}
 
 /**
  * Deteksi kegagalan kuota penyimpanan (IndexedDB penuh). Nama/kode berbeda antar
@@ -101,8 +125,8 @@ export const backupService = {
    * Note: projectId is optional; if provided, technically we could filter,
    * but manual backup collects everything to ensure full redundancy.
    */
-  async collectAllData(imageMode: 'full' | 'references' = 'full'): Promise<BackupData> {
-    const { codexCovers, ...rows } = await readBackupSnapshot();
+  async collectAllData(imageMode: 'full' | 'references' = 'full'): Promise<BackupWithMoodboard> {
+    const { rows: { codexCovers, ...rows }, moodboard } = await readBackupSnapshot();
     const data = rows as BackupData['data'];
     preserveOrphanedSnapshots(data);
     data.maps = await this.serializeMaps(data.maps ?? [], imageMode === 'references');
@@ -113,7 +137,8 @@ export const backupService = {
       scope: 'all',
       imageMode,
       checksum: await this.computeChecksum(JSON.stringify(data)),
-      data
+      data,
+      ...(moodboard ? { moodboard } : {}),
     };
   },
 
@@ -125,8 +150,8 @@ export const backupService = {
    * Bentuk envelope identik dgn `collectAllData` (checksum sama) plus `scope:'project'`
    * agar jalur restore-penuh bisa menolaknya (lihat catatan di BackupData.scope).
    */
-  async collectProjectData(projectId: number): Promise<BackupData> {
-    const { codexCovers, ...rows } = await readBackupSnapshot(projectId);
+  async collectProjectData(projectId: number): Promise<BackupWithMoodboard> {
+    const { rows: { codexCovers, ...rows }, moodboard } = await readBackupSnapshot(projectId);
     const data = rows as BackupData['data'];
     const project = data.projects[0];
     data.maps = await this.serializeMaps(data.maps ?? []);
@@ -138,7 +163,8 @@ export const backupService = {
       imageMode: 'full',
       projectName: project.name,
       checksum: await this.computeChecksum(JSON.stringify(data)),
-      data
+      data,
+      ...(moodboard ? { moodboard } : {}),
     };
   },
 
@@ -156,20 +182,25 @@ export const backupService = {
    * Retensi berjenjang berlaku untuk cadangan otomatis. Gunakan gzip bila
    * tersedia, dengan JSON mentah sebagai fallback.
    */
-  async saveToInternalDB(data: BackupData, kind: 'auto' | 'pre-restore' = 'auto'): Promise<void> {
+  async saveToInternalDB(data: BackupWithMoodboard, kind: 'auto' | 'pre-restore' = 'auto'): Promise<void> {
     return serializeInternalBackup(async () => {
-      const prepared = kind === 'auto' ? await prepareAutoBackup(data) : await prepareInternalBackup(data, kind);
+      const { moodboard, ...core } = data;
+      const bundle = moodboard ? await validateMoodboardBundle(moodboard, core.data.codex) : undefined;
+      const checksum = bundle && await backupChecksum(JSON.stringify(bundle.images));
+      if (bundle && !checksum) throw new Error('Tidak dapat menghitung checksum snapshot Moodboard.');
+      const prepared = kind === 'auto' ? await prepareAutoBackup(core) : await prepareInternalBackup(core, kind);
       await this.addBackupResilient({
         timestamp: data.timestamp,
         ...prepared,
-        kind
+        kind,
+        ...(bundle && checksum ? { moodboard: { images: bundle.images, checksum } } : {}),
       });
 
       // Safety snapshots remain available independently of auto retention.
       const allBackups = await db.backups.orderBy('timestamp').toArray();
       const toDelete = selectBackupsToDelete(allBackups.filter(b => b.kind !== 'pre-restore'), b => b.timestamp);
       if (toDelete.length) {
-        await db.backups.bulkDelete(toDelete.map(b => b.id!));
+        await deleteInternalBackups(toDelete.map(b => b.id!));
       }
     });
   },
@@ -182,8 +213,18 @@ export const backupService = {
    * coba lagi, berulang sampai berhasil atau tak ada lagi yang bisa dibuang.
    */
   async addBackupResilient(record: Omit<BackupRecord, 'id'>): Promise<void> {
+    const add = () => {
+      const snapshot = record.moodboard;
+      if (!snapshot) return db.backups.add(record);
+      return db.transaction('rw', db.backups, db.moodboardAssets, db.moodboardBackupAssets, async () => {
+        const { assets } = await resolveMoodboardAssets(snapshot.images);
+        const backupId = await db.backups.add(record);
+        await db.moodboardBackupAssets.bulkAdd(assets.map(asset => ({ backupId, hash: asset.hash })));
+        return backupId;
+      });
+    };
     try {
-      await db.backups.add(record as BackupRecord);
+      await add();
       return;
     } catch (err) {
       if (!isQuotaError(err)) throw err;
@@ -200,7 +241,7 @@ export const backupService = {
         );
       }
       try {
-        await db.backups.add(record as BackupRecord);
+        await add();
         return;
       } catch (err) {
         if (!isQuotaError(err)) throw err;
@@ -219,7 +260,7 @@ export const backupService = {
     const all = await db.backups.orderBy('timestamp').toArray();
     const victim = selectBackupToEvict(all, b => b.timestamp, b => b.kind === 'pre-restore');
     if (!victim?.id) return false;
-    await db.backups.delete(victim.id);
+    await deleteInternalBackups([victim.id]);
     return true;
   },
 
@@ -248,8 +289,13 @@ export const backupService = {
     return serializePortableBackup(data, space);
   },
 
-  async prepareExternalBackup(data: BackupData) {
-    const json = serializePortableBackup(data, undefined, BACKUP_LIMITS.jsonBytes);
+  async prepareExternalBackup(data: BackupWithMoodboard): Promise<BackupDownload> {
+    const { moodboard, ...core } = data;
+    const json = serializePortableBackup(core, undefined, BACKUP_LIMITS.jsonBytes);
+    if (moodboard) {
+      const bundle = await validateMoodboardBundle(moodboard, core.data.codex);
+      return { blob: await writeMoodboardArchive(json, bundle), compressed: false, archive: true };
+    }
     const encoded = await this.compressData(json);
     if (encoded.blob.size > BACKUP_LIMITS.fileBytes) {
       throw new Error('Ukuran file cadangan melewati batas yang diizinkan.');
@@ -257,34 +303,34 @@ export const backupService = {
     return encoded;
   },
 
-  async prepareBackupDownload(data: BackupData) {
-    if (data.data.codexCovers?.length) return this.prepareExternalBackup(data);
+  async prepareBackupDownload(data: BackupWithMoodboard): Promise<BackupDownload> {
+    if (data.moodboard || data.data.codexCovers?.length) return this.prepareExternalBackup(data);
     return { blob: new Blob([this.serializeExternalBackup(data, 2)], { type: 'application/json' }), compressed: false };
   },
 
   /**
    * Writes the backup JSON to a file via File System Access API.
    */
-  async saveToFile(data: BackupData, fileHandle: FileSystemFileHandle): Promise<void> {
-    const json = this.serializeExternalBackup(data, 2);
+  async saveToFile(data: BackupWithMoodboard, fileHandle: FileSystemFileHandle): Promise<void> {
+    const contents = data.moodboard ? (await this.prepareExternalBackup(data)).blob : this.serializeExternalBackup(data, 2);
     const writable = await fileHandle.createWritable();
-    await writable.write(json);
+    await writable.write(contents);
     await writable.close();
   },
 
   /**
    * Creates a new backup file in the specified directory with compression and versioning.
    */
-  async saveToDirectory(data: BackupData, dirHandle: FileSystemDirectoryHandle): Promise<void> {
+  async saveToDirectory(data: BackupWithMoodboard, dirHandle: FileSystemDirectoryHandle): Promise<void> {
     // Write compressed data (ekstensi mengikuti hasil kompresi: .json.gz hanya bila
     // benar-benar ter-gzip; bila tidak → .json mentah agar bisa dipulihkan — BK4)
-    const { blob, compressed } = await this.prepareExternalBackup(data);
+    const download = await this.prepareExternalBackup(data);
 
-    const ext = compressed ? '.json.gz' : '.json';
+    const ext = backupExtension(download);
     const filename = `aetherscribe-autobackup-${new Date().toISOString().replace(/[:.]/g, '-')}${ext}`;
     const fileHandle = await dirHandle.getFileHandle(filename, { create: true });
     const writable = await fileHandle.createWritable();
-    await writable.write(blob);
+    await writable.write(download.blob);
     await writable.close();
 
     // Rotasi berjenjang (#3): kumpulkan file cadangan + timestamp aktual (lastModified,
@@ -332,13 +378,15 @@ export const backupService = {
     // Fail-closed: jangan mengganti workspace tanpa snapshot lengkap.
     try {
       const current = await this.collectAllData();
-      validateBackup(current, 'all');
+      const { moodboard: _moodboard, ...core } = current;
+      validateBackup(core, 'all');
       await this.saveToInternalDB(current, 'pre-restore');
     } catch (err) {
       throw new Error('Pemulihan dibatalkan: gagal membuat cadangan pengaman pra-pemulihan. Data workspace belum diganti.', { cause: err });
     }
 
-    await db.transaction('rw', RESTORE_TABLES.map(name => db[name]), async () => {
+    await db.transaction('rw', [...RESTORE_TABLES.map(name => db[name]), db.moodboardAssets, db.moodboardBackupAssets], async () => {
+      const previousHashes = moodboardHashes(await db.moodboardImages.toArray());
       // Cache turunan ikut dibersihkan untuk regenerasi.
       for (const name of RESTORE_TABLES) await db[name].clear();
 
@@ -360,6 +408,12 @@ export const backupService = {
           await table.bulkAdd(rows);
         }
       }
+      const bundle = parsedData.moodboard;
+      if (bundle) {
+        await storeMoodboardAssets(bundle.assets);
+        await db.moodboardImages.bulkAdd(bundle.images);
+      }
+      await pruneMoodboardAssets(previousHashes);
     });
   },
 
@@ -367,12 +421,24 @@ export const backupService = {
    * Restores data from an internal backup record.
    */
   async restoreFromBackup(backupId: number): Promise<void> {
-    const backup = await db.backups.get(backupId);
-    if (!backup) throw new Error('Backup not found');
+    const { backup, moodboard } = await db.transaction('r', db.backups, db.moodboardAssets, db.moodboardBackupAssets, async () => {
+      const backup = await db.backups.get(backupId);
+      if (!backup) throw new Error('Backup not found');
+      if (!backup.moodboard) return { backup };
+      const assets = await resolveMoodboardAssets(backup.moodboard.images);
+      const refs = new Set((await db.moodboardBackupAssets.where('backupId').equals(backupId).toArray()).map(row => row.hash));
+      if (refs.size !== assets.assets.length || assets.assets.some(asset => !refs.has(asset.hash))) {
+        throw new Error('Aset snapshot Moodboard tidak lengkap.');
+      }
+      return { backup, moodboard: assets };
+    });
 
     const json = await this.decodeInternalBackup(backup);
     const parsedData: unknown = JSON.parse(json);
-    await this.restoreData(parsedData);
+    if (!moodboard) return this.restoreData(parsedData);
+    if (await backupChecksum(JSON.stringify(moodboard.images)) !== backup.moodboard?.checksum ||
+        !parsedData || typeof parsedData !== 'object') throw new Error('Checksum snapshot Moodboard tidak cocok.');
+    await this.restoreData({ ...parsedData, moodboard });
   },
 
   /**
@@ -408,7 +474,7 @@ export const backupService = {
     };
 
     let newProjectId = 0;
-    await db.transaction('rw', PROJECT_IMPORT_TABLES.map(name => db[name]), async () => {
+    await db.transaction('rw', [...PROJECT_IMPORT_TABLES.map(name => db[name]), db.moodboardAssets], async () => {
       // 1) Proyek baru (lepas id; lastOpened=now agar langsung teratas; nama diberi
       //    suffix "(impor)" agar terbedakan dari aslinya bila keduanya berdampingan).
       const projectRow = { ...data.projects[0] } as any;
@@ -461,6 +527,15 @@ export const backupService = {
           const codexId = codexIdMap.get(cover.codexId);
           if (codexId === undefined) throw new Error('Entri untuk gambar sampul tidak ditemukan saat impor.');
           return { ...cover, projectId: newProjectId, codexId };
+        }));
+      }
+      const moodboard = backup.moodboard;
+      if (moodboard) {
+        await storeMoodboardAssets(moodboard.assets);
+        await db.moodboardImages.bulkAdd(moodboard.images.map(({ id: _id, ...image }) => {
+          const codexId = codexIdMap.get(image.codexId);
+          if (codexId === undefined) throw new Error('Entri untuk gambar Moodboard tidak ditemukan saat impor.');
+          return { ...image, projectId: newProjectId, codexId };
         }));
       }
 

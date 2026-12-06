@@ -4,6 +4,14 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ---
 
+## 2026-12-06
+
+- Mode **Perluas** membatasi lebar area Codex dan menyejajarkan deskripsi satu kolom dengan sisi kiri tab. Penampil menempatkan keterangan singkat di bawah gambar dan memakai kolom samping untuk keterangan panjang jika ruang cukup.
+- Penampil Moodboard menambahkan kontrol perbesar, perkecil, dan **Pas ke layar**. Skala berlaku pada gambar yang sedang dibuka.
+- Penampil Moodboard menempatkan gambar di tengah dan memungkinkan gambar panjang digulir sampai ke keterangan.
+- Moodboard Codex menambahkan tab **Gambar** untuk referensi visual dan keterangan beberapa paragraf. Penulis dapat menyertakan gambar saat membuat entri atau menambahkannya ke entri yang sudah ada. Detail entri dapat diperluas di desktop dan memakai layar penuh di ponsel.
+- Dexie v40 menyimpan aset Moodboard berdasarkan hash. Arsip biner `.aetherscribe` membawa koleksi saat ekspor, impor, dan pemulihan. Snapshot internal mempertahankan gambar yang masih dirujuk setelah gambar itu dihapus dari galeri.
+
 ## 2026-12-05
 
 - Formulir Codex menyediakan **Cari ide nama** dengan gaya **Lembut** dan **Keras**. Nama pilihan dapat disunting sebelum disimpan. Palet lama tetap dapat dibuka dari detail entri.

@@ -8,6 +8,7 @@ Gunakan [referensi aplikasi](../README.md) untuk perilaku saat ini dan
 
 | Periode | Laporan |
 | --- | --- |
+| Moodboard Codex 6 Desember 2026 | [Uji kapasitas IndexedDB, cadangan, dan kuota](audits/2026-12-06-moodboard-codex.md) |
 | Roadmap 5 Desember 2026 | [Verifikasi terbuka, CI, dan uji proyek](audits/2026-12-05-verifikasi-roadmap.md) |
 | Nova 5 Desember 2026 | [Penyimpanan beberapa percakapan](audits/2026-12-05-nova-penyimpanan-percakapan.md) |
 | Lokakarya Codex 4–5 Desember 2026 | [Beranda, riwayat, draf, dan alur obrolan](audits/2026-12-04-lokakarya-halaman-awal.md) |

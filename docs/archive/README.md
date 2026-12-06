@@ -5,6 +5,7 @@ pekerjaan dilakukan. Periksa [roadmap](../../ROADMAP.md) untuk status pekerjaan.
 
 ## Riwayat roadmap
 
+- [Moodboard Codex](2026-12-06-moodboard-codex-selesai.md) selesai pada 6 Desember 2026.
 - [Pekerjaan selesai hingga 5 Desember 2026](2026-12-05-roadmap-selesai.md) mencakup Nova, Lokakarya Codex, hasil audit 30 November, dan penyempurnaan sebelumnya.
 
 ## Audit, pengujian, dan database

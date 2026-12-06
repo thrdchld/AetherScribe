@@ -1,7 +1,9 @@
 # Format Backup dan Pemulihan
 
-Ekspor menggunakan **format v13**. Versi ini independen dari skema IndexedDB
-**v39**. Konstanta versi berada di `src/lib/backupFormat.ts`.
+Data dasar ekspor menggunakan **format v13**. Arsip yang memuat Moodboard
+mengemasnya dalam kontainer biner tersendiri. Kedua versi ini independen
+dari skema IndexedDB **v40**. Konstanta versi data dasar berada di
+`src/lib/backupFormat.ts`.
 
 Urutan kejadian di `chapters[].planPoints` ikut dalam backup dan impor proyek sebagai daftar teks opsional.
 
@@ -15,7 +17,8 @@ Cadangan sebelum v12 tanpa tabel ini dipulihkan dengan daftar catatan kosong.
 ## Membaca dan mengonversi arsip portabel
 
 `src/lib/portableBackup.ts` dapat digunakan dari skrip atau browser tanpa
-Dexie. `readPortableBackup(blob, scope?)` membaca JSON UTF-8 atau gzip dengan
+Dexie. `readPortableBackup(blob, scope?)` membaca JSON UTF-8, gzip, atau
+arsip Moodboard dengan
 batas ukuran, memvalidasi record dan relasi, serta memeriksa checksum envelope
 dan hash aset yang disertakan. `validatePortableBackup(input, scope?)` melakukan
 pemeriksaan yang sama pada objek yang sudah dibaca. Jika `scope` tidak
@@ -43,6 +46,32 @@ Hasilnya dapat disimpan sebagai `.json`, dibaca lagi oleh aplikasi, atau
 diproses sebagai JSON oleh importer lain. File dan folder lokal serta Drive
 menerapkan batas baca sebelum menerbitkan arsip. Folder dan Drive dapat
 menggunakan gzip.
+
+## Arsip Moodboard
+
+Ekspor novel dan ruang kerja yang memiliki gambar referensi memakai
+ekstensi `.aetherscribe`. File, cadangan folder, dan unduhan Drive
+memakai pembaca yang sama. Header dimulai dengan `ASMB` dan nomor versi
+kontainer. Header memuat panjang manifest dan checksum SHA-256 manifest.
+Setelah manifest JSON, arsip menempatkan data dasar v13 dan Blob WebP
+sesuai panjang yang tercatat. Manifest menyimpan metadata Moodboard,
+urutan aset, dan hash setiap Blob.
+
+Pembaca memeriksa cakupan cadangan, kepemilikan entri, urutan, panjang
+arsip, format WebP, batas dimensi, dan checksum sebelum menulis database.
+Arsip biner dibatasi hingga 512 MiB, manifest hingga 32 MiB, dan data
+dasar JSON hingga 128 MiB. Gambar besar dibatasi 1.600 piksel dan 256 KiB
+serta thumbnail 192 piksel dan 12 KiB. Jumlah gambar per entri mengikuti
+kapasitas perangkat dan batas teknis arsip. Impor proyek memetakan
+metadata ke entri salinan. File workspace JSON/gzip lama dipulihkan
+sesuai cakupannya, dengan snapshot pra-pemulihan yang menjaga Moodboard
+workspace aktif.
+
+Cadangan internal otomatis dan pra-pemulihan menyimpan metadata
+Moodboard dengan checksum serta tautan ke Blob lokal. Blob yang masih
+dirujuk snapshot bertahan setelah gambar dihapus atau diganti. Rotasi
+memangkas tautan bersama snapshot yang dihapus dan melepaskan aset ketika
+semua rujukannya sudah hilang.
 
 ## Scope dan validasi
 

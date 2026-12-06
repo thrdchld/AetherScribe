@@ -19,6 +19,8 @@ import type { DetailChapterIndex } from '@/src/lib/codexDetails';
 import { CODEX_COVER_TYPES, type CodexCoverPair } from '@/src/lib/codexCoverLimits';
 import { useCodexCover, useCoverUrl } from '@/src/features/codex/hooks/useCodexCover';
 import { prepareCodexCover } from '@/src/features/codex/lib/prepareCodexCover';
+import { MoodboardDraftFields, type NamedMoodboardDraft } from './MoodboardDraftFields';
+import type { MoodboardDraft } from '@/src/lib/moodboard';
 
 interface CodexFormProps {
   initialData?: Partial<CodexEntry>;
@@ -27,7 +29,7 @@ interface CodexFormProps {
   existingEntries?: CodexEntry[];
   categories?: CategoryDef[];
   detailChapters: DetailChapterIndex;
-  onSave: (data: Partial<CodexEntry>, cover?: CodexCoverPair | null) => Promise<void>;
+  onSave: (data: Partial<CodexEntry>, cover?: CodexCoverPair | null, images?: MoodboardDraft[]) => Promise<void>;
   /** Buat banyak entri sekaligus dari paste multi-blok (importer #7). Kembalikan jumlah yang dibuat. */
   onBulkCreate?: (entries: Partial<CodexEntry>[]) => Promise<number>;
   onCancel: () => void;
@@ -62,6 +64,8 @@ export function CodexForm({ initialData, editingId, bibleRules, existingEntries 
   const [isSaving, setIsSaving] = useState(false);
   const [coverDraft, setCoverDraft] = useState<CodexCoverPair | null>();
   const [isProcessingCover, setIsProcessingCover] = useState(false);
+  const [imageDrafts, setImageDrafts] = useState<NamedMoodboardDraft[]>([]);
+  const [isProcessingImages, setIsProcessingImages] = useState(false);
   const storedThumbnail = useCodexCover(editingId, 'thumbnail');
   const coverPreview = useCoverUrl(coverDraft === undefined ? storedThumbnail : coverDraft?.thumbnail);
   // Deskripsi sebelum di-overwrite AI; menyimpannya memungkinkan "Urungkan"
@@ -87,6 +91,7 @@ export function CodexForm({ initialData, editingId, bibleRules, existingEntries 
     setDraftFields(loadFields(initialData));
     setPrevDescription(null);
     setCoverDraft(undefined);
+    setImageDrafts([]);
   }, [initialData]);
 
   // Definisi field untuk kategori aktif (hanya kategori kustom yang punya).
@@ -112,6 +117,7 @@ export function CodexForm({ initialData, editingId, bibleRules, existingEntries 
   });
 
   const handleSave = async () => {
+    if (isSaving || isProcessingCover || isProcessingImages) return;
     const details = formData.details?.map(detail => ({
       ...detail,
       label: detail.label.trim(),
@@ -130,10 +136,10 @@ export function CodexForm({ initialData, editingId, bibleRules, existingEntries 
         tags: tagsText === undefined ? formData.tags : parseCommaSeparated(tagsText),
         details,
         customFields: buildFieldValues(fieldDefs, fieldValues, retainedFields),
-      }, coverDraft);
+      }, coverDraft, imageDrafts);
     } catch (error) {
-      if (error instanceof Error && error.name === 'QuotaExceededError') {
-        toast.error('Penyimpanan browser penuh. Entri dan sampul sebelumnya tetap tersimpan.');
+      if (error instanceof Error && /quota/i.test(error.name + ' ' + error.message)) {
+        toast.error('Ruang penyimpanan browser habis. Perubahan belum tersimpan dan isian masih bisa dicoba kembali.');
       } else {
         toast.error(error instanceof Error ? error.message : 'Gagal menyimpan entri Codex.');
       }
@@ -529,7 +535,7 @@ export function CodexForm({ initialData, editingId, bibleRules, existingEntries 
 
         {/* Template field per kategori (#17) — muncul bila kategori punya skema field */}
         <section className="space-y-3" aria-label="Sampul Codex">
-          <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-200">Sampul</h4>
+          <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-200">Sampul entri</h4>
           <div className="flex flex-wrap items-start gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
             {coverPreview && <img src={coverPreview} alt="Pratinjau sampul" className="size-20 shrink-0 rounded-lg object-cover" />}
             <div className="min-w-0 flex-1 basis-52 space-y-2">
@@ -554,6 +560,16 @@ export function CodexForm({ initialData, editingId, bibleRules, existingEntries 
             </div>
           </div>
         </section>
+
+        {editingId === null && (
+          <details className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+            <summary className="cursor-pointer text-sm font-semibold">Gambar referensi (opsional){imageDrafts.length > 0 ? ` · ${imageDrafts.length}` : ''}</summary>
+            <div className="pt-3">
+              <MoodboardDraftFields drafts={imageDrafts} onChange={setImageDrafts}
+                busy={isSaving || isProcessingImages} onProcessing={setIsProcessingImages} />
+            </div>
+          </details>
+        )}
 
         <CodexDetailsEditor details={formData.details ?? []} chapters={detailChapters} onChange={details => setFormData(prev => ({ ...prev, details }))} />
 
@@ -773,7 +789,7 @@ export function CodexForm({ initialData, editingId, bibleRules, existingEntries 
           </button>
           <button
             onClick={handleSave}
-            disabled={isSaving || isProcessingCover || !formData.name?.trim() || !formData.description?.trim()}
+            disabled={isSaving || isProcessingCover || isProcessingImages || !formData.name?.trim() || !formData.description?.trim()}
             className="px-5 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg shadow-sm hover:bg-indigo-700 focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-2"
           >
             <Check size={16} /> {editingId ? 'Simpan Perubahan' : 'Buat Entri'}

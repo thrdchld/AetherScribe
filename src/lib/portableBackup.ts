@@ -2,20 +2,25 @@ import { backupChecksum } from './backupEnvelope';
 import {
   BACKUP_FORMAT_VERSION, type BackupData, type BackupMapRecord, type BackupScope,
   type PortableBackup, type VerifiedBackup,
+  type BackupWithMoodboard,
 } from './backupFormat';
+import { hasMoodboardEnvelope, validateMoodboardBundle } from './moodboardArchive';
 import { readBackupFile } from './backupIO';
 import { BACKUP_LIMITS } from './backupLimits';
 import { detachMissingWorkshopEntries, normalizeLegacyData, validateBackup } from './backupValidation';
 import { chapterFromRecord } from './chapterRecord';
 
 /** Verify the original envelope before applying any legacy normalization. */
-export async function verifyBackup(input: unknown, scope?: BackupScope): Promise<VerifiedBackup> {
-  validateBackup(input, scope);
+export async function verifyBackup(input: unknown, scope?: BackupScope): Promise<BackupWithMoodboard<VerifiedBackup>> {
+  const { moodboard, ...core } = hasMoodboardEnvelope(input) ? input : { moodboard: undefined };
+  const envelope = hasMoodboardEnvelope(input) ? core : input;
+  validateBackup(envelope, scope);
   // Snapshot JSON before awaiting crypto so the caller cannot alter verified data.
-  const backup = JSON.parse(JSON.stringify(input)) as VerifiedBackup;
+  const backup = JSON.parse(JSON.stringify(envelope)) as BackupWithMoodboard<VerifiedBackup>;
   if (backup.checksum && await backupChecksum(JSON.stringify(backup.data)) !== backup.checksum) {
     throw new Error('Verifikasi integritas gagal: cadangan rusak atau checksum tidak dapat diverifikasi.');
   }
+  if (hasMoodboardEnvelope(input)) backup.moodboard = await validateMoodboardBundle(moodboard, backup.data.codex);
   return backup;
 }
 
@@ -39,7 +44,7 @@ function requireFullBackup(backup: VerifiedBackup) {
 }
 
 /** Validate a standalone export, including any embedded asset hashes. */
-export async function validatePortableBackup(input: unknown, scope?: BackupScope): Promise<VerifiedBackup> {
+export async function validatePortableBackup(input: unknown, scope?: BackupScope): Promise<BackupWithMoodboard<VerifiedBackup>> {
   const backup = await verifyBackup(input, scope);
   requireFullBackup(backup);
   for (const map of backup.data.maps ?? []) {
@@ -51,7 +56,7 @@ export async function validatePortableBackup(input: unknown, scope?: BackupScope
   return backup;
 }
 
-export async function readPortableBackup(file: Blob, scope?: BackupScope): Promise<VerifiedBackup> {
+export async function readPortableBackup(file: Blob, scope?: BackupScope): Promise<BackupWithMoodboard<VerifiedBackup>> {
   return validatePortableBackup(await readBackupFile(file), scope);
 }
 
@@ -75,6 +80,7 @@ export function normalizeBackupData(backup: VerifiedBackup): BackupData['data'] 
 
 /** Convert a self-contained legacy export to the current format without opening a database. */
 export async function convertPortableBackup(input: unknown): Promise<PortableBackup> {
+  if (hasMoodboardEnvelope(input)) throw new Error('Gunakan arsip biner untuk cadangan yang berisi Moodboard.');
   const backup = await verifyBackup(input);
   requireEmbeddedImages(backup.data.maps);
   for (const cover of backup.data.codexCovers ?? []) {
@@ -105,6 +111,7 @@ export async function convertPortableBackup(input: unknown): Promise<PortableBac
 
 /** Synchronous guard for output already collected and checksummed by the app. */
 export function serializePortableBackup(backup: BackupData, space?: number, maxBytes = BACKUP_LIMITS.fileBytes): string {
+  if (hasMoodboardEnvelope(backup)) throw new Error('Gunakan arsip biner untuk cadangan yang berisi Moodboard.');
   validateBackup(backup);
   requireFullBackup(backup);
   const text = JSON.stringify(backup, null, space);

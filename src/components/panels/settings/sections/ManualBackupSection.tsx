@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { Upload, Download, Database, FileArchive, FolderInput } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/src/db';
-import { backupService } from '@/src/services/backupService';
+import { backupExtension, backupService } from '@/src/services/backupService';
 import type { BackupScope } from '@/src/lib/backupFormat';
 import type { BackupRecord } from '@/src/types';
 import { summarizeProjectBackup, importedProjectName, type ProjectBackupCounts } from '@/src/lib/importRemap';
@@ -51,11 +51,11 @@ export function ManualBackupSection({ internalBackups }: { internalBackups: Back
       // Satu sumber kebenaran: termasuk chatSessions & versi terbaru.
       const backup = await backupService.collectAllData();
 
-      const { blob, compressed } = await backupService.prepareBackupDownload(backup);
-      const url = URL.createObjectURL(blob);
+      const download = await backupService.prepareBackupDownload(backup);
+      const url = URL.createObjectURL(download.blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `aetherscribe-backup-${new Date().toISOString().split('T')[0]}.json${compressed ? '.gz' : ''}`;
+      a.download = `aetherscribe-backup-${new Date().toISOString().split('T')[0]}${backupExtension(download)}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -80,11 +80,11 @@ export function ManualBackupSection({ internalBackups }: { internalBackups: Back
       const backup = await backupService.collectProjectData(effectiveProjectId);
       const safeName = (backup.projectName || 'proyek')
         .replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'proyek';
-      const { blob, compressed } = await backupService.prepareBackupDownload(backup);
-      const url = URL.createObjectURL(blob);
+      const download = await backupService.prepareBackupDownload(backup);
+      const url = URL.createObjectURL(download.blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `aetherscribe-${safeName}-${new Date().toISOString().split('T')[0]}.json${compressed ? '.gz' : ''}`;
+      a.download = `aetherscribe-${safeName}-${new Date().toISOString().split('T')[0]}${backupExtension(download)}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -92,7 +92,7 @@ export function ManualBackupSection({ internalBackups }: { internalBackups: Back
       toast.success(`Novel “${backup.projectName}” berhasil diekspor.`);
     } catch (error) {
       console.error('Failed to export project:', error);
-      toast.error('Gagal mengekspor novel. Lihat konsol untuk detailnya.');
+      toast.error(error instanceof Error ? error.message : 'Gagal mengekspor novel.');
     } finally {
       setIsExportingProject(false);
     }
@@ -115,7 +115,7 @@ export function ManualBackupSection({ internalBackups }: { internalBackups: Back
         setPendingImport({ input, projectName: verified.projectName, counts: summarizeProjectBackup(verified.data) });
       }
     } catch (error) {
-      toast.error(error instanceof SyntaxError ? 'Isi file cadangan harus berupa JSON yang valid.'
+      toast.error(error instanceof SyntaxError ? 'Isi file cadangan tidak valid.'
         : error instanceof Error ? error.message : 'Gagal membaca file cadangan.');
     } finally {
       readingFile.current = false;
@@ -222,7 +222,7 @@ export function ManualBackupSection({ internalBackups }: { internalBackups: Back
 
           <input
             type="file"
-            accept=".json,.gz"
+            accept=".json,.gz,.aetherscribe"
             ref={fileInputRef}
             onChange={event => void inspectFile(event, 'all')}
             className="hidden"
@@ -277,7 +277,7 @@ export function ManualBackupSection({ internalBackups }: { internalBackups: Back
 
         <input
           type="file"
-          accept=".json,.gz"
+          accept=".json,.gz,.aetherscribe"
           ref={importInputRef}
             onChange={event => void inspectFile(event, 'project')}
           className="hidden"

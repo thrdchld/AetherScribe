@@ -160,6 +160,27 @@ fokus ke kursor atau seleksi editor aktif.
   mengunggah, mengganti, atau menghapus sampul. Gambar digunakan sebagai
   referensi visual lokal.
 
+- Tab **Gambar** di detail Codex membuka kisi gambar referensi menurut urutan
+  penambahan. Thumbnail dimuat saat masuk area galeri yang terlihat. Memilih
+  gambar membuka varian besar dan keterangan lengkap, dengan tombol untuk
+  berpindah ke gambar berikutnya atau sebelumnya. Gambar panjang tetap
+  proporsional dan berada di tengah. Gulir area pratinjau untuk membaca
+  bagian bawah gambar dan keterangannya.
+- **Perbesar gambar**, **Perkecil gambar**, dan **Pas ke layar** mengatur
+  skala gambar di penampil. Persentase mengikuti ukuran awal pratinjau.
+  Gambar yang lebih lebar dari area pratinjau bisa digulir ke samping.
+  Gambar berikutnya dibuka pada ukuran awal.
+- Pada entri baru, **Gambar referensi (opsional)** menampung beberapa file
+  sebelum penulis menekan **Buat Entri**. Pada entri yang sudah ada,
+  **Gambar → Tambah gambar** menambah koleksi. Gambar bisa diganti atau
+  dihapus satu per satu dan keterangannya bisa terdiri dari beberapa
+  paragraf. **Perluas** dan **Perkecil** mengatur jendela detail di desktop.
+  Saat diperluas, deskripsi satu kolom sejajar dengan tepi kiri area Codex
+  dan memakai lebar baca terbatas. Keterangan singkat muncul di bawah
+  gambar. Keterangan panjang tampil di samping gambar jika ruang cukup.
+  Ponsel membuka detail dalam layar penuh dan menampilkan keterangan di
+  bawah gambar.
+
 - Judul, aksi, filter, formulir, dan daftar entri berbagi area gulir di
   bawah navigasi studio. Jumlah kolom mengikuti lebar panel. Virtualisasi
   mengukur tinggi per baris sehingga kartu dengan isi berbeda dapat

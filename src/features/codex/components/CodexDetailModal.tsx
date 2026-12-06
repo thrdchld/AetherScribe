@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
-import { Tag, Link2, X, Edit2, Trash2, FlaskConical, ScanText, Crosshair, EyeOff, Dices, Quote, CornerDownRight, ListChecks, MapPin, Map as MapIcon, CalendarDays } from 'lucide-react';
+import { Tag, Link2, X, Edit2, Trash2, FlaskConical, ScanText, Crosshair, EyeOff, Dices, Quote, CornerDownRight, ListChecks, MapPin, Map as MapIcon, CalendarDays, Maximize2, Minimize2 } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/src/db';
 import { CodexEntry, Relationship, PlotPromise } from '@/src/types';
@@ -23,13 +23,16 @@ import { hasChapterDetailHistory, readCurrentDetail, readDetailHistory, type Det
 import { CodexChapterScope } from '@/src/features/codex/components/CodexChapterScope';
 import { useCodexCover, useCoverUrl } from '@/src/features/codex/hooks/useCodexCover';
 import { CodexCoverViewer } from '@/src/features/codex/components/CodexCoverViewer';
+import { CodexMoodboard } from '@/src/features/codex/components/CodexMoodboard';
 import { cn } from '@/src/lib/utils';
 
 const fieldScroll = 'no-scrollbar max-h-[min(12rem,30dvh)] overflow-y-auto focus-visible:outline-2 focus-visible:outline-indigo-500';
 const detailTabs = [
   { id: 'details', label: 'Deskripsi & Detail' },
   { id: 'links', label: 'Keterkaitan' },
+  { id: 'images', label: 'Gambar' },
 ] as const;
+type DetailTab = (typeof detailTabs)[number]['id'];
 
 interface CodexDetailModalProps {
   entry: CodexEntry;
@@ -74,11 +77,16 @@ export function CodexDetailModal({
   const detailsTabRef = useRef<HTMLButtonElement>(null);
   const thumbnail = useCoverUrl(useCodexCover(entry.id, 'thumbnail'));
   const [showCover, setShowCover] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [scope, setScope] = useState<{ entryId?: number; chapterId: number }>();
-  const [linksEntryId, setLinksEntryId] = useState<number | null | undefined>(() => openAppearances ? entry.id : null);
-  const isLinksTab = linksEntryId !== null && linksEntryId === entry.id;
-  const activeTab = isLinksTab ? 'links' : 'details';
-  const selectTab = (tab: (typeof detailTabs)[number]['id']) => setLinksEntryId(tab === 'links' ? entry.id : null);
+  const [selection, setSelection] = useState<{ entryId?: number; tab: DetailTab }>({
+    entryId: entry.id, tab: openAppearances ? 'links' : 'details',
+  });
+  const activeTab = selection.entryId === entry.id ? selection.tab : 'details';
+  const isLinksTab = activeTab === 'links';
+  const imagesOpen = activeTab === 'images';
+  const selectTab = (tab: DetailTab) => setSelection({ entryId: entry.id, tab });
+  const imageCount = useLiveQuery(() => entry.id == null ? Promise.resolve(0) : db.moodboardImages.where('codexId').equals(entry.id).count(), [entry.id]);
   const project = useLiveQuery(() => db.projects.get(projectId), [projectId]);
   const entryRelationships = relationships.filter(
     r => r.sourceId === entry.id || r.targetId === entry.id
@@ -116,6 +124,7 @@ export function CodexDetailModal({
   const wideLayout = (description.length >= 240 || identityCount >= 8)
     && (detailCount >= 2 || detailLength >= 240);
   const inactivePanel = wideLayout ? 'aria-hidden:invisible' : 'aria-hidden:hidden';
+  const expandedFrame = expanded && 'w-full max-w-6xl self-center';
 
   // Backlink (#9): siapa yang menunjuk ke entri ini. Relasi sengaja DIKELUARKAN —
   // sudah tampil dua-arah di seksi "Hubungan"; sisakan sebutan-nama & payoff janji
@@ -185,7 +194,7 @@ export function CodexDetailModal({
 
   return createPortal(
     <div 
-      className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-3 sm:p-5"
+      className={cn('fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm', !expanded && 'sm:p-5')}
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}
     >
       <motion.div 
@@ -197,12 +206,12 @@ export function CodexDetailModal({
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(
-          'flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900',
-          wideLayout ? 'max-w-2xl lg:max-w-[96rem]' : 'max-w-2xl',
+          'flex max-h-full w-full flex-col overflow-hidden border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900',
+          expanded ? 'h-full' : cn('h-full max-w-2xl sm:h-auto sm:rounded-2xl sm:border', wideLayout && 'lg:max-w-[96rem]'),
         )}
         onKeyDown={event => {
           if (event.key !== 'Tab') return;
-          const focusable = [...event.currentTarget.querySelectorAll<HTMLElement>('button, a[href], select, summary, [tabindex]')]
+          const focusable = [...event.currentTarget.querySelectorAll<HTMLElement>('button, a[href], input, textarea, select, summary, [tabindex]')]
             .filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && !element.closest('[inert]') && element.getClientRects().length > 0);
           const active = document.activeElement;
           if (event.shiftKey && active === focusable[0]) {
@@ -214,7 +223,7 @@ export function CodexDetailModal({
           }
         }}
       >
-        <header className="relative z-10 grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 border-b border-slate-100 bg-slate-50/50 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:px-6 dark:border-slate-800/60 dark:bg-slate-900/50">
+        <header className={cn('relative z-10 grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 border-b border-slate-100 bg-slate-50/50 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:px-6 dark:border-slate-800/60 dark:bg-slate-900/50', expandedFrame)}>
           <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-3">
             {thumbnail ? (
               <button type="button" title="Lihat sampul" aria-label="Lihat sampul" onClick={() => setShowCover(true)} className="size-12 shrink-0 overflow-hidden rounded-xl ring-indigo-500 hover:ring-2">
@@ -319,19 +328,31 @@ export function CodexDetailModal({
               Buka di Codex
             </button>
           )}
-          <button
-            ref={closeRef}
-            onClick={onClose}
-            className="col-start-2 row-start-1 rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 sm:col-start-3 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-            aria-label="Tutup"
-            title="Tutup"
-          >
-            <X size={24} />
-          </button>
+          <div className="col-start-2 row-start-1 flex shrink-0 items-center sm:col-start-3">
+            <button
+              type="button"
+              onClick={() => setExpanded(value => !value)}
+              className="hidden rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 sm:block dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              aria-label={expanded ? 'Perkecil' : 'Perluas'}
+              title={expanded ? 'Perkecil' : 'Perluas'}
+            >
+              {expanded ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
+            </button>
+            <button
+              type="button"
+              ref={closeRef}
+              onClick={onClose}
+              className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              aria-label="Tutup"
+              title="Tutup"
+            >
+              <X size={24} />
+            </button>
+          </div>
         </header>
 
         {management && entry.id !== undefined && (
-          <div className="flex shrink-0 flex-wrap gap-2 border-b border-slate-100 px-4 py-2 sm:px-6 dark:border-slate-800">
+          <div className={cn('flex shrink-0 flex-wrap gap-2 border-b border-slate-100 px-4 py-2 sm:px-6 dark:border-slate-800', expandedFrame)}>
             <button
               type="button"
               onClick={() => { onClose(); openWorkshop({ mode: 'edit', entryId: entry.id, seedName: entry.name }); }}
@@ -355,10 +376,11 @@ export function CodexDetailModal({
         <div
           role="tablist"
           aria-label="Bagian entri Codex"
-          className="flex shrink-0 gap-1 border-b border-slate-100 px-4 sm:px-6 dark:border-slate-800"
+          className={cn('flex shrink-0 gap-1 border-b border-slate-100 px-4 sm:px-6 dark:border-slate-800', expandedFrame)}
           onKeyDown={event => {
-            const alternate = isLinksTab ? 0 : 1;
-            const next: Record<string, number | undefined> = { ArrowLeft: alternate, ArrowRight: alternate, Home: 0, End: 1 };
+            const current = detailTabs.findIndex(tab => tab.id === activeTab);
+            const last = detailTabs.length - 1;
+            const next: Record<string, number | undefined> = { ArrowLeft: current === 0 ? last : current - 1, ArrowRight: current === last ? 0 : current + 1, Home: 0, End: last };
             const index = next[event.key];
             if (index === undefined) return;
             event.preventDefault();
@@ -379,22 +401,25 @@ export function CodexDetailModal({
               onClick={() => selectTab(tab.id)}
               className="border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-slate-500 hover:text-indigo-600 aria-selected:border-indigo-500 aria-selected:text-indigo-700 dark:text-slate-400 dark:hover:text-indigo-300 dark:aria-selected:text-indigo-300"
             >
-              {tab.label}
+              {tab.label}{tab.id === 'images' && imageCount ? ` (${imageCount})` : ''}
             </button>
           ))}
         </div>
 
-        <div className="grid min-h-0 flex-1 grid-cols-1">
-          <div role="tabpanel" id={`${tabsId}-details-panel`} aria-labelledby={`${tabsId}-details-tab`} aria-hidden={isLinksTab} inert={isLinksTab} className={cn('col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col', inactivePanel)}>
+        <div className={cn('grid min-h-0 flex-1 grid-cols-1', expandedFrame)}>
+          <div role="tabpanel" id={`${tabsId}-details-panel`} aria-labelledby={`${tabsId}-details-tab`} aria-hidden={activeTab !== 'details'} inert={activeTab !== 'details'} className={cn('col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col', imagesOpen ? 'hidden' : inactivePanel)}>
             <div key={entry.id} role="region" aria-label="Isi entri Codex" tabIndex={0} className={cn(
               'no-scrollbar grid min-h-0 flex-1 auto-rows-max overflow-y-auto overscroll-contain [overflow-wrap:anywhere]',
+              expanded && 'w-full max-w-[72ch] self-start',
               wideLayout && 'lg:auto-rows-auto lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] lg:overflow-hidden',
+              expanded && wideLayout && 'lg:max-w-none',
             )}>
               <section aria-label="Deskripsi dan identitas" className={cn('flex min-w-0 flex-col gap-5 p-4 sm:p-6', wideLayout && 'lg:min-h-0 lg:overflow-hidden')}>
                 <div className={wideLayout ? 'lg:flex lg:min-h-0 lg:flex-1 lg:flex-col' : undefined}>
                   <h3 className="mb-2 shrink-0 text-sm font-bold text-slate-800 dark:text-slate-100">Deskripsi</h3>
                   <div role="region" aria-label="Teks deskripsi" tabIndex={0} className={cn(
                     'no-scrollbar prose prose-slate max-h-[min(22rem,45dvh)] max-w-none overflow-y-auto font-serif text-slate-700 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:prose-invert dark:text-slate-300',
+                    expanded && 'max-h-[min(42rem,70dvh)]',
                     wideLayout && 'lg:min-h-0 lg:max-h-none lg:flex-1',
                   )}>
                     {entry.description ? (
@@ -543,8 +568,13 @@ export function CodexDetailModal({
             </div>
           </div>
 
-          <div role="tabpanel" id={`${tabsId}-links-panel`} aria-labelledby={`${tabsId}-links-tab`} aria-hidden={!isLinksTab} inert={!isLinksTab} tabIndex={0} className={cn('no-scrollbar col-start-1 row-start-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-4 [overflow-wrap:anywhere] sm:p-6', inactivePanel)}>
-            <div key={entry.id} className={cn('grid grid-cols-1 items-start gap-6', wideLayout && 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]')}>
+          <div role="tabpanel" id={`${tabsId}-links-panel`} aria-labelledby={`${tabsId}-links-tab`} aria-hidden={!isLinksTab} inert={!isLinksTab} tabIndex={0} className={cn('no-scrollbar col-start-1 row-start-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-4 [overflow-wrap:anywhere] sm:p-6', imagesOpen ? 'hidden' : inactivePanel)}>
+            <div key={entry.id} className={cn(
+              'grid grid-cols-1 items-start gap-6',
+              expanded && 'mx-auto max-w-[52rem]',
+              wideLayout && 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]',
+              expanded && wideLayout && 'lg:max-w-none',
+            )}>
               {/* Relationships — dikelola di sini (tambah/hapus) */}
               <div>
                 <h4 className="text-sm font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-4 flex items-center gap-2">
@@ -668,6 +698,10 @@ export function CodexDetailModal({
                 </div>
               </div>
             </div>
+          </div>
+          <div role="tabpanel" id={`${tabsId}-images-panel`} aria-labelledby={`${tabsId}-images-tab`}
+            hidden={!imagesOpen} className={imagesOpen ? 'col-start-1 row-start-1 flex min-h-0' : undefined}>
+            {imagesOpen && entry.id != null && <CodexMoodboard key={entry.id} codexId={entry.id} canManage={canManage} />}
           </div>
         </div>
       </motion.div>

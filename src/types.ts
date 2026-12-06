@@ -432,6 +432,26 @@ export interface CodexCoverImage {
   imageBlob: Blob;
 }
 
+export interface MoodboardImage {
+  id: number;
+  projectId: number;
+  codexId: number;
+  position: number;
+  caption: string;
+  imageHash: string;
+  thumbnailHash: string;
+}
+
+export interface MoodboardAsset {
+  hash: string;
+  blob: Blob;
+}
+
+export interface MoodboardBackupAsset {
+  backupId: number;
+  hash: string;
+}
+
 // Template field per kategori (#17). Skema (definisi) hidup di CustomCategory.fields;
 // nilainya di CodexEntry.customFields. Semua inert (bukan FK, tak diindeks).
 export type CodexFieldType = 'text' | 'textarea' | 'number' | 'select';
@@ -530,6 +550,7 @@ export interface BackupRecord {
   data: string | Uint8Array;
   size: number; // bytes (ukuran tersimpan)
   compressed?: boolean;
+  moodboard?: { images: MoodboardImage[]; checksum: string };
   // Jenis titik pulih: 'auto' (siklus/manual biasa) atau 'pre-restore' (snapshot
   // otomatis dari state saat ini tepat sebelum sebuah pemulihan menimpa data —
   // jaring undo). Absen pada cadangan lama → diperlakukan sebagai 'auto'.

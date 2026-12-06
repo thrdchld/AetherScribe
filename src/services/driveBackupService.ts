@@ -1,5 +1,5 @@
 import { getAccessToken } from './googleAuth';
-import { backupService } from './backupService';
+import { backupExtension, backupService } from './backupService';
 import { selectBackupsToDelete } from '@/src/lib/backupRetention';
 import { readBackupResponse } from '@/src/lib/backupIO';
 
@@ -16,6 +16,31 @@ export interface DriveBackupFile {
   name: string;
   createdTime: string;
   size?: string; // Ukuran byte dari Drive.
+}
+
+async function uploadDriveArchive(token: string, metadata: object, blob: Blob) {
+  const session = await fetch(`${UPLOAD_API_URL}?uploadType=resumable`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json; charset=UTF-8',
+      'X-Upload-Content-Length': String(blob.size),
+      'X-Upload-Content-Type': blob.type,
+    },
+    body: JSON.stringify(metadata),
+  });
+  if (!session.ok) return session;
+  const location = session.headers.get('Location');
+  if (!location) throw new Error('Drive tidak mengembalikan alamat unggahan.');
+  const target = new URL(location, UPLOAD_API_URL);
+  if (target.origin !== new URL(UPLOAD_API_URL).origin || !target.pathname.startsWith('/upload/drive/')) {
+    throw new Error('Alamat unggahan Drive tidak valid.');
+  }
+  return fetch(target, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': blob.type },
+    body: blob,
+  });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -132,13 +157,14 @@ export async function syncProjectToDrive(force: boolean = false, onRetentionWarn
 
   // Generate backup content and compress
   const backupObject = await backupService.collectAllData();
-  const { blob: contentBlob, compressed } = await backupService.prepareExternalBackup(backupObject);
+  const download = await backupService.prepareExternalBackup(backupObject);
+  const { blob: contentBlob, compressed } = download;
 
   // Create new version. Ekstensi & mimeType mengikuti hasil kompresi (BK4): bila
   // kompresi gagal, simpan JSON mentah agar tetap bisa dipulihkan.
   const dateStr = new Date().toISOString().replace(/[:.]/g, '-');
-  const fileName = compressed ? `AetherScribe_Backup_${dateStr}.json.gz` : `AetherScribe_Backup_${dateStr}.json`;
-  const contentType = compressed ? 'application/gzip' : 'application/json';
+  const fileName = `AetherScribe_Backup_${dateStr}${backupExtension(download)}`;
+  const contentType = download.archive ? contentBlob.type : compressed ? 'application/gzip' : 'application/json';
 
   const metadata = {
     name: fileName,
@@ -159,7 +185,7 @@ export async function syncProjectToDrive(force: boolean = false, onRetentionWarn
     `\r\n--${boundary}--`
   ], { type: `multipart/related; boundary=${boundary}` });
 
-  const uploadRes = await fetch(`${UPLOAD_API_URL}?uploadType=multipart`, {
+  const uploadRes = download.archive ? await uploadDriveArchive(accessToken, metadata, contentBlob) : await fetch(`${UPLOAD_API_URL}?uploadType=multipart`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${accessToken}`,

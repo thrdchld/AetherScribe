@@ -5,6 +5,7 @@ import { detachWorkshopEntry, parseWorkshopEntryKey } from '@/src/lib/workshopRe
 import { routePoints } from '@/src/lib/atlasRoutePoints';
 import { mapChatChapterReferences } from '@/src/lib/chatChapterReferences';
 import { isNovaConversation } from '@/src/services/chatSessionOperations';
+import { removeMoodboardForEntries } from './moodboardOperations';
 
 export const domainTables = () => PROJECT_DELETE_TABLES.map(name => db[name]);
 
@@ -85,6 +86,7 @@ async function removeMapReferences(mapIds: number[]) {
 async function removeCodexReferences(codexIds: number[]) {
   if (!codexIds.length) return;
   await db.codexCovers.where('codexId').anyOf(codexIds).delete();
+  await removeMoodboardForEntries(codexIds);
   const targets = new Set(codexIds);
   const embeddingKeys = new Set(codexIds.map(String));
   const pointsToTarget = (id?: number) => id !== undefined && targets.has(id);
@@ -118,7 +120,7 @@ async function removeCodexReferences(codexIds: number[]) {
 
 export async function deleteCodexEntry(id: number) {
   assertWriteId(id, 'ID entri Codex');
-  await db.transaction('rw', domainTables(), async () => {
+  await db.transaction('rw', [...domainTables(), db.moodboardAssets, db.moodboardBackupAssets], async () => {
     const entry = await db.codex.get(id);
     if (!entry) throw new Error('Entri tidak ditemukan.');
     await removeCodexReferences([id]);
@@ -129,7 +131,7 @@ export async function deleteCodexEntry(id: number) {
 
 export async function deleteProjectData(id: number) {
   assertWriteId(id, 'ID proyek');
-  const deleted = await db.transaction('rw', domainTables(), async () => {
+  const deleted = await db.transaction('rw', [...domainTables(), db.moodboardAssets, db.moodboardBackupAssets], async () => {
     if (!await db.projects.get(id)) throw new Error('Proyek tidak ditemukan.');
     const chapters = await db.chapters.where('projectId').equals(id).primaryKeys() as number[];
     const maps = await db.maps.where('projectId').equals(id).primaryKeys() as number[];

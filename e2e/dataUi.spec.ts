@@ -739,8 +739,13 @@ test('Codex keeps the detail header visible while a long entry scrolls on deskto
     await expect(heading).toBeInViewport({ ratio: 1 });
     await close.click({ trial: true });
     const bounds = await dialog.boundingBox();
-    expect(bounds!.y).toBeGreaterThanOrEqual(10);
-    expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(490);
+    if (width === 1280) {
+      expect(bounds!.y).toBeGreaterThanOrEqual(10);
+      expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(490);
+    } else {
+      expect(bounds!.y).toBeCloseTo(0);
+      expect(bounds!.height).toBeCloseTo(500);
+    }
     await expect(body.getByText('Nama negeri 24', { exact: true })).toBeVisible();
     await expect(body.getByText('#catatan-24', { exact: true })).toBeVisible();
 

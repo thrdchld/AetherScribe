@@ -1,10 +1,12 @@
 import { db } from '@/src/db';
-import { BACKUP_TABLES, PROJECT_IMPORT_TABLES, TABLE_CATALOG } from '@/src/lib/tableCatalog';
+import { BACKUP_TABLES, TABLE_CATALOG } from '@/src/lib/tableCatalog';
 import { flushActiveEditor } from '@/src/features/editor/editorBridge';
 import { detachWorkshopEntry, parseWorkshopEntryKey } from '@/src/lib/workshopReference';
 import { chapterFromRecord } from '@/src/lib/chapterRecord';
 import type { ChapterExportRecord } from '@/src/lib/chapterContracts';
 import type { ChatSession, CodexCoverImage } from '@/src/types';
+import type { MoodboardBundle } from '@/src/lib/moodboard';
+import { resolveMoodboardAssets } from './moodboardOperations';
 
 type BackupSnapshot = Record<string, any[]> & { chapters: ChapterExportRecord[]; codexCovers: CodexCoverImage[] };
 
@@ -27,10 +29,10 @@ async function preserveLegacyWorkshopMessages(data: Record<string, any[]>, proje
 }
 
 /** Hanya operasi IndexedDB di transaksi; Blob dibaca sebagai Blob, belum diserialisasi. */
-export async function readBackupSnapshot(projectId?: number): Promise<BackupSnapshot> {
+export async function readBackupSnapshot(projectId?: number): Promise<{ rows: BackupSnapshot; moodboard?: MoodboardBundle }> {
   await flushActiveEditor();
-  const tables = projectId === undefined ? BACKUP_TABLES : PROJECT_IMPORT_TABLES;
-  return db.transaction('r', tables.map(name => db[name]), async () => {
+  const tables = projectId === undefined ? BACKUP_TABLES : BACKUP_TABLES.filter(name => TABLE_CATALOG[name].projectImport === 'remap');
+  return db.transaction('r', [...tables.map(name => db[name]), db.moodboardImages, db.moodboardAssets], async () => {
     const data = {} as BackupSnapshot;
     for (const name of tables) {
       const table = db[name];
@@ -50,6 +52,7 @@ export async function readBackupSnapshot(projectId?: number): Promise<BackupSnap
     }
     if (projectId !== undefined && !data.projects.length) throw new Error('Proyek tidak ditemukan.');
     await preserveLegacyWorkshopMessages(data, projectId);
-    return data;
+    const images = await (projectId === undefined ? db.moodboardImages.toArray() : db.moodboardImages.where('projectId').equals(projectId).toArray());
+    return { rows: data, ...(images.length ? { moodboard: await resolveMoodboardAssets(images) } : {}) };
   });
 }

@@ -8,7 +8,7 @@ import type { ChapterRecord } from '@/src/lib/chapterRecord';
 import Dexie, { Table } from 'dexie';
 import { Chapter, Project, CodexEntry, StoryBibleRule, AIAction, Snapshot, TimelineEvent, Relationship, AppError, BackupRecord, ChatSession, VectorEmbedding, AIUsageLog, CustomCategory, SceneEmbedding, PlotPromise, GlossaryEntry, AtlasMap, MapMarker, ContinuityTriage } from '@/src/types';
 import { flushActiveEditor } from '@/src/features/editor/editorBridge';
-import type { CodexCoverImage, NovelNote } from '@/src/types';
+import type { CodexCoverImage, MoodboardAsset, MoodboardBackupAsset, MoodboardImage, NovelNote } from '@/src/types';
 
 export class AetherScribeDB extends Dexie {
   projects!: Table<Project>;
@@ -16,6 +16,9 @@ export class AetherScribeDB extends Dexie {
   chapters!: Table<ChapterRecord, number, Chapter>;
   codex!: Table<CodexEntry>;
   codexCovers!: Table<CodexCoverImage, number>;
+  moodboardImages!: Table<MoodboardImage, number, Omit<MoodboardImage, 'id'> & { id?: number }>;
+  moodboardAssets!: Table<MoodboardAsset, string>;
+  moodboardBackupAssets!: Table<MoodboardBackupAsset, [number, string]>;
   bible!: Table<StoryBibleRule>;
   aiActions!: Table<AIAction>;
   snapshots!: Table<Snapshot>;
@@ -250,6 +253,12 @@ export class AetherScribeDB extends Dexie {
     this.version(38).stores({ mapMarkers: STORES_V32.mapMarkers });
 
     this.version(39).stores({ novelNotes: '++id, projectId' });
+
+    this.version(40).stores({
+      moodboardImages: '++id, projectId, codexId, &[codexId+position], imageHash, thumbnailHash',
+      moodboardAssets: 'hash',
+      moodboardBackupAssets: '[backupId+hash], backupId, hash',
+    });
 
     this.chapters.hook('creating', (_key, chapter) => {
       chapter.listMetadata = chapterListKey(chapter);

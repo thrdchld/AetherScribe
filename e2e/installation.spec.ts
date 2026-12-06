@@ -27,7 +27,7 @@ test('L02 empty database bootstraps exactly one usable project and survives edit
   const editor = page.locator('.tiptap[contenteditable="true"]');
   await expect(editor).toBeVisible();
   const initial = await records(page);
-  expect(initial.version).toBe(39);
+  expect(initial.version).toBe(40);
   expect(initial.projects).toHaveLength(1);
   expect(initial.chapters).toHaveLength(1);
   expect(initial.bible).toHaveLength(1);
@@ -120,7 +120,7 @@ for (const version of [17, 33, 34] as const) {
     const editor = page.locator('.tiptap[contenteditable="true"]');
     await expect(editor).toHaveText('Legacy manuscript survives');
     const migrated = await records(page);
-    expect(migrated.version).toBe(39);
+    expect(migrated.version).toBe(40);
     expect(migrated.projects).toHaveLength(1);
     expect(migrated.projects[0]).toMatchObject({ id: 7, name: 'Legacy L02' });
     expect(migrated.chapters).toHaveLength(1);
@@ -160,7 +160,7 @@ test('DB06 abort rolls back v17 upgrade and preserves the manuscript for retry',
   await page.goto('/');
   await expect(page.locator('.tiptap[contenteditable="true"]')).toHaveText('Legacy manuscript survives');
   const retried = await records(page);
-  expect(retried.version).toBe(39);
+  expect(retried.version).toBe(40);
   expect(retried.chapters.map(chapter => chapter.listMetadata)).toEqual([
     [0, 'Legacy chapter', 'outline', 3, 1],
     [1, 'Legacy second chapter', 'draft', 2, 2],

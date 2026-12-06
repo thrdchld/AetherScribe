@@ -1,6 +1,6 @@
 # Dokumentasi Database — AetherScribe
 
-> **Penyimpanan Primer:** Browser IndexedDB via **Dexie.js** (`AetherScribeDB`, versi skema saat ini: **v39** di `src/db.ts`).
+> **Penyimpanan Primer:** Browser IndexedDB via **Dexie.js** (`AetherScribeDB`, versi skema saat ini: **v40** di `src/db.ts`).
 > Aplikasi tidak menggunakan database SQL server. Seluruh data tersimpan secara lokal di browser pengguna.
 
 ---
@@ -142,6 +142,22 @@ format v12 menyimpan catatan, dan impor proyek memetakan ulang setiap tautan bab
   entri atau proyek membersihkan gambar terkait. Backup penuh membawa kedua
   varian. Impor novel memetakan `codexId` ke entri salinan.
 - **Skema:** Ditambahkan pada v35. Tabel awal kosong untuk entri yang sudah ada.
+
+### Moodboard Codex
+
+Dexie v40 menambahkan tiga tabel yang awalnya kosong.
+
+| Tabel | Data dan indeks |
+| --- | --- |
+| `moodboardImages` | Proyek, entri, urutan, keterangan, dan hash kedua varian. Indeks unik `[codexId+position]` menjaga urutan per entri. Indeks proyek membantu ekspor. Indeks hash membantu pembersihan aset. |
+| `moodboardAssets` | Blob WebP dengan kunci SHA-256. Gambar besar dan thumbnail diambil dengan kunci masing-masing. Galeri dan snapshot dapat merujuk Blob yang sama. |
+| `moodboardBackupAssets` | Kunci `[backupId+hash]` menautkan aset ke snapshot internal. Indeks `backupId` dan `hash` membantu retensi dan pembersihan. |
+
+Tambah dan ganti gambar mengubah Blob dan metadata dalam satu transaksi.
+Pembuatan entri dengan gambar memakai transaksi yang sama untuk entri,
+sampul, dan referensi. Penghapusan gambar, entri, atau proyek melepas
+metadata galeri. Blob tetap tersedia selama dirujuk oleh galeri lain atau
+snapshot yang dipertahankan.
 
 ---
 
@@ -525,7 +541,7 @@ di proyek yang sama. Pemeriksaan dan penulisan berbagi transaksi IndexedDB.
 | --- | --- | --- |
 | Proyek | Record milik proyek, termasuk snapshot yang babnya teridentifikasi | Tautan lama dari proyek lain ke bab, Codex, dan peta yang ikut terhapus |
 | Bab | Snapshot dan embedding adegan | Tautan bab pada timeline, sesi AI, janji plot, dan riwayat detail Codex. Teks catatan Codex dan judul bab lama dipertahankan |
-| Entri Codex | Relasi dengan ujung pada entri tersebut, embedding entri, sampul, dan thumbnail | Peserta timeline, penanda, janji plot, dan target lokakarya. Percakapan lokakarya yang masih ada menjadi sesi Studio |
+| Entri Codex | Relasi dengan ujung pada entri tersebut, embedding entri, sampul, thumbnail, dan metadata Moodboard | Peserta timeline, penanda, janji plot, dan target lokakarya. Percakapan lokakarya yang masih ada menjadi sesi Studio |
 | Peta | Penanda yang memakai peta tersebut sebagai induk | Portal dari penanda yang masih ada |
 | Kategori Codex kustom | Definisi kategori | Entri dengan slug itu di proyek yang sama pindah ke kategori `other`. Field dan deskripsi entri dipertahankan |
 
@@ -554,6 +570,7 @@ proyek. Tes mencocokkan katalog dengan tabel Dexie dan memeriksa indeks
 | Tabel data utama, termasuk `novelNotes` | Masuk ekspor. Impor menetapkan ID baru dan memetakan ulang relasi. | Diganti saat pemulihan. Record proyek dihapus sesuai aturan relasi. |
 | `maps` | File dan Drive memuat gambar lengkap. Cadangan otomatis internal menyimpan referensi hash. | Blob disiapkan sebelum transaksi pemulihan. Penghapusan peta menangani penanda dan portal. |
 | `codexCovers` | File dan Drive memuat sampul dan thumbnail. Cadangan otomatis internal menyimpan referensi hash. | Pasangan gambar dipulihkan dalam transaksi yang sama dengan entri. Impor novel memetakan `codexId`. |
+| `moodboardImages`, `moodboardAssets`, `moodboardBackupAssets` | Arsip biner membawa metadata dan WebP. Impor memetakan ID entri dan proyek. | Metadata diganti saat pemulihan. Blob yang masih dirujuk galeri atau snapshot dipertahankan. Tautan snapshot hanya berlaku di workspace asal. |
 | `embeddings`, `sceneEmbeddings` | Dikecualikan dan dibangun ulang sesuai kebutuhan. | Dibersihkan saat pemulihan atau bersama proyek pemilik. |
 | `backups`, `errors`, `aiUsageLogs` | Dikecualikan dari ekspor dan impor. | Riwayat lokal dipertahankan saat pemulihan dan penghapusan proyek. |
 

@@ -11,6 +11,7 @@ import { invalidateContextCache } from '@/src/services/contextEngine';
 import { useCodexCategories } from '@/src/features/codex/hooks/useCodexCategories';
 import { useToast } from '@/src/hooks/useToast';
 import type { CodexCoverPair } from '@/src/lib/codexCoverLimits';
+import type { MoodboardDraft } from '@/src/lib/moodboard';
 import { readCurrentDetail, readDetailHistory, type DetailChapterIndex } from '@/src/lib/codexDetails';
 import { resolveFieldValues } from '@/src/lib/codexFields';
 
@@ -164,7 +165,7 @@ export function useCodexPanel(projectId: number, detailChapters: DetailChapterIn
     }, 100);
   };
 
-  const handleSaveEntry = async (data: Partial<CodexEntry>, cover?: CodexCoverPair | null) => {
+  const handleSaveEntry = async (data: Partial<CodexEntry>, cover?: CodexCoverPair | null, images?: MoodboardDraft[]) => {
     if (!data.name) return;
     
     // Lapis "Kebenaran Tersembunyi" (#1): flag rahasia penulis dari form harus ikut
@@ -207,7 +208,7 @@ export function useCodexPanel(projectId: number, detailChapters: DetailChapterIn
         factionTag: data.factionTag?.trim() || undefined,
         customFields: data.customFields || [],
         details: data.details,
-      } as CodexEntry, cover);
+      } as CodexEntry, cover, images);
     }
     
     setIsAdding(false);
