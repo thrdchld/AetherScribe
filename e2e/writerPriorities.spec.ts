@@ -696,6 +696,40 @@ test('nilai templat Codex bertahan saat disunting dan dipindah kategori', async 
   await expect(form.getByRole('textbox', { name: 'Asal', exact: true })).toHaveValue('Pelabuhan Baru');
 });
 
+test('ide nama Codex mengisi draf dan pilihan baru bisa dibatalkan', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('aether_view_mode', 'codex'));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Buat entri manual' }).click();
+  const form = page.locator('[data-codex-form]');
+  const name = form.getByLabel('Nama Entri');
+  const open = form.getByRole('button', { name: 'Cari ide nama' });
+  const choices = form.getByRole('group', { name: 'Pilihan nama' }).getByRole('button');
+  await name.fill('Nama sementara');
+  await open.click();
+  await expect(form.getByRole('button', { name: 'Lembut' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(choices).toHaveCount(6);
+  await form.getByRole('button', { name: 'Keras' }).click();
+  const firstBatch = await choices.allTextContents();
+  await form.getByRole('button', { name: 'Cari lagi' }).click();
+  await expect(choices).not.toHaveText(firstBatch);
+  await expect(form.getByRole('button', { name: 'Keras' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(name).toHaveValue('Nama sementara');
+  const selected = await choices.first().innerText();
+  await choices.first().click();
+  await expect(name).toHaveValue(selected);
+  const edited = selected + ' Arin';
+  await name.fill(edited);
+  await form.getByPlaceholder(/Deskripsikan sejarah/).fill('Pelaut dari kepulauan.');
+  await form.getByRole('button', { name: 'Buat Entri', exact: true }).click();
+  await page.reload();
+  const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: edited, exact: true }) });
+  await card.getByTitle('Ubah Entri', { exact: true }).click();
+  await open.click();
+  await choices.first().click();
+  await form.getByRole('button', { name: 'Batal', exact: true }).click();
+  await expect(card).toBeVisible();
+});
+
 test('form Codex mempertahankan koma dan spasi saat mengetik alias dan tag', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('aether_view_mode', 'codex'));
   await page.goto('/');

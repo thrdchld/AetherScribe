@@ -276,22 +276,14 @@ export const FEATURES: Feature[] = [
   },
   {
     id: 'name-forge', group: 'world', Icon: Wand2, color: 'indigo', view: 'codex', openLabel: 'Buka Kamus Data',
-    title: 'Bengkel Nama (generator & glos)',
-    where: 'Detail entri Codex → ikon dadu',
-    what: 'Hasilkan nama NPC/tempat yang konsisten dengan "palet bunyi" sebuah faksi/ras, dan uraikan makna nama majemuk. Deterministik & nol token.',
+    title: 'Cari ide nama',
+    where: 'Formulir Codex, di bawah Nama Entri',
+    what: 'Coba nama untuk tokoh, tempat, atau entri lain dengan merangkai bunyi secara lokal.',
     steps: [
-      'Buka sebuah entri (mis. sebuah ras/faksi) → klik ikon dadu untuk membuka Bengkel Nama.',
-      'Langkah 1 — pilih satu preset ("Mengalir" untuk nama halus, "Keras" untuk nama kasar, "Majemuk" untuk nama bermakna). Ini sudah cukup; tak perlu menyentuh kolom lain.',
-      'Langkah 3 — klik "Fonetik" untuk nama dari bunyi (atau "Majemuk" bila preset punya leksikon morfem). Klik sebuah nama untuk menyalin, atau tombol "+ alias" agar nama itu langsung jadi alias entri ini.',
-      'Ingin menyetel sendiri? Buka "2 · Atur bunyi (lanjutan)" untuk mengubah bunyi awal/vokal/akhir & pola suku kata. Kotak "Urai" menguraikan sebuah nama lama ke akar-akarnya.',
+      'Saat membuat atau mengubah entri, klik Cari ide nama.',
+      'Pilih Lembut atau Keras untuk mencoba gaya bunyi. Klik Cari lagi untuk melihat pilihan lain.',
+      'Klik nama untuk mengisi formulir. Anda bisa menyuntingnya sebelum menyimpan entri.',
     ],
-    detail: [
-      'Alur ringkas: (1) pilih preset → (3) klik Fonetik → salin atau "+ alias". Bagian "lanjutan" (langkah 2) opsional — hanya bila ingin meracik bunyi sendiri.',
-      'Istilah bunyi: "bunyi awal" (onset) = konsonan pembuka, "vokal" (nukleus) = inti suku kata, "bunyi akhir" (coda) = konsonan penutup. Pola "CVC" berarti konsonan-vokal-konsonan (mis. "kan").',
-      'Nama Majemuk butuh "leksikon morfem" (daftar "akar = makna"). Merangkai dua akar jadi nama bermakna, mis. batu+laut → "Kelmar".',
-      'Palet tersimpan pada entri itu (field namePalette) dan ikut backup/impor — tidak dikirim ke AI. Tombol "+ alias" langsung menulis ke daftar alias entri (dipakai untuk pelacakan konteks/kontinuitas).',
-    ],
-    tip: 'Cukup pilih preset lalu klik Fonetik — abaikan kolom lanjutan sampai perlu. Nama yang sreg? Klik "+ alias" agar langsung tercatat, tak sekadar tersalin. "Urai" berguna mengecek makna nama lama.',
   },
   {
     id: 'glossary', group: 'world', Icon: Library, color: 'teal', view: 'glossary', openLabel: 'Buka Glosarium',

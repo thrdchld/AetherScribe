@@ -206,7 +206,7 @@ fokus ke kursor atau seleksi editor aktif.
   entri `hidden`. Konsistensi dan konteks AI memakai data lengkap sesuai
   kebijakan provider. Ekspor Markdown menyaring `hidden` secara default
   dan selalu mengecualikan `secret`.
-- Nama dari Bengkel Nama dapat ditambahkan sebagai alias. `namePalette`,
+- `namePalette`,
   `worldStatus`, dan `todo` adalah metadata alur kerja yang ikut
   cadangan. Saran kelengkapan dihitung saat dibaca dan tidak dipersist.
 - Kembangkan derivasi graf di `loreGraph.ts` dan jalankan graf visual
@@ -266,12 +266,11 @@ selama peninjauan dan berakhir saat ditutup atau saat meninggalkan panel.
 
 Dari detail rahasia Codex, penulis dapat meminta AI menyarankan petunjuk pertama atau berikutnya berdasarkan seluruh janji yang menunjuk rahasia itu. Bab penanaman mengikuti urutan baca. Pilihan membuka formulir yang bisa disunting, dan Catat menyimpan kait ke rahasia.
 
-## Bengkel Nama (Name Forge)
-- **Deskripsi:** Generator nama karakter dan faksi berbasis fonotaktik (konsonan/vokal) dan morfem leksikal kustom per kelompok faksi.
-- **File terkait:** `src/features/codex/components/NameForgeModal.tsx`, `src/lib/nameForge.ts`
-- **Tabel DB:** `codex` (`namePalette`)
-- **Endpoint:** Tidak ada (lokal)
-- **Catatan:** Logika peracikan nama sepenuhnya deterministik di `nameForge.ts` (+13 tes) tanpa membutuhkan panggilan API LLM.
+## Cari ide nama
+
+Saat membuat atau mengubah entri Codex, **Cari ide nama** menampilkan enam pilihan lokal dengan gaya awal **Lembut**. Memilih **Keras** mengganti gaya, sementara **Cari lagi** mengacak pilihan dalam gaya aktif. Memilih nama mengisi draf. Penulis dapat mengeditnya sebelum menyimpan entri.
+
+Komponen `NameIdeas.tsx` memakai generator bunyi di `src/lib/nameForge.ts`. Entri lama dengan `namePalette` tetap dapat membuka palet tersimpan dari detail entri.
 
 ---
 

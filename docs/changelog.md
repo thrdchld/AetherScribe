@@ -6,6 +6,8 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-12-05
 
+- Formulir Codex menyediakan **Cari ide nama** dengan gaya **Lembut** dan **Keras**. Nama pilihan dapat disunting sebelum disimpan. Palet lama tetap dapat dibuka dari detail entri.
+
 - Cuplikan Nova Codex mempertahankan tanda baca di sekitar teks miring dan tebal. **Sorot di editor** juga dapat mencocokkan cuplikan lama dengan spasi tambahan pada batas format.
 - Percakapan Nova Editor dari bab yang dihapus tetap tersedia di **Riwayat → Semua bab** sebagai arsip berlabel **Bab dihapus**.
 - Nova melindungi percakapan yang dibuka dari dua tab. Tab kedua mempertahankan pesan yang belum terkirim, dan transaksi penyimpanan menolak balasan yang memakai versi riwayat lama.

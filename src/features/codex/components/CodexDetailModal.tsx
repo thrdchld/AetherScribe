@@ -288,13 +288,13 @@ export function CodexDetailModal({
             >
               <Crosshair size={20} />
             </button>
-            <button
+            {entry.namePalette && <button
               onClick={() => setShowForge(true)}
               className="p-2 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/50 rounded-xl transition-all"
               title="Bengkel Nama — generator & glos nama (palet fonotaktik)"
             >
               <Dices size={20} />
-            </button>
+            </button>}
             <button
               onClick={() => { onClose(); management.onEdit(entry); }}
               className="p-2 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/50 rounded-xl transition-all"

@@ -13,6 +13,7 @@ import { WORLD_STATUSES, STATUS_LABEL, suggestStatus } from '@/src/lib/worldComp
 import { WORLD_STATUS_META } from '@/src/features/codex/components/WorldStatusBadge';
 import { useProject } from '@/src/contexts/ProjectContext';
 import { formatDate, daysInMonth } from '@/src/lib/worldCalendar';
+import { NameIdeas } from '@/src/features/codex/components/NameIdeas';
 import { CodexDetailsEditor } from '@/src/features/codex/components/CodexDetailsEditor';
 import type { DetailChapterIndex } from '@/src/lib/codexDetails';
 import { CODEX_COVER_TYPES, type CodexCoverPair } from '@/src/lib/codexCoverLimits';
@@ -329,14 +330,16 @@ export function CodexForm({ initialData, editingId, bibleRules, existingEntries 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="md:col-span-1 space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Nama Entri *</label>
+              <label htmlFor="codex-entry-name" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Nama Entri *</label>
               <input 
+                id="codex-entry-name"
                 autoFocus
                 className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-shadow dark:text-slate-100"
                 placeholder="misal: Kota Angin"
                 value={formData.name}
                 onChange={e => setFormData({...formData, name: e.target.value})}
               />
+              <NameIdeas onChoose={name => setFormData(prev => ({ ...prev, name }))} />
               {isDuplicateName && (
                 <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-500">
                   <AlertTriangle size={12} className="shrink-0" />
