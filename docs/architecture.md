@@ -466,7 +466,10 @@ per modul; dedup rewrite tetap di facade. Kontrak publik dan kebijakan privasi t
 
 AtlasPanel tetap menjadi orchestrator data, navigasi/deep-link dan modal.
 `useAtlasSelection` memiliki state peta/penanda, mode gambar/edit dan reset edit
-saat seleksi berubah. `useAtlasFilters` memiliki filter jenis/kategori/faksi,
+saat seleksi berubah. Tombol **Pin**, **Area**, dan **Rute** memanggil
+`toggleDrawingTool` untuk mengaktifkan alat yang dipilih atau membatalkan alat
+yang aktif, melepas pilihan penanda, mengakhiri edit bentuk, dan kembali ke
+daftar penanda. `useAtlasFilters` memiliki filter jenis/kategori/faksi,
 lookup Codex serta daftar penanda terlihat tanpa mengubah data sumber.
 `AtlasControls` memiliki thumbnail (termasuk cleanup URL Blob) dan kontrol filter.
 `useAtlas` mempertahankan live-query dan membentuk operasi stabil per proyek

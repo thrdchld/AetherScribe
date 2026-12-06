@@ -6,6 +6,8 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-12-06
 
+- Atlas memusatkan aturan pemilihan alat gambar Pin, Area, dan Rute di `useAtlasSelection` dan menambahkan uji Chromium untuk perpindahan dari edit penanda ke mode gambar.
+
 - Panduan database menyelaraskan ringkasan skema Dexie v40, indeks bab dan adegan, serta kebijakan penghapusan dan pencadangan aset.
 
 - Penghapusan snapshot, hubungan dari detail Codex, deklarasi hubungan faksi, dan penanda Atlas kini meminta konfirmasi.

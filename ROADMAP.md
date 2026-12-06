@@ -6,6 +6,7 @@ Belum ada paket implementasi berikutnya yang dijadwalkan.
 
 ## Pekerjaan selesai
 
+- [Pemisahan aturan pemilihan alat gambar Atlas](docs/reports/audits/2026-12-06-atlas-alat-gambar.md) selesai pada 6 Desember 2026.
 - [Moodboard Codex](docs/archive/2026-12-06-moodboard-codex-selesai.md) selesai pada 6 Desember 2026.
 - [Riwayat hingga 5 Desember 2026](docs/archive/2026-12-05-roadmap-selesai.md) mencakup Nova, Lokakarya Codex, dan penutupan audit 30 November.
 
@@ -50,7 +51,7 @@ Daftar ini berisi pengingat. Setiap pekerjaan baru perlu ditinjau saat kondisi d
 | [DB10 — Pembuktian migrasi](docs/archive/2026-11-18-database-improvement-plan.md#db10--pembuktian-migrasi-bersyarat) | Target migrasi sudah dipilih. |
 | Migrasi data bertahap | Jika pembaruan aplikasi harus mengubah banyak data lama, misalnya ribuan bab, proses sedikit demi sedikit agar penggunaan memori tetap rendah. |
 | Font PDF untuk aksara non-Latin | Jika aksara tertentu, misalnya huruf Jepang, muncul sebagai kotak kosong di PDF karena font belum mendukungnya, tambahkan font yang sesuai dan uji hasil ekspornya. |
-| Pemisahan kode Atlas lanjutan | Jika tombol atau jendela edit peta sulit diubah karena kodenya bercampur dengan fungsi lain, pisahkan bagian yang terdampak. Contohnya saat mengubah tombol gambar rute ikut memengaruhi pemilihan lokasi. |
+| Pemisahan bagian Atlas lainnya | Tinjau menu atau jendela edit tertentu saat perubahan di bagian itu sulit dilakukan karena kodenya bercampur dengan fungsi lain. |
 | Optimasi backup lanjutan | Jika pengukuran menunjukkan pencadangan lambat saat mengumpulkan naskah atau gambar, memakai terlalu banyak memori, atau terganggu saat beberapa tab terbuka, perbaiki bagian yang bermasalah. |
 | [Tinjau kembali referensi lintas novel](docs/reports/audits/2026-11-29-referensi-codex-novel-lain.md#kapan-pengembangan-layak-dibuka-kembali) | Penulis berulang kali menyalin fakta, perlu mencari kutipan di naskah sumber, atau mengoreksi fakta yang sama di beberapa buku. Pilih tindak lanjut sesuai kendala yang muncul. |
 

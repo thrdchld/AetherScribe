@@ -66,7 +66,11 @@ export function AtlasPanel({ projectId }: AtlasPanelProps) {
 
   const chapters = useProjectChapters(projectId, 'manuscript');
 
-  const { selectedMapId, setSelectedMapId, drawMode, setDrawMode, selectedMarkerId, setSelectedMarkerId, editingGeometry, setEditingGeometry, draftCount, setDraftCount, sidebarView, setSidebarView } = useAtlasSelection();
+  const {
+    selectedMapId, setSelectedMapId, drawMode, setDrawMode, toggleDrawingTool,
+    selectedMarkerId, setSelectedMarkerId, editingGeometry, setEditingGeometry,
+    draftCount, setDraftCount, sidebarView, setSidebarView,
+  } = useAtlasSelection();
   const {
     maps, markers, mapsLoading, createMap, renameMap, setMapImage, deleteMap, addMarker, updateMarker,
     editRoutePoint, editAreaPoint, setImportantLocation, deleteMarker,
@@ -725,12 +729,7 @@ export function AtlasPanel({ projectId }: AtlasPanelProps) {
         {KIND_BTN.map(({ kind, icon: Icon, label }) => (
           <button
             key={kind}
-            onClick={() => {
-              setDrawMode(drawMode === kind ? null : kind);
-              setSelectedMarkerId(undefined);
-              setEditingGeometry(false);
-              setSidebarView('list');
-            }}
+            onClick={() => toggleDrawingTool(kind)}
             className={cn('inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm border',
               drawMode === kind
                 ? 'bg-indigo-600 text-white border-indigo-600'

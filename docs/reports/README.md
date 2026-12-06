@@ -8,6 +8,7 @@ Gunakan [referensi aplikasi](../README.md) untuk perilaku saat ini dan
 
 | Periode | Laporan |
 | --- | --- |
+| Alat gambar Atlas 6 Desember 2026 | [Verifikasi perpindahan alat dan seleksi penanda](audits/2026-12-06-atlas-alat-gambar.md) |
 | Moodboard Codex 6 Desember 2026 | [Uji kapasitas IndexedDB, cadangan, dan kuota](audits/2026-12-06-moodboard-codex.md) |
 | Roadmap 5 Desember 2026 | [Verifikasi terbuka, CI, dan uji proyek](audits/2026-12-05-verifikasi-roadmap.md) |
 | Nova 5 Desember 2026 | [Penyimpanan beberapa percakapan](audits/2026-12-05-nova-penyimpanan-percakapan.md) |

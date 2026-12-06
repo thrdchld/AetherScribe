@@ -151,6 +151,42 @@ test('Atlas separates selection from centering and releases it from the map, sid
   expect(canvasBox.x + canvasBox.width).toBeLessThanOrEqual(detailBox.x + 1);
 });
 
+test('Atlas drawing tools clear marker editing, toggle off, and switch modes', async ({ page }) => {
+  await seedMaps(page);
+  const canvas = page.locator('.leaflet-container');
+  const pin = canvas.locator('.atlas-beacon-pin');
+  const highlight = canvas.locator('.atlas-selected-pin-marker');
+  const vertices = canvas.locator('.atlas-vertex');
+  const detail = page.getByRole('complementary', { name: 'Detail penanda Atlas' });
+  const route = page.getByRole('button', { name: 'Rute', exact: true }).first();
+
+  await pin.click();
+  await expect(highlight).toBeVisible();
+  await detail.getByRole('button', { name: 'Ubah posisi/bentuk' }).click();
+  await expect(vertices).toBeVisible();
+
+  await route.click();
+  await expect(page.getByLabel('Bentuk rute')).toBeVisible();
+  await expect(highlight).toHaveCount(0);
+  await expect(vertices).toHaveCount(0);
+  await expect(detail).toHaveCount(0);
+  await expect(page.getByRole('complementary').getByText('Katalog Wilayah')).toBeVisible();
+
+  await route.click();
+  await expect(page.getByLabel('Bentuk rute')).toHaveCount(0);
+  await expect(page.getByText(/Klik menambah titik/)).toHaveCount(0);
+  await expect(highlight).toHaveCount(0);
+  await pin.click();
+  await expect(detail.getByRole('button', { name: 'Ubah posisi/bentuk' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Pin', exact: true }).first().click();
+  const pinInstruction = page.getByText('Klik di peta untuk menaruh pin.', { exact: true });
+  await expect(pinInstruction).toBeVisible();
+  await page.getByRole('button', { name: 'Area', exact: true }).first().click();
+  await expect(pinInstruction).toHaveCount(0);
+  await expect(page.getByLabel('Bentuk batas')).toBeVisible();
+});
+
 test('area previews a closed boundary, marks crossings, and keeps selected corners sharp', async ({ page }) => {
   await seedMaps(page);
   await page.evaluate(async () => {

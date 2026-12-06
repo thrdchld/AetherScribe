@@ -14,5 +14,26 @@ export function useAtlasSelection() {
     setEditingGeometry(false);
   }, [selectedMarkerId]);
 
-  return { selectedMapId, setSelectedMapId, drawMode, setDrawMode, selectedMarkerId, setSelectedMarkerId, editingGeometry, setEditingGeometry, draftCount, setDraftCount, sidebarView, setSidebarView };
+  function toggleDrawingTool(tool: Exclude<DrawMode, 'scale' | null>) {
+    setDrawMode(current => current === tool ? null : tool);
+    setSelectedMarkerId(undefined);
+    setEditingGeometry(false);
+    setSidebarView('list');
+  }
+
+  return {
+    selectedMapId,
+    setSelectedMapId,
+    drawMode,
+    setDrawMode,
+    toggleDrawingTool,
+    selectedMarkerId,
+    setSelectedMarkerId,
+    editingGeometry,
+    setEditingGeometry,
+    draftCount,
+    setDraftCount,
+    sidebarView,
+    setSidebarView,
+  };
 }
