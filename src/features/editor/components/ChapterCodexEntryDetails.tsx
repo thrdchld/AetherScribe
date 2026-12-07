@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { CodexFactionLinks } from '@/src/features/codex/components/CodexFactionLinks';
+import { factionTagSet, ordinaryCodexTags } from '@/src/lib/factions';
 import { CategoryIcon } from '@/src/features/codex/components/CategoryIcon';
 import { CodexChapterScope } from '@/src/features/codex/components/CodexChapterScope';
 import { useCodexCover, useCoverUrl } from '@/src/features/codex/hooks/useCodexCover';
@@ -8,12 +10,15 @@ import { hasChapterDetailHistory, indexDetailChapters, readCurrentDetail, readDe
 import { resolveFieldValues } from '@/src/lib/codexFields';
 import type { CodexEntry } from '@/src/types';
 
-export function ChapterCodexEntryDetails({ entry, categories, chapterId }: {
+export function ChapterCodexEntryDetails({ entry, entries, categories, chapterId, referenceOnly }: {
   entry: CodexEntry;
+  entries: CodexEntry[];
   categories: CategoryDef[];
   chapterId?: number;
+  referenceOnly?: boolean;
 }) {
   const thumbnail = useCoverUrl(useCodexCover(entry.id, 'thumbnail'));
+  const tags = ordinaryCodexTags(entry.tags ?? [], factionTagSet(entries));
   const chapters = useChapterList(entry.projectId);
   const chapterIndex = useMemo(() => indexDetailChapters(chapters ?? []), [chapters]);
   const [scope, setScope] = useState<number | undefined>(chapterId);
@@ -65,7 +70,8 @@ export function ChapterCodexEntryDetails({ entry, categories, chapterId }: {
           <p className="mt-2 whitespace-pre-wrap">{entry.secret}</p>
         </details>
       )}
-      {entry.tags?.length > 0 && <p className="text-xs text-slate-500 dark:text-slate-400">{entry.tags.map(tag => `#${tag}`).join(' ')}</p>}
+      <CodexFactionLinks entry={entry} entries={entries} referenceOnly={referenceOnly} />
+      {tags.length > 0 && <p className="text-xs text-slate-500 dark:text-slate-400">{tags.map(tag => `#${tag}`).join(' ')}</p>}
     </div>
   );
 }

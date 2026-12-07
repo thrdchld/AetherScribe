@@ -127,13 +127,7 @@ export function TerritoryListSidebar({
           const name = getDisplayName(m, entry).toLowerCase();
           const note = (m.note || '').toLowerCase();
           const category = entry ? getCategoryLabel(entry.category, categories).toLowerCase() : '';
-          const faction = (entry?.factionTag || '').toLowerCase();
-
-          const matches =
-            name.includes(q) ||
-            note.includes(q) ||
-            category.includes(q) ||
-            faction.includes(q);
+          const matches = name.includes(q) || note.includes(q) || category.includes(q);
           if (!matches) return false;
         }
 
@@ -654,7 +648,6 @@ function MarkerListItemCard({
         {/* Sub-label: Kategori Codex / Jenis */}
         <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate mt-0.5">
           {categoryLabel ? `${categoryLabel}` : Meta.label}
-          {entry?.factionTag && ` · ${entry.factionTag}`}
         </p>
 
         {/* Badges Baris Bawah */}

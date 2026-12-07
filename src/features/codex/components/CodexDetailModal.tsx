@@ -2,8 +2,10 @@ import { useDeleteConfirmation } from '@/src/hooks/useDeleteConfirmation';
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
-import { Tag, Link2, X, Edit2, Trash2, FlaskConical, ScanText, Crosshair, EyeOff, Dices, Quote, CornerDownRight, ListChecks, MapPin, Map as MapIcon, CalendarDays, Maximize2, Minimize2 } from 'lucide-react';
+import { ArrowLeft, Tag, Link2, X, Edit2, Trash2, FlaskConical, ScanText, Crosshair, EyeOff, Dices, Quote, CornerDownRight, ListChecks, MapPin, Map as MapIcon, CalendarDays, Maximize2, Minimize2 } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { CodexFactionLinks } from './CodexFactionLinks';
+import { factionTagSet, ordinaryCodexTags } from '@/src/lib/factions';
 import { db } from '@/src/db';
 import { CodexEntry, Relationship, PlotPromise } from '@/src/types';
 import { buildLoreGraph, type LoreGraph } from '@/src/lib/loreGraph';
@@ -46,6 +48,8 @@ interface CodexDetailModalProps {
   openAppearances?: boolean;
   backlinks?: LoreGraph['backlinks'];
   onClose: () => void;
+  closeLabel?: string;
+  referenceOnly?: boolean;
   management?: {
     onEdit: (entry: CodexEntry) => void;
     onDelete: (id: number) => void;
@@ -67,6 +71,8 @@ export function CodexDetailModal({
   openAppearances = false,
   backlinks,
   onClose,
+  closeLabel,
+  referenceOnly,
   management,
   onOpenInCodex,
   onOpenEntry
@@ -122,7 +128,8 @@ export function CodexDetailModal({
     + details.reduce((length, { latest }) => length + latest.value.trim().length, 0);
   const hasDetailContent = detailCount > 0 || showClueIdeas;
   // Dua kolom memberi ruang ketika kedua sisi punya isi yang cukup untuk dibaca terpisah.
-  const identityCount = (entry.aliases?.length ?? 0) + (entry.tags?.length ?? 0);
+  const tags = ordinaryCodexTags(entry.tags ?? [], factionTagSet(entries ?? []));
+  const identityCount = (entry.aliases?.length ?? 0) + tags.length;
   const wideLayout = (description.length >= 240 || identityCount >= 8)
     && (detailCount >= 2 || detailLength >= 240);
   const inactivePanel = wideLayout ? 'aria-hidden:invisible' : 'aria-hidden:hidden';
@@ -344,11 +351,13 @@ export function CodexDetailModal({
               type="button"
               ref={closeRef}
               onClick={onClose}
-              className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-              aria-label="Tutup"
-              title="Tutup"
+              className="flex items-center gap-1 rounded-xl p-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              aria-label={closeLabel ?? 'Tutup'}
+              title={closeLabel ?? 'Tutup'}
             >
-              <X size={24} />
+              {closeLabel && <ArrowLeft size={16} className="sm:hidden" />}
+              {closeLabel && <span className="whitespace-nowrap sm:sr-only">{closeLabel}</span>}
+              <X size={24} className={closeLabel ? 'hidden sm:block' : undefined} />
             </button>
           </div>
         </header>
@@ -432,7 +441,10 @@ export function CodexDetailModal({
                   </div>
                 </div>
 
-                {((entry.aliases?.length ?? 0) > 0 || (entry.tags?.length ?? 0) > 0 || (entry.birthDate && project?.calendar)) && (
+                <CodexFactionLinks key={entry.id} entry={entries?.find(item => item.id === entry.id) ?? entry}
+                  entries={entries ?? []} manage={!!management} referenceOnly={referenceOnly}
+                  className={wideLayout ? 'lg:order-first lg:shrink-0' : undefined} />
+                {((entry.aliases?.length ?? 0) > 0 || tags.length > 0 || (entry.birthDate && project?.calendar)) && (
                   <div role="region" aria-label="Identitas entri" tabIndex={0} className="no-scrollbar space-y-3 lg:order-first lg:max-h-[min(10rem,25dvh)] lg:shrink-0 lg:overflow-y-auto">
                     {/* Aliases */}
                     {(entry.aliases?.length ?? 0) > 0 && (
@@ -449,9 +461,9 @@ export function CodexDetailModal({
                     )}
 
                     {/* Tags */}
-                    {(entry.tags?.length ?? 0) > 0 && (
+                    {tags.length > 0 && (
                       <div className="flex flex-wrap items-center gap-2">
-                        {entry.tags!.map(t => (
+                        {tags.map(t => (
                           <span key={t} className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 px-3 py-1 rounded-lg border border-indigo-100 dark:border-indigo-800/50">
                             #{t}
                           </span>

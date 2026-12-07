@@ -91,6 +91,7 @@ export function CodexPanel({ projectId }: CodexPanelProps) {
     filterCategory,
     setFilterCategory,
     filterTag,
+    factionTags,
     setFilterTag,
     sortBy,
     setSortBy,
@@ -375,6 +376,7 @@ export function CodexPanel({ projectId }: CodexPanelProps) {
                 detailChapters={detailChapters}
                 onEdit={startEditing}
                 factMatch={factMatches.get(entry)}
+                factionTags={factionTags}
                 onDelete={deleteEntry}
                 onSelect={setSelectedEntry}
               />

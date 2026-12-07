@@ -64,6 +64,9 @@ interface NavigationContextType {
   /** Pindah ke panel Codex lalu buka modal detail entri tertentu (mis. dari panel Kelengkapan). */
   openCodexEntry: (entryId: number) => Promise<boolean>;
   clearPendingCodexEntry: () => void;
+  pendingFactionId: number | undefined;
+  openFaction: (id: number) => Promise<boolean>;
+  clearPendingFaction: () => void;
   /** Target penanda & peta Atlas yang harus disorot setelah berpindah ke panel Atlas (deep-link). */
   pendingAtlasTarget: { mapId: number; markerId?: number } | null;
   /** Pindah ke panel Atlas lalu buka peta tertentu dan sorot penandanya jika ada. */
@@ -94,6 +97,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   const [pendingNovaConversation, setPendingNovaConversation] = useState<NovaConversationTarget | null>(null);
   const [pendingNovaExcerpt, setPendingNovaExcerpt] = useState<NovaExcerptTarget | null>(null);
   const [pendingCodexEntryId, setPendingCodexEntryId] = useState<number | null>(null);
+  const [factionTarget, setFactionTarget] = useState<{ projectId: number; id: number }>();
   const [pendingAtlasTarget, setPendingAtlasTarget] = useState<{ mapId: number; markerId?: number } | null>(null);
   const [workshopSelection, setWorkshopSelection] = useState<{ projectId: number; target: WorkshopTarget } | null>(null);
   const workshopTarget = workshopSelection?.projectId === projectId ? workshopSelection.target : null;
@@ -224,6 +228,16 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
 
   const clearPendingCodexEntry = useCallback(() => setPendingCodexEntryId(null), []);
 
+  const openFaction = useCallback((id: number) => {
+    if (projectId == null) return Promise.resolve(false);
+    return navigate(viewMode === 'write', () => {
+      setFactionTarget({ projectId, id });
+      setViewMode('factions');
+    });
+  }, [navigate, projectId, viewMode]);
+
+  const clearPendingFaction = useCallback(() => setFactionTarget(undefined), []);
+
   const openAtlasMarker = useCallback((mapId: number, markerId?: number) => {
     void navigate(viewMode === 'write', () => {
       setPendingAtlasTarget({ mapId, markerId });
@@ -325,6 +339,9 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
       pendingCodexEntryId,
       openCodexEntry,
       clearPendingCodexEntry,
+      pendingFactionId: factionTarget?.projectId === projectId ? factionTarget?.id : undefined,
+      openFaction,
+      clearPendingFaction,
       pendingAtlasTarget,
       openAtlasMarker,
       clearPendingAtlasTarget,

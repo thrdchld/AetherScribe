@@ -451,11 +451,44 @@ peristiwa sekali per periode yang dicakup.
 
 ## Kontrak Story Bible, relasi, dan faksi
 
+- Detail Faksi menampilkan maksimal tiga catatan hubungan anggota per bagian
+  hingga daftar diperluas. Hubungan internal dan lintas faksi memakai catatan
+  relasi Codex dengan arah aslinya. Nama entri membuka pratinjau Codex.
+  Label garis Kanvas membuka bagian hubungan terkait. Angka pada label
+  relasi anggota menghitung jenis yang tertulis pada label.
+
 - Gunakan `storyBible.ts` untuk label slug dan format prompt, termasuk
   batas per bidang. Sinkronisasi dari database perlu menghormati edit
   yang tertunda. Draf AI baru disimpan lewat aksi pengguna.
 - Label dan arah hubungan berasal dari `relationshipTypes.ts`. Gunakan
   tabel relasi yang ada dan turunkan keanggotaan faksi dari tag Codex.
+- **Faksi & Kelompok** membuat entri Codex berkategori **Lore Lainnya**
+  cukup dengan nama atau mengaktifkan entri yang sudah ada pada ID yang
+  sama. **Daftar** dan detail **Kanvas** memakai pemilih anggota lintas
+  kategori yang sama. Detail di Codex menautkan ke faksi yang tepat.
+- Warna penanda faksi konsisten di Daftar, Kanvas, dan minimap. Kartu
+  hubungan menampilkan **Status yang ditetapkan** dan **Relasi
+  antar-anggota**. Di area lebar, detail Kanvas tampil di samping
+  papan. Di area sempit, detail dibuka dari bawah.
+- **Cari faksi** memakai nama dan alias Codex. Di Kanvas, memilih hasil
+  mengarahkan kamera ke kartu dan membuka detail. Filter jenis hubungan
+  memilih garis utama dari deklarasi dan relasi anggota yang masih tampil.
+  Semua kartu dan isi detail tetap dapat dibuka.
+- Potret di bagian **Anggota** dan lambang faksi memakai thumbnail
+  sampul Codex. Lambang muncul di Daftar, kartu Kanvas, dan kepala detail.
+  Entri tanpa sampul menampilkan ikon kategori atau penanda warna.
+- Nama atau potret anggota dan tombol **Lihat detail Codex** membuka
+  detail entri di atas panel Faksi. **Kembali ke faksi** mengembalikan
+  pilihan, filter, kamera, serta panel anggota dengan posisi gulirnya.
+  Penulis dapat memilih **Buka di Codex** dari detail untuk menyunting.
+- Kunci keanggotaan internal dibuat unik di proyek dan tetap sama saat nama
+  faksi berubah. Penyimpanan formulir Codex mempertahankan keanggotaan
+  terkini. Atlas memakai nama entri untuk label dan kunci lama untuk warna
+  serta filter. Backup menyimpan data melalui entri Codex dan tabel relasi
+  yang sudah ada, sehingga struktur penyimpanannya tetap kompatibel.
+- Jika dua faksi lama berbagi tag, panel meminta konfirmasi sebelum
+  menambah atau melepas anggota karena perubahan berlaku untuk keduanya.
+  **Lepas status faksi** mempertahankan entri dan catatan hubungan.
 - Komputasi tampilan faksi memakai `factions.ts`, termasuk
   `buildFactionBoard`. React Flow mengelola posisi selama drag dan
   menyimpan posisi pada `onNodeDragStop`. Di `FloatingEdge`, terapkan

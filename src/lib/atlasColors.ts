@@ -36,7 +36,7 @@ export function safeAtlasColor(value: unknown): string {
 export const FOG_HEX = '#7c3aed';
 
 /** Palet stabil untuk faksi — dipilih via hash tag agar warna konsisten antar sesi. */
-const FACTION_PALETTE = [
+export const FACTION_PALETTE: readonly string[] = [
   '#e11d48', '#2563eb', '#059669', '#d97706',
   '#7c3aed', '#db2777', '#0891b2', '#65a30d',
   '#ea580c', '#0d9488', '#9333ea', '#ca8a04',

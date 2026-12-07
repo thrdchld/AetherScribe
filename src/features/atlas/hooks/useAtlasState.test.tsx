@@ -13,9 +13,12 @@ const markers: MapMarker[] = [
 ];
 it('filters linked category/faction without hiding unlinked markers or modifying source data', () => {
   const source = structuredClone(markers);
-  const view = renderHook(() => useAtlasFilters(markers, entries));
-  expect(view.result.current.presentFactions).toEqual(['North']);
+  const view = renderHook(current => useAtlasFilters(markers, current), { initialProps: entries });
+  expect(view.result.current.presentFactions).toEqual([{ key: 'North', label: 'Town' }]);
   act(() => view.result.current.setOffCategories(new Set(['location'])));
+  expect(view.result.current.visibleMarkers.map(m => m.id)).toEqual([2]);
+  view.rerender([{ ...entries[0], name: 'New Town' }]);
+  expect(view.result.current.presentFactions).toEqual([{ key: 'North', label: 'New Town' }]);
   expect(view.result.current.visibleMarkers.map(m => m.id)).toEqual([2]);
   act(() => { view.result.current.setOffCategories(new Set()); view.result.current.setOffFactions(new Set(['North'])); });
   expect(view.result.current.visibleMarkers.map(m => m.id)).toEqual([2]);
@@ -30,4 +33,9 @@ it('disables geometry editing when marker selection changes', () => {
   expect(view.result.current.editingGeometry).toBe(true);
   act(() => view.result.current.setSelectedMarkerId(2));
   expect(view.result.current.editingGeometry).toBe(false);
+});
+
+it('keeps a secret faction name out of the Atlas filter in fog mode', () => {
+  const view = renderHook(() => useAtlasFilters(markers, [{ ...entries[0], hidden: true }], true));
+  expect(view.result.current.presentFactions).toEqual([{ key: 'North', label: 'Faksi rahasia' }]);
 });

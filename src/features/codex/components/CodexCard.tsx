@@ -9,6 +9,7 @@ import { WorldStatusBadge } from '@/src/features/codex/components/WorldStatusBad
 import { readCurrentDetail, readDetailHistory, type DetailChapterIndex } from '@/src/lib/codexDetails';
 import { useCodexCover, useCoverUrl } from '@/src/features/codex/hooks/useCodexCover';
 import type { CodexFactMatch } from '@/src/features/codex/hooks/useCodexPanel';
+import { ordinaryCodexTags } from '@/src/lib/factions';
 
 interface CodexCardProps {
   entry: CodexEntry;
@@ -16,6 +17,7 @@ interface CodexCardProps {
   categories?: CategoryDef[];
   detailChapters: DetailChapterIndex;
   factMatch?: CodexFactMatch;
+  factionTags: ReadonlySet<string>;
   onEdit: (entry: CodexEntry) => void;
   onDelete: (id: number) => void;
   onSelect: (entry: CodexEntry, openAppearances?: boolean) => void;
@@ -35,6 +37,7 @@ function CodexCardImpl({
   categories,
   detailChapters,
   factMatch,
+  factionTags,
   onEdit,
   onDelete,
   onSelect,
@@ -51,7 +54,7 @@ function CodexCardImpl({
   // Kelengkapan worldbuilding (#11): status kematangan (badge kecil).
   const status = effectiveStatus(entry);
   const aliases = entry.aliases ?? [];
-  const tags = entry.tags ?? [];
+  const tags = ordinaryCodexTags(entry.tags ?? [], factionTags);
 
   return (
     <article

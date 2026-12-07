@@ -4,7 +4,19 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ---
 
+## 2026-12-07
+
+- **Faksi & Kelompok** menampilkan nama anggota yang terlibat dalam hubungan internal dan lintas faksi. Label hubungan Kanvas membuka bagian terkait di detail faksi, dan nama anggota membuka pratinjau Codex.
+
+- **Faksi & Kelompok** membuka detail entri Codex di tempat. Menutup detail mengembalikan posisi Kanvas atau Daftar dan panel anggota di ponsel.
+
+- **Faksi & Kelompok** menambahkan pencarian nama atau alias, filter jenis hubungan di Kanvas, serta potret anggota dan lambang dari sampul Codex.
+
+- **Faksi & Kelompok** memperjelas Daftar dan Kanvas dengan warna identitas yang konsisten, dua bagian untuk status dan relasi anggota, serta pemilih anggota yang dapat dibuka dari Kanvas. Detail Kanvas tampil di samping papan pada ruang lebar dan dari bawah pada ruang sempit.
+
 ## 2026-12-06
+
+- **Faksi & Kelompok** dapat membuat faksi langsung dengan nama, menggunakan entri Codex lama, dan menambahkan beberapa anggota sekaligus. Codex dan Kanvas membuka faksi yang tepat. Atlas memakai nama faksi sebagai label, dan perubahan tag biasa di Codex menjaga keanggotaan terkini.
 
 - Atlas memusatkan aturan pemilihan alat gambar Pin, Area, dan Rute di `useAtlasSelection` dan menambahkan uji Chromium untuk perpindahan dari edit penanda ke mode gambar.
 

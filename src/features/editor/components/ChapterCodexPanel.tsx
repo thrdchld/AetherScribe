@@ -221,7 +221,7 @@ export function ChapterCodexPanel({ projectId, onResume, editor, chapterId, entr
             )}
           </div>
           <div className={showingText ? 'max-lg:hidden' : undefined}>
-            <ChapterCodexEntryDetails key={entry.id} entry={entry} categories={categories} chapterId={chapterId} />
+            <ChapterCodexEntryDetails key={entry.id} entry={entry} entries={visibleEntries} categories={categories} chapterId={chapterId} />
           </div>
         </>
       ) : (

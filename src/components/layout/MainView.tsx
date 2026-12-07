@@ -264,7 +264,7 @@ export function MainView() {
           {viewMode === 'factions' && projectId && (
             <ViewContainer key="factions" className="z-20">
               <Suspense fallback={<LoadingFallback />}>
-                <FactionsPanel projectId={projectId} />
+                <FactionsPanel key={projectId} projectId={projectId} />
               </Suspense>
             </ViewContainer>
           )}

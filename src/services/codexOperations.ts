@@ -6,6 +6,7 @@ import type { CategoryFieldDef, CodexEntry, CustomCategory } from '@/src/types';
 import { CODEX_COVER_BYTES, isCodexCoverType, type CodexCoverPair } from '@/src/lib/codexCoverLimits';
 import type { MoodboardDraft } from '@/src/lib/moodboard';
 import { appendMoodboardImages, validateMoodboardDrafts } from './moodboardOperations';
+import { factionTagSet, ordinaryCodexTags } from '@/src/lib/factions';
 
 async function validateDetailChapters({ details }: Pick<CodexEntry, 'details'>, projectId: number) {
   const ids = new Set<number>();
@@ -53,6 +54,20 @@ export function updateCodexEntry(id: number, changes: Partial<Omit<CodexEntry, '
     const updated = await patch();
     await saveCover(entry.projectId, id, cover);
     return updated;
+  });
+}
+
+export function saveCodexFormEdit(id: number, changes: Partial<Omit<CodexEntry, 'id' | 'projectId'>>, cover?: CodexCoverPair | null) {
+  return db.transaction('rw', db.codex, db.chapters, db.codexCovers, async () => {
+    const entry = await requireRow(db.codex, id);
+    const factionTags = factionTagSet(await db.codex.where('projectId').equals(entry.projectId).toArray());
+    const currentTags = entry.tags ?? [];
+    const ordinary = new Set(ordinaryCodexTags(currentTags, factionTags));
+    const tags = [...new Set([
+      ...ordinaryCodexTags(changes.tags ?? [], factionTags),
+      ...currentTags.filter(tag => !ordinary.has(tag)),
+    ])];
+    await updateCodexEntry(id, { ...changes, tags }, cover);
   });
 }
 

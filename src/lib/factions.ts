@@ -37,6 +37,24 @@ export interface Faction {
   board?: { x: number; y: number };
 }
 
+export function isGeneratedFactionTag(tag: string): boolean {
+  return /^faksi:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(tag.trim());
+}
+
+export function factionTagSet(entries: readonly CodexEntry[]): Set<string> {
+  return new Set(entries.flatMap(entry => entry.factionTag?.trim() ? [entry.factionTag.trim()] : []));
+}
+
+export function ordinaryCodexTags(tags: readonly string[], factionTags: ReadonlySet<string>): string[] {
+  return tags.filter(tag => !factionTags.has(tag.trim()) && !isGeneratedFactionTag(tag));
+}
+
+export function factionsOfEntry(entry: CodexEntry, entries: readonly CodexEntry[]): CodexEntry[] {
+  const tags = new Set(entry.tags?.map(tag => tag.trim()));
+  return entries.filter(faction => faction.id !== undefined
+    && !!faction.factionTag?.trim() && tags.has(faction.factionTag.trim()));
+}
+
 export interface FactionPairStat {
   /** Id entri faksi (kecil). */
   aId: number;
@@ -46,6 +64,7 @@ export interface FactionPairStat {
   declared: Relationship[];
   /** Tally relasi antar-ANGGOTA lintas kedua faksi, per tipe (potret). */
   derived: Record<string, number>;
+  memberRelations: Relationship[];
 }
 
 export interface FactionRelationData {
@@ -55,6 +74,7 @@ export interface FactionRelationData {
   pairMap: Map<string, FactionPairStat>;
   /** Per-faksi: tally relasi ANTAR-ANGGOTA sendiri (kohesi internal), per tipe. */
   internal: Map<number, Record<string, number>>;
+  internalRelations: Map<number, Relationship[]>;
 }
 
 /**
@@ -84,7 +104,7 @@ function ensurePair(map: Map<string, FactionPairStat>, a: number, b: number): Fa
   let p = map.get(key);
   if (!p) {
     const [aId, bId] = a < b ? [a, b] : [b, a];
-    p = { aId, bId, declared: [], derived: {} };
+    p = { aId, bId, declared: [], derived: {}, memberRelations: [] };
     map.set(key, p);
   }
   return p;
@@ -100,6 +120,7 @@ export function aggregateFactionRelations(
 ): FactionRelationData {
   const pairMap = new Map<string, FactionPairStat>();
   const internal = new Map<number, Record<string, number>>();
+  const internalRelations = new Map<number, Relationship[]>();
   const factionIds = new Set(factions.map(f => f.id));
 
   // Peta: id entitas → himpunan id faksi yang beranggotakan dia.
@@ -131,7 +152,11 @@ export function aggregateFactionRelations(
 
     // Internal: faksi yang memuat KEDUA ujung (irisan) → satu hitung per faksi.
     for (const fid of srcSet) {
-      if (tgtSet.has(fid)) bumpInternal(fid, r.type);
+      if (!tgtSet.has(fid)) continue;
+      bumpInternal(fid, r.type);
+      const rows = internalRelations.get(fid);
+      if (rows) rows.push(r);
+      else internalRelations.set(fid, [r]);
     }
     // Lintas-faksi: pasangan tak-berarah unik per relasi (dedup agar tak ganda).
     const seen = new Set<string>();
@@ -143,12 +168,13 @@ export function aggregateFactionRelations(
         seen.add(key);
         const p = ensurePair(pairMap, fa, fb);
         p.derived[r.type] = (p.derived[r.type] ?? 0) + 1;
+        p.memberRelations.push(r);
       }
     }
   }
 
   const pairs = [...pairMap.values()].sort((x, y) => x.aId - y.aId || x.bId - y.bId);
-  return { pairs, pairMap, internal };
+  return { pairs, pairMap, internal, internalRelations };
 }
 
 export interface FactionSentiment {
@@ -250,6 +276,7 @@ export function fallbackSlot(index: number, total: number): { x: number; y: numb
 export function buildFactionBoard(
   factions: Faction[],
   relData: FactionRelationData,
+  filters?: { showDerived: boolean; hiddenTypes: ReadonlySet<string> },
 ): FactionBoardView {
   const total = factions.length;
   const nodes: FactionBoardNode[] = factions.map((f, i) => ({
@@ -269,7 +296,16 @@ export function buildFactionBoard(
   for (const pair of relData.pairs) {
     // Lewati pasangan yang salah satu ujungnya bukan (lagi) faksi.
     if (!factionIds.has(pair.aId) || !factionIds.has(pair.bId)) continue;
-    const s = factionPairSentiment(pair);
+    const visible = filters && (filters.hiddenTypes.size > 0 || !filters.showDerived)
+      ? {
+          ...pair,
+          declared: pair.declared.filter(relation => !filters.hiddenTypes.has(relation.type)),
+          derived: filters.showDerived
+            ? Object.fromEntries(Object.entries(pair.derived).filter(([type]) => !filters.hiddenTypes.has(type)))
+            : {},
+        }
+      : pair;
+    const s = factionPairSentiment(visible);
     if (s.source === 'none' || !s.type) continue;
     edges.push({
       id: `${pair.aId}-${pair.bId}`,

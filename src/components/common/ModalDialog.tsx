@@ -9,28 +9,46 @@ interface ModalDialogProps {
   className?: string;
   closeOnBackdrop?: boolean;
   busy?: boolean;
+  /** Release the native top layer while retaining the dialog's content and scroll. */
+  suspended?: boolean;
   role?: 'dialog' | 'alertdialog';
 }
 
-export function ModalDialog({ children, titleId, descriptionId, initialFocus, onClose, className, closeOnBackdrop, busy, role = 'dialog' }: ModalDialogProps) {
+export function ModalDialog({ children, titleId, descriptionId, initialFocus, onClose, className, closeOnBackdrop, busy, suspended = false, role = 'dialog' }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const scrollTop = useRef(0);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current!;
     const trigger = document.activeElement;
-    dialog.showModal();
-    initialFocus.current?.focus();
     return () => {
       dialog.close();
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
     };
-  }, [initialFocus]);
+  }, []);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current!;
+    if (suspended) {
+      if (dialog.open) {
+        scrollTop.current = dialog.scrollTop;
+        dialog.close();
+      }
+      return;
+    }
+    if (!dialog.open) {
+      dialog.showModal();
+      initialFocus.current?.focus({ preventScroll: true });
+      dialog.scrollTop = scrollTop.current;
+    }
+  }, [initialFocus, suspended]);
+
+  useLayoutEffect(() => {
+    if (suspended) return;
+    const dialog = dialogRef.current!;
     if (busy) dialog.focus();
     else if (document.activeElement === dialog || !dialog.contains(document.activeElement)) initialFocus.current?.focus();
-  }, [busy, initialFocus]);
+  }, [busy, initialFocus, suspended]);
 
   return (
     <dialog

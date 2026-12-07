@@ -51,7 +51,7 @@ function SourceEntries({ projectId }: { projectId: number }) {
     <div className="mt-3">
       <button type="button" className={action} onClick={() => setSelectedId(undefined)}>Kembali ke hasil</button>
       <h3 className="my-3 break-words text-lg font-semibold">{selected.name}</h3>
-      <ChapterCodexEntryDetails key={selected.id} entry={selected} categories={categories} />
+      <ChapterCodexEntryDetails key={selected.id} entry={selected} entries={entries ?? []} categories={categories} referenceOnly />
     </div>
   );
 

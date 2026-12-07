@@ -10,6 +10,7 @@
 import { BUILTIN_CATEGORIES, getCategoryLabel, type CategoryDef } from '@/src/lib/codexCategories';
 import { formatFieldsForMarkdown } from '@/src/lib/codexFields';
 import type { CodexEntry } from '@/src/types';
+import { factionsOfEntry, factionTagSet, ordinaryCodexTags } from '@/src/lib/factions';
 
 export interface CodexExportOptions {
   projectName?: string;
@@ -25,11 +26,14 @@ export interface CodexExportOptions {
   includeHidden?: boolean;
 }
 
-function entryBlock(e: CodexEntry): string {
+function entryBlock(e: CodexEntry, factions: CodexEntry[], factionTags: Set<string>): string {
   const lines: string[] = [`### ${e.name.trim()}`];
   const meta: string[] = [];
   if (e.aliases?.length) meta.push(`Alias: ${e.aliases.join(', ')}`);
-  if (e.tags?.length) meta.push(`Tag: ${e.tags.join(', ')}`);
+  const tags = ordinaryCodexTags(e.tags ?? [], factionTags);
+  if (tags.length) meta.push(`Tag: ${tags.join(', ')}`);
+  const memberships = factionsOfEntry(e, factions);
+  if (memberships.length) meta.push(`Anggota dari: ${memberships.map(faction => faction.name).join(', ')}`);
   if (meta.length) lines.push(`_${meta.join(' · ')}_`);
   lines.push('');
   lines.push((e.description ?? '').trim() || '_(tanpa deskripsi)_');
@@ -47,6 +51,8 @@ export function codexToMarkdown(allEntries: CodexEntry[], opts: CodexExportOptio
   const categories = opts.categories ?? BUILTIN_CATEGORIES;
   // Saring entri rahasia dari output pembaca kecuali diminta eksplisit.
   const entries = opts.includeHidden ? allEntries : allEntries.filter((e) => !e.hidden);
+  const factionTags = factionTagSet(allEntries);
+  const factions = entries.filter(entry => entry.factionTag?.trim());
   const title = (opts.projectName || 'Tanpa Judul').trim();
   const date = new Date(opts.now ?? Date.now()).toISOString().slice(0, 10);
   const header = `# Codex — ${title}\n\n_Diekspor dari AetherScribe · ${entries.length} entri · ${date}_\n`;
@@ -75,7 +81,7 @@ export function codexToMarkdown(allEntries: CodexEntry[], opts: CodexExportOptio
       .sort((a, b) => a.name.localeCompare(b.name, 'id', { sensitivity: 'base' }));
     if (!list.length) continue;
     const label = getCategoryLabel(slug, categories);
-    sections.push(`## ${label}  (${list.length})\n\n${list.map(entryBlock).join('\n')}`);
+    sections.push(`## ${label}  (${list.length})\n\n${list.map(entry => entryBlock(entry, factions, factionTags)).join('\n')}`);
   }
 
   return `${header}\n${sections.join('\n')}`.trimEnd() + '\n';

@@ -211,7 +211,7 @@ export function AtlasPanel({ projectId }: AtlasPanelProps) {
     }
   }, [pendingAtlasTarget, clearPendingAtlasTarget]);
 
-  const { offKinds, setOffKinds, offCategories, setOffCategories, offFactions, setOffFactions, entryById, presentCategories, presentFactions, visibleMarkers } = useAtlasFilters(markers, codexEntries);
+  const { offKinds, setOffKinds, offCategories, setOffCategories, offFactions, setOffFactions, entryById, presentCategories, presentFactions, visibleMarkers } = useAtlasFilters(markers, codexEntries, fogMode);
 
   const colorFor = useMemo(
     () => (mk: MapMarker) => resolveMarkerColor(mk.kind, mk.color, mk.codexId != null ? entryById.get(mk.codexId) : undefined, categories),
@@ -1101,7 +1101,7 @@ export function AtlasPanel({ projectId }: AtlasPanelProps) {
           {presentFactions.length > 0 && (
             <FilterGroup title="Faksi">
               {presentFactions.map((f) => (
-                <FilterChip key={f} active={!offFactions.has(f)} onClick={() => toggle(offFactions, setOffFactions, f)}>{f}</FilterChip>
+                <FilterChip key={f.key} active={!offFactions.has(f.key)} onClick={() => toggle(offFactions, setOffFactions, f.key)}>{f.label}</FilterChip>
               ))}
             </FilterGroup>
           )}

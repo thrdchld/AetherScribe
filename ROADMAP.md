@@ -6,6 +6,12 @@ Belum ada paket implementasi berikutnya yang dijadwalkan.
 
 ## Pekerjaan selesai
 
+- [Pasangan anggota dalam hubungan faksi](docs/reports/audits/2026-12-07-pasangan-hubungan-faksi.md) selesai pada 7 Desember 2026.
+- [Detail Codex langsung di panel Faksi](docs/reports/audits/2026-12-07-detail-codex-di-faksi.md) selesai pada 7 Desember 2026.
+- [Pencarian, filter hubungan, dan gambar faksi](docs/reports/audits/2026-12-07-navigasi-faksi.md) selesai pada 7 Desember 2026.
+- [Penyempurnaan tampilan Daftar dan Kanvas Faksi](docs/reports/audits/2026-12-07-tampilan-faksi.md) selesai pada 7 Desember 2026.
+- [Buat faksi dan kelola anggota langsung dari panel](docs/reports/audits/2026-12-06-faksi-kelompok.md) selesai pada 6 Desember 2026.
+
 - [Pemisahan aturan pemilihan alat gambar Atlas](docs/reports/audits/2026-12-06-atlas-alat-gambar.md) selesai pada 6 Desember 2026.
 - [Moodboard Codex](docs/archive/2026-12-06-moodboard-codex-selesai.md) selesai pada 6 Desember 2026.
 - [Riwayat hingga 5 Desember 2026](docs/archive/2026-12-05-roadmap-selesai.md) mencakup Nova, Lokakarya Codex, dan penutupan audit 30 November.

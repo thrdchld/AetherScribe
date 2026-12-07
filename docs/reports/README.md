@@ -8,6 +8,11 @@ Gunakan [referensi aplikasi](../README.md) untuk perilaku saat ini dan
 
 | Periode | Laporan |
 | --- | --- |
+| Hubungan anggota Faksi 7 Desember 2026 | [Verifikasi pasangan anggota, arah hubungan, dan label Kanvas](audits/2026-12-07-pasangan-hubungan-faksi.md) |
+| Detail Codex di Faksi 7 Desember 2026 | [Verifikasi dialog dan pemulihan posisi panel](audits/2026-12-07-detail-codex-di-faksi.md) |
+| Navigasi Faksi 7 Desember 2026 | [Verifikasi pencarian, filter hubungan, dan thumbnail Codex](audits/2026-12-07-navigasi-faksi.md) |
+| Faksi & Kelompok 7 Desember 2026 | [Verifikasi Daftar dan Kanvas di desktop dan ponsel](audits/2026-12-07-tampilan-faksi.md) |
+| Faksi & Kelompok 6 Desember 2026 | [Alur penulis, kompatibilitas proyek contoh, dan hasil pengujian](audits/2026-12-06-faksi-kelompok.md) |
 | Alat gambar Atlas 6 Desember 2026 | [Verifikasi perpindahan alat dan seleksi penanda](audits/2026-12-06-atlas-alat-gambar.md) |
 | Moodboard Codex 6 Desember 2026 | [Uji kapasitas IndexedDB, cadangan, dan kuota](audits/2026-12-06-moodboard-codex.md) |
 | Roadmap 5 Desember 2026 | [Verifikasi terbuka, CI, dan uji proyek](audits/2026-12-05-verifikasi-roadmap.md) |

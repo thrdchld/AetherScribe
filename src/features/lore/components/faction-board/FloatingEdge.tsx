@@ -59,6 +59,7 @@ export interface FactionEdgeData {
   color: string;
   kind: 'declared' | 'derived';
   label: string;
+  onInspect: () => void;
   dimmed: boolean;
   emphasis: boolean;
   [key: string]: unknown;
@@ -101,17 +102,20 @@ export function FloatingEdge({ id, source, target, data, markerEnd }: EdgeProps)
       />
       {!d.dimmed && (
         <EdgeLabelRenderer>
-          <div
+          <button
+            type="button"
+            title="Lihat detail hubungan"
+            onClick={event => { event.stopPropagation(); d.onInspect(); }}
             style={{
               position: 'absolute',
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-              color: d.color,
-              pointerEvents: 'none',
+              borderColor: `${d.color}88`,
+              pointerEvents: 'auto',
             }}
-            className="text-[10.5px] font-semibold px-1 py-0.5 rounded bg-white/85 dark:bg-slate-900/85"
+            className="nodrag nopan z-10 cursor-pointer whitespace-nowrap rounded-md border bg-white px-1.5 py-0.5 text-xs font-semibold text-slate-900 shadow-sm hover:bg-indigo-50 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
           >
             {d.label}
-          </div>
+          </button>
         </EdgeLabelRenderer>
       )}
     </>

@@ -1,6 +1,7 @@
 import { deleteCodexEntry } from '@/src/services/entityDeletion';
 import { useState, useMemo, useEffect } from 'react';
-import { updateCodexEntry, addCodexEntries, addCodexEntry } from '@/src/services/codexOperations';
+import { saveCodexFormEdit, addCodexEntries, addCodexEntry } from '@/src/services/codexOperations';
+import { factionTagSet, ordinaryCodexTags } from '@/src/lib/factions';
 import { addRelationship, deleteRelationship as removeRelationship } from '@/src/services/loreOperations';
 import { updatePlotPromise } from '@/src/services/continuityOperations';
 import { db } from '@/src/db';
@@ -79,12 +80,17 @@ export function useCodexPanel(projectId: number, detailChapters: DetailChapterIn
   }, [searchQuery]);
 
   // Daftar tag unik (terurut) untuk dropdown filter.
+  const factionTags = useMemo(() => factionTagSet(entries ?? []), [entries]);
   const allTags = useMemo(() => {
     if (!entries) return [];
     const set = new Set<string>();
-    entries.forEach(e => e.tags?.forEach(t => { if (t) set.add(t); }));
+    entries.forEach(e => ordinaryCodexTags(e.tags ?? [], factionTags).forEach(t => { if (t) set.add(t); }));
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'id'));
-  }, [entries]);
+  }, [entries, factionTags]);
+
+  useEffect(() => {
+    if (entries && filterTag !== 'all' && !allTags.includes(filterTag)) setFilterTag('all');
+  }, [allTags, entries, filterTag]);
 
   // Jumlah entri per kategori + total, untuk ringkasan di header.
   const stats = useMemo(() => {
@@ -98,7 +104,8 @@ export function useCodexPanel(projectId: number, detailChapters: DetailChapterIn
     const matches = new Map<CodexEntry, CodexFactMatch>();
     const sorted = (entries ?? []).filter(entry => {
       if (filterCategory !== 'all' && entry.category !== filterCategory) return false;
-      if (filterTag !== 'all' && !entry.tags?.includes(filterTag)) return false;
+      const tags = ordinaryCodexTags(entry.tags ?? [], factionTags);
+      if (filterTag !== 'all' && !tags.includes(filterTag)) return false;
       if (!q) return true;
 
       const factMatch = findFactMatch(entry, detailChapters, q);
@@ -107,7 +114,7 @@ export function useCodexPanel(projectId: number, detailChapters: DetailChapterIn
         entry.name.toLowerCase().includes(q) ||
         entry.description?.toLowerCase().includes(q) ||
         entry.aliases?.some(a => a.toLowerCase().includes(q)) ||
-        entry.tags?.some(t => t.toLowerCase().includes(q));
+        tags.some(t => t.toLowerCase().includes(q));
 
       return factMatch !== undefined || matchesSearch;
     });
@@ -131,7 +138,7 @@ export function useCodexPanel(projectId: number, detailChapters: DetailChapterIn
         break;
     }
     return { filteredEntries: sorted, factMatches: matches };
-  }, [entries, debouncedQuery, filterCategory, filterTag, sortBy, detailChapters]);
+  }, [entries, debouncedQuery, filterCategory, filterTag, sortBy, detailChapters, factionTags]);
 
   const startAdding = () => {
     setInitialData({ name: '', category: 'character', description: '', aliases: [], tags: [] });
@@ -148,7 +155,7 @@ export function useCodexPanel(projectId: number, detailChapters: DetailChapterIn
       category: entry.category,
       description: entry.description,
       aliases: entry.aliases || [],
-      tags: entry.tags || [],
+      tags: ordinaryCodexTags(entry.tags ?? [], factionTags),
       birthDate: entry.birthDate,
       hidden: entry.hidden,
       secret: entry.secret,
@@ -172,7 +179,7 @@ export function useCodexPanel(projectId: number, detailChapters: DetailChapterIn
     // tersimpan — tanpa ini toggle "Rahasia penulis" & textarea "Kebenaran tersembunyi"
     // di CodexForm senyap tak berefek.
     if (editingId) {
-      await updateCodexEntry(editingId, {
+      await saveCodexFormEdit(editingId, {
         name: data.name,
         category: data.category || 'character',
         description: data.description || '',
@@ -186,8 +193,6 @@ export function useCodexPanel(projectId: number, detailChapters: DetailChapterIn
         // ditetapkan penulis (agar saran otomatis tetap berlaku), bukan dipaksa nilai.
         worldStatus: data.worldStatus,
         todo: data.todo?.trim() || '',
-        // Panel Faksi (#15): tag keanggotaan; undefined = bukan faksi.
-        factionTag: data.factionTag?.trim() || undefined,
         // Template field per kategori (#17). Denormalisasi label sudah dilakukan CodexForm.
         customFields: data.customFields || [],
         details: data.details,
@@ -199,13 +204,12 @@ export function useCodexPanel(projectId: number, detailChapters: DetailChapterIn
         category: data.category || 'character',
         description: data.description || '',
         aliases: data.aliases || [],
-        tags: data.tags || [],
+        tags: ordinaryCodexTags(data.tags ?? [], factionTags),
         birthDate: data.birthDate,
         hidden: !!data.hidden,
         secret: data.secret?.trim() || '',
         worldStatus: data.worldStatus,
         todo: data.todo?.trim() || '',
-        factionTag: data.factionTag?.trim() || undefined,
         customFields: data.customFields || [],
         details: data.details,
       } as CodexEntry, cover, images);
@@ -230,7 +234,7 @@ export function useCodexPanel(projectId: number, detailChapters: DetailChapterIn
         category: d.category || 'character',
         description: d.description || '',
         aliases: d.aliases || [],
-        tags: d.tags || [],
+        tags: ordinaryCodexTags(d.tags ?? [], factionTags),
       })) as CodexEntry[];
     if (!rows.length) return 0;
     await addCodexEntries(rows);
@@ -296,6 +300,7 @@ export function useCodexPanel(projectId: number, detailChapters: DetailChapterIn
     filterCategory,
     setFilterCategory,
     filterTag,
+    factionTags,
     setFilterTag,
     sortBy,
     setSortBy,

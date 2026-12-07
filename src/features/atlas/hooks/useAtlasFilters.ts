@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { CodexEntry, MapMarker } from '@/src/types';
 
-export function useAtlasFilters(markers: MapMarker[], codexEntries: CodexEntry[]) {
+export function useAtlasFilters(markers: MapMarker[], codexEntries: CodexEntry[], fogMode = false) {
   // Filter: set jenis/kategori/faksi yang DIMATIKAN (data tetap penuh).
   const [offKinds, setOffKinds] = useState<Set<string>>(new Set());
   const [offCategories, setOffCategories] = useState<Set<string>>(new Set());
@@ -16,15 +16,23 @@ export function useAtlasFilters(markers: MapMarker[], codexEntries: CodexEntry[]
   // Kategori & faksi yang HADIR di antara penanda peta ini (untuk daftar filter).
   const { presentCategories, presentFactions } = useMemo(() => {
     const cats = new Set<string>();
-    const facs = new Set<string>();
+    const facs = new Map<string, Set<string>>();
     for (const mk of markers) {
       const e = mk.codexId != null ? entryById.get(mk.codexId) : undefined;
       if (!e) continue;
       cats.add(e.category);
-      if (e.factionTag && e.factionTag.trim()) facs.add(e.factionTag.trim());
+      const tag = e.factionTag?.trim();
+      if (tag) {
+        const names = facs.get(tag) ?? new Set<string>();
+        names.add(fogMode && e.hidden ? 'Faksi rahasia' : e.name);
+        facs.set(tag, names);
+      }
     }
-    return { presentCategories: [...cats], presentFactions: [...facs] };
-  }, [markers, entryById]);
+    return {
+      presentCategories: [...cats],
+      presentFactions: Array.from(facs, ([key, names]) => ({ key, label: Array.from(names).join(', ') })),
+    };
+  }, [markers, entryById, fogMode]);
 
   const visibleMarkers = useMemo(() => {
     return markers.filter((mk) => {

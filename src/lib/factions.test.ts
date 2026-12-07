@@ -91,10 +91,13 @@ describe('aggregateFactionRelations — derived (potret anggota)', () => {
       entry(4, 'Dain', { tags: ['Biru'] }),
     ];
     const factions = buildFactions(entries);
-    const { pairMap, internal } = aggregateFactionRelations(factions, [rel(10, 1, 4, 'Enemy')]);
+    const relation = rel(10, 1, 4, 'Enemy');
+    const { pairMap, internal, internalRelations } = aggregateFactionRelations(factions, [relation]);
     // 1∈{Merah,Biru}, 4∈{Biru}: irisan {Biru} → internal Biru; lintas (Merah,Biru) sekali.
     expect(internal.get(200)).toEqual({ Enemy: 1 });
     expect(pairMap.get(pairKey(100, 200))!.derived).toEqual({ Enemy: 1 });
+    expect(internalRelations.get(200)).toEqual([relation]);
+    expect(pairMap.get(pairKey(100, 200))!.memberRelations).toEqual([relation]);
   });
 });
 
@@ -206,6 +209,21 @@ describe('buildFactionBoard', () => {
     const { edges } = buildFactionBoard(factions, relData);
     expect(edges).toHaveLength(1);
     expect(edges[0]).toMatchObject({ kind: 'derived', type: 'Enemy', memberRelations: 2 });
+  });
+
+  it('memilih relasi utama setelah memfilter deklarasi dan relasi anggota', () => {
+    const factions = buildFactions(scenario());
+    const relData = aggregateFactionRelations(factions, [
+      rel(20, 100, 200, 'Ally'),
+      rel(10, 1, 4, 'Enemy'),
+      rel(11, 2, 5, 'Rival'),
+    ]);
+    const hiddenTypes = new Set(['Ally', 'Rival']);
+    const filtered = buildFactionBoard(factions, relData, { hiddenTypes, showDerived: true });
+    expect(filtered.nodes).toEqual(buildFactionBoard(factions, relData).nodes);
+    expect(filtered.edges).toEqual([expect.objectContaining({ id: '100-200', kind: 'derived', type: 'Enemy', memberRelations: 1 })]);
+    expect(buildFactionBoard(factions, relData, { hiddenTypes, showDerived: false }).edges).toEqual([]);
+    expect(relData.pairs[0]).toMatchObject({ declared: [expect.objectContaining({ type: 'Ally' })], derived: { Enemy: 1, Rival: 1 } });
   });
 
   it('menyertakan kohesi internal per node & tanpa relasi → nol edge', () => {

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Edit2, Plus, X, Wand2, Check, Undo2, AlertTriangle, ClipboardPaste, EyeOff, SlidersHorizontal, Users } from 'lucide-react';
+import { Edit2, Plus, X, Wand2, Check, Undo2, AlertTriangle, ClipboardPaste, EyeOff, SlidersHorizontal } from 'lucide-react';
 import { CodexEntry, CodexCategory, type CategoryFieldDef, type CustomFieldValue } from '@/src/types';
 import { cn } from '@/src/lib/utils';
 import { expandCodexEntry } from '@/src/services/ai';
@@ -491,7 +491,7 @@ export function CodexForm({ initialData, editingId, bibleRules, existingEntries 
 
           <div className="md:col-span-2 flex flex-col h-full">
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Deskripsi (Mendukung Markdown) *</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Deskripsi (Mendukung Markdown){formData.factionTag?.trim() ? '' : ' *'}</label>
               <div className="flex items-center gap-2">
                 {prevDescription !== null && !isExpanding && (
                   <button
@@ -738,48 +738,6 @@ export function CodexForm({ initialData, editingId, bibleRules, existingEntries 
           </div>
         </div>
 
-        {/* Panel Faksi & Kelompok (#15) — tandai entri ini sebagai wadah kelompok */}
-        <div className="mt-6 rounded-xl border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50/40 dark:bg-emerald-900/10 p-4">
-          <label className="flex items-start gap-3 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={formData.factionTag !== undefined}
-              onChange={e => setFormData({
-                ...formData,
-                factionTag: e.target.checked ? (formData.factionTag || formData.name || '') : undefined,
-              })}
-              className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-emerald-600 focus:ring-emerald-500"
-            />
-            <span>
-              <span className="flex items-center gap-1.5 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-                <Users size={14} /> Jadikan Faksi / Kelompok
-              </span>
-              <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                Entri ini menjadi wadah kelompok. Anggotanya = entri Codex lain yang memuat
-                tag keanggotaan di bawah. Muncul di panel <span className="font-semibold">Faksi &amp; Kelompok</span>.
-              </span>
-            </span>
-          </label>
-
-          {formData.factionTag !== undefined && (
-            <div className="mt-4">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Tag keanggotaan
-              </label>
-              <input
-                className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-shadow dark:text-slate-100"
-                placeholder="mis.: Kerajaan Merah"
-                value={formData.factionTag ?? ''}
-                onChange={e => setFormData({ ...formData, factionTag: e.target.value })}
-              />
-              <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                Beri tag ini (persis sama) pada entri karakter/tempat yang menjadi anggota.
-                Default = nama entri; boleh diubah agar tetap tertaut walau nama entri berubah.
-              </p>
-            </div>
-          )}
-        </div>
-
         <div className="mt-6 flex justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
           <button 
             onClick={onCancel}
@@ -789,7 +747,7 @@ export function CodexForm({ initialData, editingId, bibleRules, existingEntries 
           </button>
           <button
             onClick={handleSave}
-            disabled={isSaving || isProcessingCover || isProcessingImages || !formData.name?.trim() || !formData.description?.trim()}
+            disabled={isSaving || isProcessingCover || isProcessingImages || !formData.name?.trim() || (!formData.factionTag?.trim() && !formData.description?.trim())}
             className="px-5 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg shadow-sm hover:bg-indigo-700 focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-2"
           >
             <Check size={16} /> {editingId ? 'Simpan Perubahan' : 'Buat Entri'}
