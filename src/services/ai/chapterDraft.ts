@@ -2,10 +2,12 @@ import type { CodexEntry, Relationship, StoryBibleRule } from '@/src/types';
 import type { StreamFinishStatus } from '@/src/services/ai/types';
 import { executeAIAction } from '@/src/services/ai/execution';
 import { resolveContextBuilder } from '@/src/services/ai/context';
+import { countIndexedScenes, searchManuscript } from '@/src/services/contextEngine';
 
 export interface ChapterDraftParams {
   abortKey?: string;
   chapterId: number;
+  projectId: number;
   chapterTitle: string;
   point: string;
   planPoints: string[];
@@ -22,6 +24,30 @@ export interface ChapterDraftParams {
 
 export async function processChapterDraft(params: ChapterDraftParams): Promise<{ text: string; status: StreamFinishStatus }> {
   let status: StreamFinishStatus = 'complete';
+  let relatedDraftScenes: string[] = [];
+  try {
+    // Hanya gunakan pencarian semantik bila indeks naskah memang sudah dibuat.
+    // Ini mencegah penulisan AI memicu unduhan model embedding tanpa persetujuan.
+    if (await countIndexedScenes(params.projectId) > 0) {
+      const sceneHits = await searchManuscript(
+        params.projectId,
+        [params.draftOpening, params.previousDraft, params.point].filter(Boolean).join('\n\n').slice(-3000),
+        16,
+      );
+      relatedDraftScenes = [...new Set(
+        sceneHits
+          .filter(hit => hit.chapterId === params.chapterId)
+          .map(hit => hit.snippet.trim())
+          .filter(snippet => snippet.length >= 40),
+      )].slice(0, 6);
+    }
+  } catch (error) {
+    // Retrieval tambahan tidak boleh menggagalkan penulisan; konteks eksplisit tetap tersedia.
+    console.warn('[ChapterDraft] Pencarian adegan terkait gagal:', error);
+  }
+  const relatedScenesContext = relatedDraftScenes.length
+    ? relatedDraftScenes.map((scene, index) => `[Cuplikan ${index + 1}] ${scene}`).join('\n\n')
+    : '';
   // getRelevantContext memakai 500 karakter terakhir untuk pencarian semantik.
   // Letakkan poin aktif paling akhir agar lore yang relevan dengan adegan ini
   // tidak tertutup oleh ekor draf bab yang sudah panjang.
@@ -29,7 +55,7 @@ export async function processChapterDraft(params: ChapterDraftParams): Promise<{
     const marker = index === params.activePointIndex ? '[POIN AKTIF]' : index < params.activePointIndex ? '[POIN SEBELUMNYA]' : '[POIN BERIKUTNYA]';
     return `${marker} ${index + 1}. ${point}`;
   }).join('\n');
-  const ragText = [params.draftOpening, params.previousDraft, params.chapterContext, planContext, params.chapterTitle, params.point].filter(Boolean).join('\n\n');
+  const ragText = [relatedScenesContext, params.draftOpening, params.previousDraft, params.chapterContext, planContext, params.chapterTitle, params.point].filter(Boolean).join('\n\n');
   const result = await executeAIAction({
     abortKey: params.abortKey ?? 'chapter-draft',
     actionType: 'other',
@@ -58,7 +84,7 @@ ${params.point}
 RINGKASAN BAB-BAB SEBELUMNYA DAN KONTEKS CERITA:
 ${params.chapterContext || '(Belum ada ringkasan bab sebelumnya.)'}
 
-BAGIAN AWAL DRAF BAB (REFERENSI FAKTA DAN DETAIL YANG SUDAH DIPERKENALKAN):\n${params.draftOpening || '(Tidak ada cuplikan awal terpisah.)'}\n\nDRAF BAB YANG SUDAH ADA, AKHIRNYA ADALAH TITIK SAMBUNG:
+ADEGAN TERKAIT DARI BAGIAN LAIN BAB INI (REFERENSI TAMBAHAN, BUKAN TITIK SAMBUNG):\n${relatedScenesContext || '(Tidak ada indeks adegan terkait yang tersedia.)'}\n\nBAGIAN AWAL DRAF BAB (REFERENSI FAKTA DAN DETAIL YANG SUDAH DIPERKENALKAN):\n${params.draftOpening || '(Tidak ada cuplikan awal terpisah.)'}\n\nDRAF BAB YANG SUDAH ADA, AKHIRNYA ADALAH TITIK SAMBUNG:
 ${params.previousDraft || '(Bab masih kosong.)'}
 
 Tulis bagian untuk poin rencana aktif. Jika draf sudah memiliki isi, lanjutkan langsung dari kalimat/paragraf terakhir tanpa mengulangnya. Buat bagian ini terasa sebagai kelanjutan dari satu bab utuh.`.trim(),
