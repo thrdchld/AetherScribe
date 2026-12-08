@@ -57,6 +57,7 @@ export function ChapterDraftWriter({ editor, chapter, chapters, points, bibleRul
         const snapshotId = await createAutoSnapshot(chapter.id!, editor.getHTML(), 'Sebelum menulis draf AI');
         if (snapshotId == null) throw new Error('Snapshot pengaman gagal dibuat. Draf tidak diubah.');
       }
+      let truncatedAt: number | null = null;
       for (let position = 0; position < indices.length; position++) {
         const index = indices[position];
         const point = points[index];
@@ -64,16 +65,23 @@ export function ChapterDraftWriter({ editor, chapter, chapters, points, bibleRul
         setProgress(`Menulis poin ${index + 1} dari ${points.length}…`);
         setPreview('');
         const currentDraft = editor.getText().trim();
-        const generated = await processChapterDraft({
+        const result = await processChapterDraft({
           chapterId: chapter.id!, chapterTitle: chapter.title, point, chapterContext: buildChapterContext(),
           previousDraft: currentDraft.slice(-5000), bibleRules, codexEntries, relationships,
           onChunk: chunk => setPreview(previous => previous + chunk),
         });
-        if (!generated) throw new Error(`Poin ${index + 1} tidak menghasilkan teks.`);
-        appendGenerated(generated);
+        if (!result.text) throw new Error(`Poin ${index + 1} tidak menghasilkan teks.`);
+        appendGenerated(result.text);
+        if (result.status === 'length') {
+          truncatedAt = index + 1;
+          setSelectedPoint(index);
+          break;
+        }
         setSelectedPoint(Math.min(index + 1, points.length - 1));
       }
-      setProgress('Selesai. Draf sudah ditambahkan ke editor.');
+      setProgress(truncatedAt === null
+        ? 'Selesai. Draf sudah ditambahkan ke editor.'
+        : `Poin ${truncatedAt} mencapai batas keluaran AI. Bagian yang dihasilkan sudah ditambahkan; pilih Tulis Poin Ini untuk melanjutkan poin tersebut.`);
       setPreview('');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Penulisan draf gagal.');
