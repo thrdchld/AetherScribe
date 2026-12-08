@@ -12,6 +12,7 @@ export interface ChapterDraftParams {
   activePointIndex: number;
   chapterContext: string;
   previousDraft: string;
+  draftOpening?: string;
   bibleRules: StoryBibleRule[];
   codexEntries: CodexEntry[];
   relationships: Relationship[];
@@ -28,7 +29,7 @@ export async function processChapterDraft(params: ChapterDraftParams): Promise<{
     const marker = index === params.activePointIndex ? '[POIN AKTIF]' : index < params.activePointIndex ? '[POIN SEBELUMNYA]' : '[POIN BERIKUTNYA]';
     return `${marker} ${index + 1}. ${point}`;
   }).join('\n');
-  const ragText = [params.previousDraft, params.chapterContext, planContext, params.chapterTitle, params.point].filter(Boolean).join('\n\n');
+  const ragText = [params.draftOpening, params.previousDraft, params.chapterContext, planContext, params.chapterTitle, params.point].filter(Boolean).join('\n\n');
   const result = await executeAIAction({
     abortKey: params.abortKey ?? 'chapter-draft',
     actionType: 'other',
