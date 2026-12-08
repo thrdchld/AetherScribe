@@ -32,7 +32,7 @@ export async function processChapterDraft(params: ChapterDraftParams): Promise<{
       const sceneHits = await searchManuscript(
         params.projectId,
         [params.draftOpening, params.previousDraft, params.point].filter(Boolean).join('\n\n').slice(-3000),
-        16,
+        40,
       );
       relatedDraftScenes = [...new Set(
         sceneHits
