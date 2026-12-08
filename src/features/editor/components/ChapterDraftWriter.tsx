@@ -37,9 +37,16 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
   const [preview, setPreview] = useState('');
   const [error, setError] = useState('');
   const mounted = useRef(true);
+  const activePlan = useRef<string[] | null>(null);
   useEffect(() => {
     setSelectedPoint(current => Math.min(current, Math.max(0, points.length - 1)));
-  }, [points.length]);
+    if (activePlan.current && (
+      activePlan.current.length !== points.length ||
+      activePlan.current.some((point, index) => point !== points[index])
+    )) {
+      cancelAI(abortKey);
+    }
+  }, [points, abortKey]);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; cancelAI(abortKey); };
@@ -61,6 +68,7 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
   const writePoints = async (indices: number[]) => {
     if (busy || !editor || editor.isDestroyed || indices.length === 0) return;
     setBusy(true); setError(''); setPreview('');
+    activePlan.current = [...points];
     try {
       const existingText = editor.getText().trim();
       if (existingText) {
@@ -100,10 +108,19 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
       setPreview('');
     } catch (cause) {
       if (mounted.current) {
-        setError(cause instanceof Error ? cause.message : 'Penulisan draf gagal.');
+        const planChanged = activePlan.current !== null && (
+          activePlan.current.length !== points.length ||
+          activePlan.current.some((point, index) => point !== points[index])
+        );
+        setError(planChanged
+          ? 'Rencana bab berubah saat AI menulis. Proses dihentikan agar poin lama tidak masuk ke naskah.'
+          : cause instanceof Error ? cause.message : 'Penulisan draf gagal.');
         setProgress('Proses berhenti. Bagian yang sudah berhasil ditulis tetap tersimpan di editor.');
       }
-    } finally { if (mounted.current) setBusy(false); }
+    } finally {
+      activePlan.current = null;
+      if (mounted.current) setBusy(false);
+    }
   };
 
   if (points.length === 0) return null;
