@@ -26,7 +26,7 @@ Pemulihan langsung dari kartu Riwayat Versi meminta persetujuan di dialog aplika
 
 ## Penulisan Draf Bab dengan AI
 
-- **Tulis Poin Ini** menghasilkan satu bagian berdasarkan poin rencana yang dipilih. **Tulis Semua Poin** memproses seluruh poin secara berurutan; hasil poin sebelumnya langsung masuk ke draf dan menjadi sambungan untuk poin berikutnya.
+- **Tulis Poin Ini** menghasilkan satu bagian berdasarkan poin rencana yang dipilih. **Tulis Semua Poin** memproses seluruh poin secara berurutan; hasil poin sebelumnya langsung masuk ke draf dan menjadi sambungan untuk poin berikutnya. Panel penulisan tampil di area Editor pada desktop dan ponsel. Jika keluaran model terpotong karena batas token, bagian parsial tetap dimasukkan dan proses berurutan berhenti pada poin itu agar penulis dapat melanjutkannya secara terarah.
 - Konteks penulisan memakai penyusun konteks AI yang sama dengan fitur lain: Story Bible, Codex, relasi, serta pemilihan lore relevan. Pemanggil juga menyertakan ringkasan maksimal delapan bab terdahulu, akhir bab sebelumnya, dan cuplikan akhir draf bab aktif.
 - Hasil ditambahkan ke posisi akhir naskah, bukan mengganti isi bab. Sebelum penambahan pertama pada bab yang sudah berisi teks, aplikasi wajib membuat snapshot otomatis. Jika snapshot gagal, penulisan dibatalkan. Dalam mode semua poin, bagian yang sudah berhasil ditulis tetap dipertahankan jika permintaan berikutnya gagal.
 - Fitur ini tidak memperbarui Codex, Story Bible, relasi, atau kanon secara otomatis. Penulis tetap memutuskan apakah fakta baru perlu dicatat.
