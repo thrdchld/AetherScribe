@@ -51,6 +51,7 @@ it('uses related indexed scenes from the same chapter as continuity references',
   countScenes.mockResolvedValue(25);
   searchScenes.mockResolvedValue([
     { chapterId: 12, chunkIndex: 2, snippet: 'Mira menyimpan kunci kuningan di saku mantel.', score: 0.91 },
+    { chapterId: 12, chunkIndex: 3, snippet: 'Mira pernah memakai mantel merah yang sudah dibuang.', score: 0.90 },
     { chapterId: 13, chunkIndex: 1, snippet: 'Adegan dari bab lain yang tidak boleh masuk.', score: 0.89 },
   ]);
   resolveContext.mockResolvedValue({});
@@ -60,10 +61,11 @@ it('uses related indexed scenes from the same chapter as continuity references',
     return 'Draf lanjutan.';
   });
 
-  await processChapterDraft({ ...params, draftOpening: 'Mira pulang ke rumah.' });
+  await processChapterDraft({ ...params, draftOpening: 'Mira pulang ke rumah.', draftTextForMatching: 'Mira menyimpan kunci kuningan di saku mantel.' });
 
   expect(searchScenes).toHaveBeenCalledWith(3, expect.stringContaining(params.point), 40);
   expect(userPrompt).toContain('Mira menyimpan kunci kuningan di saku mantel.');
+  expect(userPrompt).not.toContain('Mira pernah memakai mantel merah yang sudah dibuang.');
   expect(userPrompt).not.toContain('Adegan dari bab lain yang tidak boleh masuk.');
 });
 
