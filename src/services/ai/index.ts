@@ -1,3 +1,4 @@
+export { processChapterDraft } from './chapterDraft';
 import { getSettings } from './settings';
 import { formatBibleBlock } from '@/src/lib/storyBible';
 import { sanitizeFinding, sanitizeAuditFinding, stripWrappers, type CodexAuditFinding } from './resultParsing';
