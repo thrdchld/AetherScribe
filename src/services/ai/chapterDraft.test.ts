@@ -67,7 +67,11 @@ it('uses related indexed scenes from the same chapter as continuity references',
 
   await processChapterDraft({ ...params, draftOpening: 'Mira pulang ke rumah.', draftTextForMatching: 'Mira menyimpan kunci kuningan di saku mantel.' });
 
-  expect(searchScenes).toHaveBeenCalledWith(3, expect.stringContaining(params.point), 40, 12);
+  const searchQuery = searchScenes.mock.calls[0][1] as string;
+  expect(searchScenes).toHaveBeenCalledWith(3, expect.any(String), 40, 12);
+  expect(searchQuery).toContain('Mira pulang ke rumah.');
+  expect(searchQuery).toContain('Mira menyimpan kunci kuningan di saku mantel.');
+  expect(searchQuery).toContain(params.point);
   expect(userPrompt).toContain('Mira menyimpan kunci kuningan di saku mantel.');
   expect(userPrompt).not.toContain('Mira pernah memakai mantel merah yang sudah dibuang.');
   expect(userPrompt).not.toContain('Adegan dari bab lain yang tidak boleh masuk.');
@@ -122,4 +126,29 @@ it('uses the editor-specific abort key so parallel editors can cancel independen
     text: 'Draf.', status: 'complete',
   });
   expect(execute.mock.calls[0][0].abortKey).toBe('editor-instance-42');
+});
+
+it('keeps opening, ending, and active point in the scene query for long drafts', async () => {
+  countScenes.mockResolvedValue(10);
+  resolveContext.mockResolvedValue({});
+  execute.mockImplementation(async (config: { buildPrompts: (context: { useCaching: boolean; settings: { contextDepth: string } }) => Promise<unknown> }) => {
+    await config.buildPrompts({ useCaching: false, settings: { contextDepth: 'balanced' } });
+    return 'Draf.';
+  });
+  const opening = 'FAKTA AWAL YANG PENTING: kunci kuningan milik Mira.';
+  const ending = 'BAGIAN AKHIR DRAF: Mira kembali ke ruang tamu.';
+  const longDraft = 'Isi tengah yang panjang. '.repeat(500) + ending;
+
+  await processChapterDraft({
+    ...params,
+    draftOpening: opening,
+    previousDraft: longDraft,
+    point: 'Mira memeriksa kunci itu.',
+  });
+
+  const query = searchScenes.mock.calls[0][1] as string;
+  expect(query).toContain(opening);
+  expect(query).toContain(ending);
+  expect(query).toContain('Mira memeriksa kunci itu.');
+  expect(query.length).toBeLessThanOrEqual(3100);
 });

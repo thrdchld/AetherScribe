@@ -31,9 +31,17 @@ export async function processChapterDraft(params: ChapterDraftParams): Promise<{
     // Hanya gunakan pencarian semantik bila indeks naskah memang sudah dibuat.
     // Ini mencegah penulisan AI memicu unduhan model embedding tanpa persetujuan.
     if (await countIndexedScenes(params.projectId) > 0) {
+      // Ambil sampel dari awal dan akhir draf secara seimbang. Pemotongan
+      // ekor gabungan sebelumnya dapat membuang bagian pembuka sepenuhnya saat
+      // draf panjang, padahal detail awal sering menjadi jangkar kontinuitas.
+      const sceneSearchQuery = [
+        params.draftOpening?.slice(0, 1000),
+        params.previousDraft.slice(-1400),
+        params.point.slice(0, 600),
+      ].filter(Boolean).join('\n\n');
       const sceneHits = await searchManuscript(
         params.projectId,
-        [params.draftOpening, params.previousDraft, params.point].filter(Boolean).join('\n\n').slice(-3000),
+        sceneSearchQuery,
         40,
         params.chapterId,
       );

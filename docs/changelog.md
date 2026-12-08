@@ -6,6 +6,8 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-12-08
 
+- **Tulis Bab dengan AI** menyeimbangkan query pencarian adegan dari pembuka draf (maks. 1.000 karakter), ekor draf (1.400 karakter), dan poin aktif (600 karakter). Detail awal tidak lagi terbuang hanya karena ekor draf panjang.
+
 - **Tulis Bab dengan AI** memperjelas prioritas kontinuitas: draf yang ada menjadi sumber utama, perubahan keadaan terbaru mengalahkan detail lama, cuplikan semantik tidak otomatis dianggap sebagai keadaan terkini, dan pengetahuan narator dibedakan dari pengetahuan tiap tokoh. Jika fakta penting tidak cukup didukung konteks, AI diarahkan untuk tidak mengarang detail spesifik.
 
 - **Tulis Bab dengan AI** membatasi pencarian adegan terkait ke bab aktif melalui indeks gabungan proyek+ bab di IndexedDB. Pencarian hanya membaca vektor bab tersebut sebelum pemeringkatan top-40; pencarian umum seluruh proyek tetap memakai jalur pemindaian per batch. Hingga enam cuplikan yang masih cocok dengan draf aktif dapat dikirim sebagai referensi kontinuitas.
