@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { BookOpenText, LoaderCircle, PenLine } from 'lucide-react';
 import type { Chapter, CodexEntry, Relationship, StoryBibleRule } from '@/src/types';
@@ -8,7 +8,9 @@ import { createAutoSnapshot } from '@/src/services/snapshotService';
 interface ChapterDraftWriterProps {
   editor: Editor;
   chapter: Chapter;
-  chapters: Chapter[];
+  previousChapter?: Chapter;
+  previousChapterSummaries: { order: number; title: string; summary: string }[];
+  contextReady: boolean;
   points: string[];
   bibleRules: StoryBibleRule[];
   codexEntries: CodexEntry[];
@@ -27,7 +29,7 @@ function toParagraphHtml(value: string): string {
   ).join('');
 }
 
-export function ChapterDraftWriter({ editor, chapter, chapters, points, bibleRules, codexEntries, relationships }: ChapterDraftWriterProps) {
+export function ChapterDraftWriter({ editor, chapter, previousChapter, previousChapterSummaries, contextReady, points, bibleRules, codexEntries, relationships }: ChapterDraftWriterProps) {
   const [selectedPoint, setSelectedPoint] = useState(0);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
@@ -38,12 +40,9 @@ export function ChapterDraftWriter({ editor, chapter, chapters, points, bibleRul
     mounted.current = true;
     return () => { mounted.current = false; cancelAI('chapter-draft'); };
   }, []);
-  const previousChapters = useMemo(() => chapters.filter(item => item.id !== chapter.id && item.order < chapter.order).sort((a, b) => a.order - b.order), [chapters, chapter.id, chapter.order]);
-
   const buildChapterContext = () => {
-    const summaries = previousChapters.slice(-8).map(item => `${item.title}: ${item.summary?.trim() || '(Belum ada ringkasan.)'}`).join('\n');
-    const previous = previousChapters.at(-1);
-    const ending = previous ? toPlainText(previous.content || '').slice(-1400) : '';
+    const summaries = previousChapterSummaries.slice(-8).map(item => `${item.title}: ${item.summary.trim()}`).join('\n');
+    const ending = previousChapter ? toPlainText(previousChapter.content || '').slice(-1400) : '';
     return [summaries ? `RINGKASAN BAB TERDAHULU:\n${summaries}` : '', ending ? `AKHIR BAB SEBELUMNYA:\n${ending}` : ''].filter(Boolean).join('\n\n');
   };
 
@@ -105,14 +104,15 @@ export function ChapterDraftWriter({ editor, chapter, chapters, points, bibleRul
   return (
     <section className="mx-3 my-2 rounded-lg border border-indigo-200 bg-indigo-50/60 p-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/20" aria-label="Penulisan Draf dengan AI">
       <div className="mb-2 flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100"><BookOpenText size={16} /> Tulis Bab dengan AI</div>
+      {!contextReady && <p role="status" className="mb-2 text-xs text-slate-500">Menyiapkan konteks bab sebelumnya…</p>}
       <label className="mb-2 block text-xs text-slate-600 dark:text-slate-300">Poin rencana
-        <select value={selectedPoint} disabled={busy} onChange={event => setSelectedPoint(Number(event.target.value))} className="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+        <select value={selectedPoint} disabled={busy || !contextReady} onChange={event => setSelectedPoint(Number(event.target.value))} className="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm dark:border-slate-700 dark:bg-slate-900">
           {points.map((point, index) => <option key={`${index}-${point}`} value={index}>{index + 1}. {point}</option>)}
         </select>
       </label>
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={busy} onClick={() => void writePoints([selectedPoint])} className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-2 text-white disabled:opacity-50"><PenLine size={14} /> Tulis Poin Ini</button>
-        <button type="button" disabled={busy} onClick={() => void writePoints(points.map((_, index) => index))} className="rounded-md border border-indigo-300 px-3 py-2 text-indigo-700 disabled:opacity-50 dark:border-indigo-800 dark:text-indigo-300">Tulis Semua Poin</button>
+        <button type="button" disabled={busy || !contextReady} onClick={() => void writePoints([selectedPoint])} className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-2 text-white disabled:opacity-50"><PenLine size={14} /> Tulis Poin Ini</button>
+        <button type="button" disabled={busy || !contextReady} onClick={() => void writePoints(points.map((_, index) => index))} className="rounded-md border border-indigo-300 px-3 py-2 text-indigo-700 disabled:opacity-50 dark:border-indigo-800 dark:text-indigo-300">Tulis Semua Poin</button>
       </div>
       {busy && <p role="status" className="mt-2 flex items-center gap-2 text-xs text-indigo-700 dark:text-indigo-300"><LoaderCircle size={14} className="animate-spin" /> {progress}</p>}
       {!busy && progress && <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{progress}</p>}
