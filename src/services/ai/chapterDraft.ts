@@ -52,7 +52,7 @@ ${params.previousDraft || '(Bab masih kosong.)'}
 Tulis bagian untuk poin rencana aktif. Jika draf sudah memiliki isi, lanjutkan langsung dari kalimat/paragraf terakhir tanpa mengulangnya. Buat bagian ini terasa sebagai kelanjutan dari satu bab utuh.`.trim(),
       };
     },
-    callOptions: { temperature: 0.8, maxTokens: 6000, stream: true, onChunk: params.onChunk, onFinish: value => { status = value; } },
+    callOptions: { temperature: 0.8, maxTokens: 6000, stream: true, onChunk: params.onChunk, onFinish: params.onFinish },
   });
   return result.trim();
 }
