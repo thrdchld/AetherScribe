@@ -25,7 +25,7 @@ it('builds a scene prompt with chapter-scoped canon context and the preceding dr
   });
   const onChunk = vi.fn();
   const onFinish = vi.fn();
-  await expect(processChapterDraft({ ...params, onChunk, onFinish })).resolves.toBe('Hasil adegan.');
+  await expect(processChapterDraft({ ...params, onChunk, onFinish })).resolves.toEqual({ text: 'Hasil adegan.', status: 'complete' });
   expect(resolveContext).toHaveBeenCalledWith(false, 'balanced', [], [], [], expect.stringContaining('Mira menutup pintu.'), { chapterId: 12 });
   expect(prompts?.systemInstruction).toContain('Mira tinggal di Bandung.');
   expect(prompts?.userPrompt).toContain('Mira menemukan surat di laci.');
@@ -42,5 +42,5 @@ it('keeps cached canon context separate from the system instruction', async () =
     expect(prompts.systemInstruction).not.toContain('KONTEKS KANON CERITA');
     return 'Draf.';
   });
-  await expect(processChapterDraft(params)).resolves.toBe('Draf.');
+  await expect(processChapterDraft(params)).resolves.toEqual({ text: 'Draf.', status: 'complete' });
 });
