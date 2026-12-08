@@ -8,6 +8,7 @@ vi.mock('./context', () => ({ resolveContextBuilder: resolveContext }));
 
 const params: ChapterDraftParams = {
   chapterId: 12, chapterTitle: 'Bab Dua', point: 'Mira menemukan surat di laci.',
+  planPoints: ['Mira pulang.', 'Mira menemukan surat di laci.', 'Mira membaca surat itu.'], activePointIndex: 1,
   chapterContext: 'Bab sebelumnya berakhir di rumah Mira.', previousDraft: 'Mira menutup pintu.',
   bibleRules: [], codexEntries: [], relationships: [],
 };
@@ -32,6 +33,9 @@ it('builds a scene prompt with chapter-scoped canon context and the preceding dr
   expect(ragQuery.trim().endsWith(params.point)).toBe(true);
   expect(execute.mock.calls[0][0].abortKey).toBe('chapter-draft');
   expect(prompts?.systemInstruction).toContain('Mira tinggal di Bandung.');
+  expect(prompts?.userPrompt).toContain('[POIN SEBELUMNYA] 1. Mira pulang.');
+  expect(prompts?.userPrompt).toContain('[POIN AKTIF] 2. Mira menemukan surat di laci.');
+  expect(prompts?.userPrompt).toContain('[POIN BERIKUTNYA] 3. Mira membaca surat itu.');
   expect(prompts?.userPrompt).toContain('Mira menemukan surat di laci.');
   expect(prompts?.userPrompt).toContain('Mira menutup pintu.');
   expect(onChunk).toHaveBeenCalledWith('Paragraf baru.');
