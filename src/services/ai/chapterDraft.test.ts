@@ -62,7 +62,7 @@ it('uses related indexed scenes from the same chapter as continuity references',
 
   await processChapterDraft({ ...params, draftOpening: 'Mira pulang ke rumah.' });
 
-  expect(searchScenes).toHaveBeenCalledWith(3, expect.stringContaining(params.point), 16);
+  expect(searchScenes).toHaveBeenCalledWith(3, expect.stringContaining(params.point), 40);
   expect(userPrompt).toContain('Mira menyimpan kunci kuningan di saku mantel.');
   expect(userPrompt).not.toContain('Adegan dari bab lain yang tidak boleh masuk.');
 });
