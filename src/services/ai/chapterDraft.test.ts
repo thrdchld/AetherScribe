@@ -26,9 +26,11 @@ it('builds a scene prompt with chapter-scoped canon context and the preceding dr
   });
   const onChunk = vi.fn();
   const onFinish = vi.fn();
-  await expect(processChapterDraft({ ...params, onChunk, onFinish })).resolves.toEqual({ text: 'Hasil adegan.', status: 'complete' });
+  await expect(processChapterDraft({ ...params, draftOpening: 'Mira sejak awal membawa kunci kuningan.', onChunk, onFinish })).resolves.toEqual({ text: 'Hasil adegan.', status: 'complete' });
   expect(resolveContext).toHaveBeenCalledWith(false, 'balanced', [], [], [], expect.stringContaining('Mira menutup pintu.'), { chapterId: 12 });
   const ragQuery = resolveContext.mock.calls[0][0][5] as string;
+  expect(ragQuery).toContain('Mira sejak awal membawa kunci kuningan.');
+  expect(ragQuery.indexOf('Mira sejak awal membawa kunci kuningan.')).toBeLessThan(ragQuery.indexOf(params.previousDraft));
   expect(ragQuery.indexOf(params.previousDraft)).toBeLessThan(ragQuery.indexOf(params.point));
   expect(ragQuery.trim().endsWith(params.point)).toBe(true);
   expect(execute.mock.calls[0][0].abortKey).toBe('chapter-draft');
@@ -37,6 +39,7 @@ it('builds a scene prompt with chapter-scoped canon context and the preceding dr
   expect(prompts?.userPrompt).toContain('[POIN AKTIF] 2. Mira menemukan surat di laci.');
   expect(prompts?.userPrompt).toContain('[POIN BERIKUTNYA] 3. Mira membaca surat itu.');
   expect(prompts?.userPrompt).toContain('Mira menemukan surat di laci.');
+  expect(prompts?.userPrompt).toContain('Mira sejak awal membawa kunci kuningan.');
   expect(prompts?.userPrompt).toContain('Mira menutup pintu.');
   expect(onChunk).toHaveBeenCalledWith('Paragraf baru.');
   expect(onFinish).toHaveBeenCalledWith('complete');
