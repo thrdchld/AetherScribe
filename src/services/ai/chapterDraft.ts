@@ -1,0 +1,60 @@
+import type { CodexEntry, Relationship, StoryBibleRule } from '@/src/types';
+import type { StreamFinishStatus } from '@/src/services/ai/types';
+import { executeAIAction } from '@/src/services/ai/execution';
+import { resolveContextBuilder } from '@/src/services/ai/context';
+
+export interface ChapterDraftParams {
+  chapterId: number;
+  chapterTitle: string;
+  point: string;
+  chapterContext: string;
+  previousDraft: string;
+  bibleRules: StoryBibleRule[];
+  codexEntries: CodexEntry[];
+  relationships: Relationship[];
+  onChunk?: (chunk: string) => void;
+  onFinish?: (status: StreamFinishStatus) => void;
+}
+
+export async function processChapterDraft(params: ChapterDraftParams): Promise<string> {
+  let status: StreamFinishStatus = 'complete';
+  const ragText = [params.chapterTitle, params.point, params.chapterContext, params.previousDraft].filter(Boolean).join('\n\n');
+  const result = await executeAIAction({
+    abortKey: 'chapter-draft',
+    actionType: 'other',
+    buildPrompts: async ({ useCaching, settings }) => {
+      const { cachedContext, contextBlock } = await resolveContextBuilder(useCaching, settings.contextDepth, params.bibleRules, params.codexEntries, params.relationships, ragText, { chapterId: params.chapterId });
+      return {
+        cachedContext,
+        systemInstruction: `Kamu adalah penulis novel profesional yang sedang menulis satu bagian dari sebuah bab.
+
+ATURAN WAJIB:
+- Tulis prosa novel langsung dalam bahasa Indonesia yang alami, ringan dibaca, dan tidak terasa seperti ringkasan.
+- Patuhi Story Bible, Codex, fakta karakter, relasi, dan aturan dunia yang diberikan.
+- Jangan mengubah fakta kanon atau menciptakan informasi yang bertentangan dengan konteks.
+- Kembangkan hanya kejadian pada poin rencana aktif. Jangan melompat ke poin berikutnya atau menyelesaikan konflik yang belum waktunya.
+- Jaga kesinambungan waktu, tempat, sudut pandang, suasana, dan posisi tokoh dari draf sebelumnya.
+- Jangan mengulang paragraf terakhir draf sebelumnya. Mulai dari kelanjutan yang wajar.
+- Gunakan dialog dan tindakan konkret. Hindari menjelaskan rencana cerita kepada pembaca.
+- Kembalikan hanya teks naskah, tanpa judul tambahan, catatan, atau penjelasan.
+
+${contextBlock ? `KONTEKS KANON CERITA:\n${contextBlock}` : ''}`.trim(),
+        userPrompt: `JUDUL BAB: ${params.chapterTitle}
+
+POIN RENCANA YANG HARUS DITULIS SEKARANG:
+${params.point}
+
+RINGKASAN BAB-BAB SEBELUMNYA DAN KONTEKS CERITA:
+${params.chapterContext || '(Belum ada ringkasan bab sebelumnya.)'}
+
+DRAF BAB YANG SUDAH ADA, AKHIRNYA ADALAH TITIK SAMBUNG:
+${params.previousDraft || '(Bab masih kosong.)'}
+
+Tulis bagian untuk poin rencana aktif. Jika draf sudah memiliki isi, lanjutkan langsung dari kalimat/paragraf terakhir tanpa mengulangnya. Buat bagian ini terasa sebagai kelanjutan dari satu bab utuh.`.trim(),
+      };
+    },
+    callOptions: { temperature: 0.8, maxTokens: 6000, stream: true, onChunk: params.onChunk, onFinish: value => { status = value; } },
+  });
+  params.onFinish?.(status);
+  return result.trim();
+}
