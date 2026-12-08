@@ -6,6 +6,8 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-12-08
 
+- **Ringkasan bab otomatis** kini mencakup seluruh isi bab. Bab panjang dibagi menjadi bagian 12.000 karakter dengan tumpang tindih 600 karakter, diringkas satu per satu, lalu disatukan. Bab hingga 12.000 karakter tetap memakai satu permintaan AI.
+
 - **Konteks antar-bab** tidak lagi memakai ringkasan AI yang tertinggal dari revisi isi bab. Ringkasan manual tetap dipertahankan, dan prompt menegaskan bahwa ringkasan terdahulu adalah referensi padat, bukan sumber keadaan terkini.
 
 - **Tulis Bab dengan AI** menyeimbangkan query pencarian adegan dari pembuka draf (maks. 1.000 karakter), ekor draf (1.400 karakter), dan poin aktif (600 karakter). Detail awal tidak lagi terbuang hanya karena ekor draf panjang.
@@ -161,7 +163,8 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
   dibaca. Editor membedakan kondisi memuat, proyek kosong, dan bab yang
   sudah tidak tersedia.
 - Ringkasan bab otomatis memerlukan izin di Konfigurasi AI. Pengaturan
-  menjelaskan kapan bagian awal bab dikirim. Mode lokal hanya mengizinkan
+  menjelaskan pemrosesan seluruh isi bab, termasuk pemecahan bab panjang.
+  Mode lokal hanya mengizinkan
   Ollama, dan Papan Rencana menandai ringkasan parsial.
 - Navigasi penyebutan Codex di ponsel tetap bisa diketuk saat model semantik
   memuat atau gagal. Status model memakai ruang tersendiri di bawah area kerja.

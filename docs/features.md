@@ -1007,11 +1007,14 @@ Izin langsung dipersist lewat useAISettings dan dibaca ulang sebelum setiap disp
 
 **Pengaturan → Konfigurasi AI → Preferensi → Ringkasan bab otomatis**
 nonaktif secara bawaan dan berlaku langsung untuk browser ini. Setelah
-penulis meninggalkan bab selama delapan detik, proses dapat mengirim hingga
-15.000 karakter awal HTML bab. Kembali ke bab sebelum itu membatalkan timer.
-Bab dengan HTML kurang dari 50 karakter, ringkasan manual, atau ringkasan
-otomatis yang masih sesuai sumber dilewati. Papan Rencana menandai ringkasan
-otomatis dan menyebut bagian awal untuk ringkasan versi terkini yang terpotong.
+penulis meninggalkan bab selama delapan detik, proses mengirim seluruh HTML
+bab. Naskah hingga 12.000 karakter diringkas dalam satu permintaan. Naskah
+lebih panjang dibagi menjadi bagian maksimal 12.000 karakter dengan tumpang
+tindih 600 karakter; setiap bagian diringkas lalu catatannya disatukan menjadi
+ringkasan akhir. Ini menambah permintaan AI untuk bab panjang. Kembali ke bab
+sebelum timer berjalan membatalkannya. Bab dengan HTML kurang dari 50 karakter,
+ringkasan manual, atau ringkasan otomatis yang masih sesuai sumber dilewati.
+Ringkasan lama yang tidak lagi cocok dengan isi bab dibuat ulang dari seluruh bab.
 
 Daemon memakai penyedia utama dari pengaturan, tanpa penyedia cadangan.
 Cloud memerlukan kunci browser. Dalam mode lokal, Ollama harus dipilih dan

@@ -1,6 +1,6 @@
 import { readChapter } from '@/src/services/chapterQueries';
 import { hasManualChapterSummary } from '@/src/lib/chapterContracts';
-import { AUTO_SUMMARY_DELAY_MS, AUTO_SUMMARY_INPUT_LIMIT, readAutoSummaryEnabled } from '@/src/lib/autoSummarySettings';
+import { AUTO_SUMMARY_DELAY_MS, AUTO_SUMMARY_INPUT_LIMIT, AUTO_SUMMARY_OVERLAP, readAutoSummaryEnabled } from '@/src/lib/autoSummarySettings';
 import { useEffect, useRef } from 'react';
 import { useNavigation } from '@/src/contexts/NavigationContext';
 import { saveGeneratedSummary } from '@/src/services/chapterOperations';
@@ -9,6 +9,24 @@ import { KEY_PROVIDERS, readCredential } from '@/src/services/ai/credentialStore
 import { readProviderPolicy } from '@/src/services/ai/providerPolicy';
 
 // Beri penulis waktu untuk kembali ke bab sebelum meminta ringkasan.
+export function splitSummaryContent(content: string, limit = AUTO_SUMMARY_INPUT_LIMIT): string[] {
+  if (content.length <= limit) return [content];
+  const chunks: string[] = [];
+  let start = 0;
+  while (start < content.length) {
+    let end = Math.min(start + limit, content.length);
+    if (end < content.length) {
+      const paragraphBoundary = content.lastIndexOf('\n', end);
+      if (paragraphBoundary > start + Math.floor(limit * 0.6)) end = paragraphBoundary;
+    }
+    if (end <= start) end = Math.min(start + limit, content.length);
+    chunks.push(content.slice(start, end));
+    if (end >= content.length) break;
+    start = Math.max(start + 1, end - AUTO_SUMMARY_OVERLAP);
+  }
+  return chunks;
+}
+
 const pendingTimers = new Map<number, ReturnType<typeof setTimeout>>();
 const inFlight = new Set<number>();
 
@@ -107,23 +125,63 @@ export async function summarizeChapterBackground(chapterId: number) {
     const userModel = localStorage.getItem(`ai_model_${provider}`) || undefined;
     const model = getLightModelForProvider(provider) || userModel;
 
-    const systemInstruction = 
-      "Kamu adalah asisten editor novel profesional. Tugasmu adalah merangkum cerita bab yang diberikan ke dalam 1-2 paragraf singkat namun padat informasi. Fokus pada plot utama, karakter yang muncul, dan perubahan status quo. Format jawaban langsung ringkasan tanpa basa-basi.";
+    const chunks = splitSummaryContent(chapter.content);
+    const summaryInstruction =
+      "Kamu adalah asisten editor novel profesional. Ringkas seluruh informasi cerita yang diberikan secara faktual dan padat. Pertahankan tokoh, tindakan, sebab-akibat, perubahan keadaan, informasi yang diketahui tokoh, serta hal penting yang belum selesai. Jangan menambah kejadian atau menyimpulkan informasi yang tidak ada. Format jawaban langsung tanpa basa-basi.";
 
-    const excerpt = chapter.content.slice(0, AUTO_SUMMARY_INPUT_LIMIT);
-    const userPrompt = `${excerpt.length < chapter.content.length ? 'Bagian awal bab:' : 'Teks Bab:'}\n\n${excerpt}`;
-
-    const params = {
-      systemInstruction,
-      userPrompt,
-      temperature: 0.3,
-      maxTokens: 700, // ringkasan 1-2 paragraf; plafon mencegah output liar
-      model,
-      provider,
-      actionType: 'summarize' as const
-    };
-
-    const summary = (await callProxy(provider, { ...params, signal: controller.signal }, apiKey)).trim();
+    let summary = '';
+    if (chunks.length === 1) {
+      summary = (await callProxy(provider, {
+        systemInstruction: summaryInstruction,
+        userPrompt: `Teks Bab:\n\n${chunks[0]}`,
+        temperature: 0.3,
+        maxTokens: 700,
+        model,
+        provider,
+        actionType: 'summarize',
+        signal: controller.signal
+      }, apiKey)).trim();
+    } else {
+      const chunkSummaries: string[] = [];
+      for (let index = 0; index < chunks.length; index++) {
+        if (controller.signal.aborted) return;
+        const currentTarget = readSummaryTarget();
+        if (!currentTarget || currentTarget.provider !== initialProvider) {
+          controller.abort();
+          return;
+        }
+        const part = (await callProxy(provider, {
+          systemInstruction:
+            "Kamu merangkum satu bagian dari sebuah bab novel, bukan keseluruhan bab. Catat hanya kejadian dan fakta yang benar-benar muncul pada bagian ini. Pertahankan nama tokoh, tindakan, sebab-akibat, perubahan keadaan, informasi yang diketahui tokoh, dan hal penting yang belum selesai. Jangan mengarang atau menyimpulkan kejadian di luar bagian ini. Tulis ringkasan faktual yang padat.",
+          userPrompt: `BAGIAN ${index + 1} DARI ${chunks.length}\n\n${chunks[index]}`,
+          temperature: 0.3,
+          maxTokens: 450,
+          model,
+          provider,
+          actionType: 'summarize',
+          signal: controller.signal
+        }, apiKey)).trim();
+        if (!part || controller.signal.aborted) return;
+        chunkSummaries.push(part);
+      }
+      if (controller.signal.aborted) return;
+      const currentTarget = readSummaryTarget();
+      if (!currentTarget || currentTarget.provider !== initialProvider) {
+        controller.abort();
+        return;
+      }
+      summary = (await callProxy(provider, {
+        systemInstruction:
+          "Kamu adalah editor novel yang menyatukan catatan bagian-bagian dari SATU bab menjadi ringkasan akhir 1-2 paragraf. Gabungkan kejadian secara kronologis, hilangkan pengulangan akibat bagian yang saling tumpang tindih, dan pertahankan perubahan status quo serta informasi penting. Jangan menambah fakta, mengubah urutan sebab-akibat, atau menganggap dugaan sebagai kejadian. Jawab hanya ringkasan akhir.",
+        userPrompt: `CATATAN SELURUH BAGIAN BAB, URUT SESUAI NASKAH:\n\n${chunkSummaries.map((part, index) => `Bagian ${index + 1}:\n${part}`).join('\n\n')}`,
+        temperature: 0.3,
+        maxTokens: 700,
+        model,
+        provider,
+        actionType: 'summarize',
+        signal: controller.signal
+      }, apiKey)).trim();
+    }
     onSettingsChange();
     if (summary && !controller.signal.aborted) {
       await saveGeneratedSummary(chapter, summary, sourceHash, controller.signal);

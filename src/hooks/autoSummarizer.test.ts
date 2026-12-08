@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { db } from '@/src/db';
 import { updateChapter } from '@/src/services/chapterOperations';
 import { AUTO_SUMMARY_KEY, AUTO_SUMMARY_INPUT_LIMIT } from '@/src/lib/autoSummarySettings';
-import { summarizeChapterBackground } from './useAutoSummarizer';
+import { summarizeChapterBackground, splitSummaryContent } from './useAutoSummarizer';
 const stored = new Map<string, string>();
 const session = new Map<string, string>();
 const { proxy } = vi.hoisted(() => ({ proxy: vi.fn() }));
@@ -42,20 +42,42 @@ it('pauses a cloud selection in local mode and uses only enabled Ollama without 
   expect(proxy).toHaveBeenCalledExactlyOnceWith('ollama', expect.objectContaining({ model: 'model-local' }), undefined);
 });
 
-it('uses the selected browser credential and sends only the documented opening of a long chapter', async () => {
+it('uses the selected browser credential and summarizes every part of a long chapter', async () => {
   stored.set('ai_key_storage', 'session');
   stored.set('ai_provider', 'openai');
   stored.set('ai_key_openai', btoa('old-persistent-key'));
   session.set('ai_key_google', 'other-provider-key');
-  const prefix = '<p>' + 'B'.repeat(AUTO_SUMMARY_INPUT_LIMIT - 3);
-  await db.chapters.update(1, { content: prefix + ' Akhir berbeda.</p>' });
+  const content = `OPENING_MARKER ${'A'.repeat(AUTO_SUMMARY_INPUT_LIMIT)}\nMIDDLE_MARKER ${'B'.repeat(AUTO_SUMMARY_INPUT_LIMIT)}\nENDING_MARKER`;
+  const chunks = splitSummaryContent(content);
+  const prompts: string[] = [];
+  proxy.mockImplementation((_provider, params) => {
+    prompts.push(params.userPrompt);
+    return Promise.resolve(prompts.length <= chunks.length ? `Part summary ${prompts.length}` : 'Final consolidated summary');
+  });
+  await db.chapters.update(1, { content });
   await summarizeChapterBackground(1);
   expect(proxy).not.toHaveBeenCalled();
   session.set('ai_key_openai', 'current-session-key');
   await summarizeChapterBackground(1);
-  expect(proxy).toHaveBeenCalledExactlyOnceWith('openai', expect.objectContaining({
-    userPrompt: `Bagian awal bab:\n\n${prefix}`,
+  expect(proxy).toHaveBeenCalledTimes(chunks.length + 1);
+  expect(proxy).toHaveBeenNthCalledWith(1, 'openai', expect.objectContaining({
+    userPrompt: expect.stringContaining('OPENING_MARKER'),
   }), 'current-session-key');
+  expect(prompts.some(prompt => prompt.includes('MIDDLE_MARKER'))).toBe(true);
+  expect(prompts.some(prompt => prompt.includes('ENDING_MARKER'))).toBe(true);
+  expect(prompts.at(-1)).toContain('Part summary 1');
+  expect(prompts.at(-1)).toContain(`Part summary ${chunks.length}`);
+  expect((await db.chapters.get(1))?.summary).toBe('Final consolidated summary');
+});
+
+it('keeps short chapters on a single AI request', async () => {
+  const content = 'Short complete chapter. '.repeat(20);
+  expect(splitSummaryContent(content)).toEqual([content]);
+  await db.chapters.update(1, { content });
+  await summarizeChapterBackground(1);
+  expect(proxy).toHaveBeenCalledExactlyOnceWith('google', expect.objectContaining({
+    userPrompt: `Teks Bab:\n\n${content}`,
+  }), 'fixture');
 });
 
 it.each([AUTO_SUMMARY_KEY, 'ai_local_only'])('aborts and discards a pending response after %s changes', async key => {
