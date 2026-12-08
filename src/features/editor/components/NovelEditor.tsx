@@ -408,12 +408,7 @@ function NovelEditorInner({ chapterId, projectId, chapter, editor, bindings }: N
       isFocusMode={isFocusMode}
       containerRef={containerRef}
       header={<EditorHeader title={title} onTitleChange={handleTitleChange} />}
-      plan={planPoints?.length ? <>
-        <ChapterPlan key={chapterId} chapterId={chapterId} points={planPoints} inEditor />
-        <ChapterDraftWriter editor={editor} chapter={chapter} chapters={allChapters ?? []} points={planPoints}
-          bibleRules={bibleRules || []} codexEntries={codexEntries || []} relationships={relationships || []} />
-      </> : <ChapterDraftWriter editor={editor} chapter={chapter} chapters={allChapters ?? []} points={[]}
-        bibleRules={bibleRules || []} codexEntries={codexEntries || []} relationships={relationships || []} />}
+      plan={planPoints?.length ? <ChapterPlan key={chapterId} chapterId={chapterId} points={planPoints} inEditor /> : null}
       toolbar={<EditorToolbar editor={editor} />}
       footer={
         <NovelFooter 
@@ -445,6 +440,8 @@ function NovelEditorInner({ chapterId, projectId, chapter, editor, bindings }: N
       rail={<EditorActivityRail />}
     >
       <div className="relative w-full">
+        {!isFocusMode && <ChapterDraftWriter editor={editor} chapter={chapter} chapters={allChapters ?? []} points={planPoints ?? []}
+          bibleRules={bibleRules || []} codexEntries={codexEntries || []} relationships={relationships || []} />}
         <AnimatePresence>
           {isSearchOpen && (
             <SearchReplaceBar
