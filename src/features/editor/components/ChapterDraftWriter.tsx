@@ -71,6 +71,7 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
         if (!point) continue;
         setProgress(`Menulis poin ${index + 1} dari ${points.length}…`);
         setPreview('');
+        const draftBeforeRequest = editor.getHTML();
         const currentDraft = editor.getText().trim();
         const result = await processChapterDraft({
           chapterId: chapter.id!, chapterTitle: chapter.title, point, chapterContext: buildChapterContext(),
@@ -78,6 +79,7 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
           onChunk: chunk => { if (mounted.current) setPreview(previous => previous + chunk); },
         });
         if (!mounted.current || editor.isDestroyed) return;
+        if (editor.getHTML() !== draftBeforeRequest) throw new Error('Naskah berubah saat AI sedang menulis. Hasil AI tidak dimasukkan agar perubahanmu tetap aman. Jalankan kembali poin ini.');
         if (!result.text) throw new Error(`Poin ${index + 1} tidak menghasilkan teks.`);
         appendGenerated(result.text);
         if (result.status === 'length') {
