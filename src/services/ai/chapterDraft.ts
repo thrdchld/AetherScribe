@@ -19,7 +19,10 @@ export interface ChapterDraftParams {
 
 export async function processChapterDraft(params: ChapterDraftParams): Promise<{ text: string; status: StreamFinishStatus }> {
   let status: StreamFinishStatus = 'complete';
-  const ragText = [params.chapterTitle, params.point, params.chapterContext, params.previousDraft].filter(Boolean).join('\n\n');
+  // getRelevantContext memakai 500 karakter terakhir untuk pencarian semantik.
+  // Letakkan poin aktif paling akhir agar lore yang relevan dengan adegan ini
+  // tidak tertutup oleh ekor draf bab yang sudah panjang.
+  const ragText = [params.previousDraft, params.chapterContext, params.chapterTitle, params.point].filter(Boolean).join('\n\n');
   const result = await executeAIAction({
     abortKey: params.abortKey ?? 'chapter-draft',
     actionType: 'other',
