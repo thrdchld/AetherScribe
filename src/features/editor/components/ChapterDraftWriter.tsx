@@ -38,7 +38,14 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
   const [error, setError] = useState('');
   const mounted = useRef(true);
   const activePlan = useRef<string[] | null>(null);
+  const latestPlan = useRef(points);
+  latestPlan.current = points;
   const planChanged = useRef(false);
+  const isActivePlanCurrent = () => {
+    const active = activePlan.current;
+    const latest = latestPlan.current;
+    return active !== null && active.length === latest.length && active.every((point, index) => point === latest[index]);
+  };
   useEffect(() => {
     setSelectedPoint(current => Math.min(current, Math.max(0, points.length - 1)));
     if (activePlan.current && (
@@ -77,6 +84,10 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
       if (existingText) {
         const snapshotId = await createAutoSnapshot(chapter.id!, editor.getHTML(), 'Sebelum menulis draf AI');
         if (!mounted.current || editor.isDestroyed) return;
+        if (!isActivePlanCurrent()) {
+          planChanged.current = true;
+          throw new Error('Rencana bab berubah saat AI menulis.');
+        }
         if (snapshotId == null) throw new Error('Snapshot pengaman gagal dibuat. Draf tidak diubah.');
       }
       let truncatedAt: number | null = null;
@@ -94,6 +105,10 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
           onChunk: chunk => { if (mounted.current) setPreview(previous => previous + chunk); },
         });
         if (!mounted.current || editor.isDestroyed) return;
+        if (!isActivePlanCurrent()) {
+          planChanged.current = true;
+          throw new Error('Rencana bab berubah saat AI menulis.');
+        }
         if (editor.getHTML() !== draftBeforeRequest) throw new Error('Naskah berubah saat AI sedang menulis. Hasil AI tidak dimasukkan agar perubahanmu tetap aman. Jalankan kembali poin ini.');
         if (!result.text) throw new Error(`Poin ${index + 1} tidak menghasilkan teks.`);
         appendGenerated(result.text);
