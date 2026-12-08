@@ -1,0 +1,103 @@
+import { useMemo, useState } from 'react';
+import type { Editor } from '@tiptap/react';
+import { BookOpenText, LoaderCircle, PenLine } from 'lucide-react';
+import type { Chapter, CodexEntry, Relationship, StoryBibleRule } from '@/src/types';
+import { processChapterDraft } from '@/src/services/ai/chapterDraft';
+import { createAutoSnapshot } from '@/src/services/snapshotService';
+
+interface ChapterDraftWriterProps {
+  editor: Editor;
+  chapter: Chapter;
+  chapters: Chapter[];
+  points: string[];
+  bibleRules: StoryBibleRule[];
+  codexEntries: CodexEntry[];
+  relationships: Relationship[];
+}
+
+function toPlainText(value: string): string {
+  const element = document.createElement('div');
+  element.innerHTML = value;
+  return (element.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function toParagraphHtml(value: string): string {
+  return value.trim().split(/\n\s*\n/).map(paragraph =>
+    `<p>${paragraph.split('\n').map(line => line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')).join('<br>')}</p>`
+  ).join('');
+}
+
+export function ChapterDraftWriter({ editor, chapter, chapters, points, bibleRules, codexEntries, relationships }: ChapterDraftWriterProps) {
+  const [selectedPoint, setSelectedPoint] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState('');
+  const [preview, setPreview] = useState('');
+  const [error, setError] = useState('');
+  const previousChapters = useMemo(() => chapters.filter(item => item.id !== chapter.id && item.order < chapter.order).sort((a, b) => a.order - b.order), [chapters, chapter.id, chapter.order]);
+
+  const buildChapterContext = () => {
+    const summaries = previousChapters.slice(-8).map(item => `${item.title}: ${item.summary?.trim() || '(Belum ada ringkasan.)'}`).join('\n');
+    const previous = previousChapters.at(-1);
+    const ending = previous ? toPlainText(previous.content || '').slice(-1400) : '';
+    return [summaries ? `RINGKASAN BAB TERDAHULU:\n${summaries}` : '', ending ? `AKHIR BAB SEBELUMNYA:\n${ending}` : ''].filter(Boolean).join('\n\n');
+  };
+
+  const appendGenerated = (text: string) => {
+    const html = toParagraphHtml(text);
+    if (!html) throw new Error('AI tidak menghasilkan teks yang bisa dimasukkan.');
+    editor.chain().focus().setTextSelection(editor.state.doc.content.size - 1).insertContent(html).run();
+  };
+
+  const writePoints = async (indices: number[]) => {
+    if (busy || !editor || editor.isDestroyed || indices.length === 0) return;
+    setBusy(true); setError(''); setPreview('');
+    try {
+      const existingText = editor.getText().trim();
+      if (existingText) {
+        const snapshotId = await createAutoSnapshot(chapter.id!, editor.getHTML(), 'Sebelum menulis draf AI');
+        if (snapshotId == null) throw new Error('Snapshot pengaman gagal dibuat. Draf tidak diubah.');
+      }
+      for (let position = 0; position < indices.length; position++) {
+        const index = indices[position];
+        const point = points[index];
+        if (!point) continue;
+        setProgress(`Menulis poin ${index + 1} dari ${points.length}…`);
+        setPreview('');
+        const currentDraft = editor.getText().trim();
+        const generated = await processChapterDraft({
+          chapterId: chapter.id!, chapterTitle: chapter.title, point, chapterContext: buildChapterContext(),
+          previousDraft: currentDraft.slice(-5000), bibleRules, codexEntries, relationships,
+          onChunk: chunk => setPreview(previous => previous + chunk),
+        });
+        if (!generated) throw new Error(`Poin ${index + 1} tidak menghasilkan teks.`);
+        appendGenerated(generated);
+        setSelectedPoint(Math.min(index + 1, points.length - 1));
+      }
+      setProgress('Selesai. Draf sudah ditambahkan ke editor.');
+      setPreview('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Penulisan draf gagal.');
+      setProgress('Proses berhenti. Bagian yang sudah berhasil ditulis tetap tersimpan di editor.');
+    } finally { setBusy(false); }
+  };
+
+  if (points.length === 0) return null;
+  return (
+    <section className="mx-3 my-2 rounded-lg border border-indigo-200 bg-indigo-50/60 p-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/20" aria-label="Penulisan Draf dengan AI">
+      <div className="mb-2 flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100"><BookOpenText size={16} /> Tulis Bab dengan AI</div>
+      <label className="mb-2 block text-xs text-slate-600 dark:text-slate-300">Poin rencana
+        <select value={selectedPoint} disabled={busy} onChange={event => setSelectedPoint(Number(event.target.value))} className="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+          {points.map((point, index) => <option key={`${index}-${point}`} value={index}>{index + 1}. {point}</option>)}
+        </select>
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={busy} onClick={() => void writePoints([selectedPoint])} className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-2 text-white disabled:opacity-50"><PenLine size={14} /> Tulis Poin Ini</button>
+        <button type="button" disabled={busy} onClick={() => void writePoints(points.map((_, index) => index))} className="rounded-md border border-indigo-300 px-3 py-2 text-indigo-700 disabled:opacity-50 dark:border-indigo-800 dark:text-indigo-300">Tulis Semua Poin</button>
+      </div>
+      {busy && <p role="status" className="mt-2 flex items-center gap-2 text-xs text-indigo-700 dark:text-indigo-300"><LoaderCircle size={14} className="animate-spin" /> {progress}</p>}
+      {!busy && progress && <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{progress}</p>}
+      {busy && preview && <p className="mt-2 max-h-28 overflow-y-auto whitespace-pre-wrap rounded bg-white/70 p-2 text-xs text-slate-600 dark:bg-slate-900/70 dark:text-slate-300">{preview.slice(-1200)}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-rose-600">{error}</p>}
+    </section>
+  );
+}
