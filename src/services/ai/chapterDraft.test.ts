@@ -44,3 +44,17 @@ it('keeps cached canon context separate from the system instruction', async () =
   });
   await expect(processChapterDraft(params)).resolves.toEqual({ text: 'Draf.', status: 'complete' });
 });
+
+it('returns a partial-output status so sequential writing can stop safely', async () => {
+  resolveContext.mockResolvedValue({});
+  execute.mockImplementation(async (config: { buildPrompts: (context: { useCaching: boolean; settings: { contextDepth: string } }) => Promise<unknown>; callOptions: { onFinish?: (status: 'length') => void } }) => {
+    await config.buildPrompts({ useCaching: false, settings: { contextDepth: 'balanced' } });
+    config.callOptions.onFinish?.('length');
+    return 'Draf terpotong.';
+  });
+  const onFinish = vi.fn();
+  await expect(processChapterDraft({ ...params, onFinish })).resolves.toEqual({
+    text: 'Draf terpotong.', status: 'length',
+  });
+  expect(onFinish).toHaveBeenCalledWith('length');
+});
