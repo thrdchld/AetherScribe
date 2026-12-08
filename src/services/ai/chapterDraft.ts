@@ -58,7 +58,7 @@ ${params.point}
 RINGKASAN BAB-BAB SEBELUMNYA DAN KONTEKS CERITA:
 ${params.chapterContext || '(Belum ada ringkasan bab sebelumnya.)'}
 
-DRAF BAB YANG SUDAH ADA, AKHIRNYA ADALAH TITIK SAMBUNG:
+BAGIAN AWAL DRAF BAB (REFERENSI FAKTA DAN DETAIL YANG SUDAH DIPERKENALKAN):\n${params.draftOpening || '(Tidak ada cuplikan awal terpisah.)'}\n\nDRAF BAB YANG SUDAH ADA, AKHIRNYA ADALAH TITIK SAMBUNG:
 ${params.previousDraft || '(Bab masih kosong.)'}
 
 Tulis bagian untuk poin rencana aktif. Jika draf sudah memiliki isi, lanjutkan langsung dari kalimat/paragraf terakhir tanpa mengulangnya. Buat bagian ini terasa sebagai kelanjutan dari satu bab utuh.`.trim(),
