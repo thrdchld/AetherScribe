@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { BookOpenText, LoaderCircle, PenLine } from 'lucide-react';
 import type { Chapter, CodexEntry, Relationship, StoryBibleRule } from '@/src/types';
@@ -39,14 +39,14 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
   const mounted = useRef(true);
   const activePlan = useRef<string[] | null>(null);
   const latestPlan = useRef(points);
-  latestPlan.current = points;
   const planChanged = useRef(false);
   const isActivePlanCurrent = () => {
     const active = activePlan.current;
     const latest = latestPlan.current;
     return active !== null && active.length === latest.length && active.every((point, index) => point === latest[index]);
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
+    latestPlan.current = points;
     setSelectedPoint(current => Math.min(current, Math.max(0, points.length - 1)));
     if (activePlan.current && (
       activePlan.current.length !== points.length ||
