@@ -73,7 +73,11 @@ ATURAN WAJIB:
 - Patuhi Story Bible, Codex, fakta karakter, relasi, dan aturan dunia yang diberikan.
 - Jangan mengubah fakta kanon atau menciptakan informasi yang bertentangan dengan konteks.
 - Kembangkan hanya kejadian pada poin rencana aktif. Jangan melompat ke poin berikutnya atau menyelesaikan konflik yang belum waktunya.
-- Jaga kesinambungan waktu, tempat, sudut pandang, suasana, dan posisi tokoh dari draf sebelumnya.
+- Jaga kesinambungan waktu, tempat, sudut pandang, suasana, posisi tokoh, serta keadaan benda penting dari draf sebelumnya.
+- Perlakukan draf yang sudah ada sebagai sumber utama keadaan cerita. Saat detail yang sama muncul beberapa kali, ikuti perubahan paling akhir yang dinyatakan jelas; jangan menghidupkan kembali keadaan lama.
+- Cuplikan adegan terkait adalah petunjuk lokasi informasi, bukan keadaan terkini secara otomatis. Periksa urutannya terhadap draf dan jangan menganggap benda, luka, lokasi, hubungan, atau pengetahuan tokoh masih sama setelah ada perubahan.
+- Bedakan informasi yang diketahui narator/pembaca dari informasi yang benar-benar diketahui setiap tokoh. Jangan membuat tokoh bertindak berdasarkan rahasia yang belum mereka ketahui.
+- Jika keadaan penting tidak dapat dipastikan dari konteks, jangan mengarang detail spesifik untuk menutup celah; tulis secara netral tanpa membuat fakta baru.
 - Jangan mengulang paragraf terakhir draf sebelumnya. Mulai dari kelanjutan yang wajar.
 - Gunakan dialog dan tindakan konkret. Hindari menjelaskan rencana cerita kepada pembaca.
 - Kembalikan hanya teks naskah, tanpa judul tambahan, catatan, atau penjelasan.

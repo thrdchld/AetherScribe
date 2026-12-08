@@ -36,6 +36,10 @@ it('builds a scene prompt with chapter-scoped canon context and the preceding dr
   expect(ragQuery.trim().endsWith(params.point)).toBe(true);
   expect(execute.mock.calls[0][0].abortKey).toBe('chapter-draft');
   expect(prompts?.systemInstruction).toContain('Mira tinggal di Bandung.');
+  expect(prompts?.systemInstruction).toContain('ikuti perubahan paling akhir yang dinyatakan jelas');
+  expect(prompts?.systemInstruction).toContain('bukan keadaan terkini secara otomatis');
+  expect(prompts?.systemInstruction).toContain('informasi yang benar-benar diketahui setiap tokoh');
+  expect(prompts?.systemInstruction).toContain('jangan mengarang detail spesifik');
   expect(prompts?.userPrompt).toContain('[POIN SEBELUMNYA] 1. Mira pulang.');
   expect(prompts?.userPrompt).toContain('[POIN AKTIF] 2. Mira menemukan surat di laci.');
   expect(prompts?.userPrompt).toContain('[POIN BERIKUTNYA] 3. Mira membaca surat itu.');
