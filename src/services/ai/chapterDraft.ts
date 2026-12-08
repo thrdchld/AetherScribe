@@ -27,8 +27,8 @@ export async function processChapterDraft(params: ChapterDraftParams): Promise<{
   const planContext = params.planPoints.map((point, index) => {
     const marker = index === params.activePointIndex ? '[POIN AKTIF]' : index < params.activePointIndex ? '[POIN SEBELUMNYA]' : '[POIN BERIKUTNYA]';
     return `${marker} ${index + 1}. ${point}`;
-  }).join('\\n');
-  const ragText = [params.previousDraft, params.chapterContext, planContext, params.chapterTitle, params.point].filter(Boolean).join('\\n\\n');
+  }).join('\n');
+  const ragText = [params.previousDraft, params.chapterContext, planContext, params.chapterTitle, params.point].filter(Boolean).join('\n\n');
   const result = await executeAIAction({
     abortKey: params.abortKey ?? 'chapter-draft',
     actionType: 'other',
@@ -51,7 +51,7 @@ ATURAN WAJIB:
 ${contextBlock ? `KONTEKS KANON CERITA:\n${contextBlock}` : ''}`.trim(),
         userPrompt: `JUDUL BAB: ${params.chapterTitle}
 
-POIN RENCANA YANG HARUS DITULIS SEKARANG:
+URUTAN RENCANA BAB (POIN SEBELUMNYA DAN BERIKUTNYA HANYA KONTEKS):\n${planContext || '(Tidak ada urutan rencana.)'}\n\nPOIN RENCANA YANG HARUS DITULIS SEKARANG:
 ${params.point}
 
 RINGKASAN BAB-BAB SEBELUMNYA DAN KONTEKS CERITA:
