@@ -101,7 +101,7 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
         const currentDraft = editor.getText().trim();
         const result = await processChapterDraft({
           abortKey, chapterId: chapter.id!, projectId: chapter.projectId, chapterTitle: chapter.title, point, planPoints: [...points], activePointIndex: index, chapterContext: buildChapterContext(),
-          draftOpening: currentDraft.length > 5000 ? currentDraft.slice(0, 1800) : '', previousDraft: currentDraft.slice(-5000), bibleRules, codexEntries, relationships,
+          draftOpening: currentDraft.length > 5000 ? currentDraft.slice(0, 1800) : '', draftTextForMatching: currentDraft, previousDraft: currentDraft.slice(-5000), bibleRules, codexEntries, relationships,
           onChunk: chunk => { if (mounted.current) setPreview(previous => previous + chunk); },
         });
         if (!mounted.current || editor.isDestroyed) return;
