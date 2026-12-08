@@ -114,8 +114,9 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
       </label>
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy || !contextReady} onClick={() => void writePoints([selectedPoint])} className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-2 text-white disabled:opacity-50"><PenLine size={14} /> Tulis Poin Ini</button>
-        <button type="button" disabled={busy || !contextReady} onClick={() => void writePoints(points.map((_, index) => index))} className="rounded-md border border-indigo-300 px-3 py-2 text-indigo-700 disabled:opacity-50 dark:border-indigo-800 dark:text-indigo-300">Tulis Semua Poin</button>
+        <button type="button" disabled={busy || !contextReady} onClick={() => void writePoints(points.slice(selectedPoint).map((_, offset) => selectedPoint + offset))} className="rounded-md border border-indigo-300 px-3 py-2 text-indigo-700 disabled:opacity-50 dark:border-indigo-800 dark:text-indigo-300">Tulis Semua Poin</button>
       </div>
+      <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Tulis Semua Poin dimulai dari poin yang dipilih hingga poin terakhir.</p>
       {busy && <p role="status" className="mt-2 flex items-center gap-2 text-xs text-indigo-700 dark:text-indigo-300"><LoaderCircle size={14} className="animate-spin" /> {progress}</p>}
       {!busy && progress && <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{progress}</p>}
       {busy && preview && <p className="mt-2 max-h-28 overflow-y-auto whitespace-pre-wrap rounded bg-white/70 p-2 text-xs text-slate-600 dark:bg-slate-900/70 dark:text-slate-300">{preview.slice(-1200)}</p>}
