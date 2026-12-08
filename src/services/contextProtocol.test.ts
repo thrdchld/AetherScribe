@@ -6,7 +6,7 @@ import { buildPacingReport } from '@/src/lib/pacingHeatmap';
 
 const entry = { id: 1, projectId: 1, name: 'Ada', aliases: [], tags: [], category: 'character', description: '' };
 const inputs: ContextPayloads = {
- SEARCH_MANUSCRIPT: { projectId: 1, query: 'fixture' }, GET_RELEVANT_CONTEXT: { text: 'Ada', allCodex: [entry] },
+ SEARCH_MANUSCRIPT: { projectId: 1, query: 'fixture', chapterId: 12 }, GET_RELEVANT_CONTEXT: { text: 'Ada', allCodex: [entry] },
  GET_CODEX_MATCHES: { chunks: [{ pos: 0, text: 'Ada' }], allCodex: [entry] },
  GET_RELEVANT_BIBLE_RULES: { text: '', allRules: [], maxChars: 100 }, INVALIDATE_CACHE: {},
  SCAN_APPEARANCES: { entry, chapters: [{ id: 1, content: 'Ada' }] }, COUNT_TOKENS: { text: 'Ada' },
@@ -34,6 +34,12 @@ it.each(Object.keys(outputs) as ContextTaskType[])('accepts real %s results and 
  expect(validContextResult(task, structuredClone(outputs[task]))).toBe(true);
  expect(validContextResult(task, null)).toBe(false);
 });
+it('accepts manuscript search scoped to a chapter and keeps chapter scope optional', () => {
+ expect(isContextRequest({ type: 'SEARCH_MANUSCRIPT', id: 1, payload: { projectId: 1, query: 'fixture', chapterId: 12 } })).toBe(true);
+ expect(isContextRequest({ type: 'SEARCH_MANUSCRIPT', id: 1, payload: { projectId: 1, query: 'fixture' } })).toBe(true);
+ expect(isContextRequest({ type: 'SEARCH_MANUSCRIPT', id: 1, payload: { projectId: 1, query: 'fixture', chapterId: -1 } })).toBe(false);
+});
+
 it('preserves native Map/Set contracts and rejects malformed nested reports', () => {
  expect(validContextResult('BUILD_PRESENCE_INDEX', { perChapterCounts: [], byEntity: {} })).toBe(false);
  expect(validContextResult('BUILD_PROSE_REPORT', { ...outputs.BUILD_PROSE_REPORT, chapters: [{ id: 1 }] })).toBe(false);

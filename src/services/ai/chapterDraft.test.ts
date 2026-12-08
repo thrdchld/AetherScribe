@@ -63,7 +63,7 @@ it('uses related indexed scenes from the same chapter as continuity references',
 
   await processChapterDraft({ ...params, draftOpening: 'Mira pulang ke rumah.', draftTextForMatching: 'Mira menyimpan kunci kuningan di saku mantel.' });
 
-  expect(searchScenes).toHaveBeenCalledWith(3, expect.stringContaining(params.point), 40);
+  expect(searchScenes).toHaveBeenCalledWith(3, expect.stringContaining(params.point), 40, 12);
   expect(userPrompt).toContain('Mira menyimpan kunci kuningan di saku mantel.');
   expect(userPrompt).not.toContain('Mira pernah memakai mantel merah yang sudah dibuang.');
   expect(userPrompt).not.toContain('Adegan dari bab lain yang tidak boleh masuk.');

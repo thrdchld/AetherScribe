@@ -221,9 +221,9 @@ export async function indexManuscript(projectId: number): Promise<void> {
 }
 
 /** Mencari adegan yang paling dekat maknanya dengan query (nol token, lokal). */
-export async function searchManuscript(projectId: number, query: string, topK = 12): Promise<SceneSearchHit[]> {
+export async function searchManuscript(projectId: number, query: string, topK = 12, chapterId?: number): Promise<SceneSearchHit[]> {
   if (!query || !query.trim()) return [];
-  return sendToWorker('SEARCH_MANUSCRIPT', { projectId, query, topK });
+  return sendToWorker('SEARCH_MANUSCRIPT', { projectId, query, topK, chapterId });
 }
 
 /** Menghapus indeks embedding adegan sebuah proyek (mis. untuk membangun ulang). */

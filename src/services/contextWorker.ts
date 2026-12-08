@@ -556,7 +556,7 @@ async function indexManuscript(projectId: number, chapters: IndexChapterInput[])
 
 interface SceneSearchHit { chapterId: number; chunkIndex: number; snippet: string; score: number }
 
-async function searchManuscript(projectId: number, query: string, topK: number, reqId?: number): Promise<SceneSearchHit[]> {
+async function searchManuscript(projectId: number, query: string, topK: number, reqId?: number, chapterId?: number): Promise<SceneSearchHit[]> {
   const q = (query || '').trim();
   if (!q) return [];
   await getEmbedder();
@@ -566,6 +566,9 @@ async function searchManuscript(projectId: number, query: string, topK: number, 
 
   const best = new StableTopK<SceneSearchHit>(topK);
   await visitSceneEmbeddings(projectId, row => {
+    // Terapkan cakupan bab sebelum top-K agar adegan serupa dari bab lain
+    // tidak menggeser seluruh kandidat bab aktif keluar dari hasil pencarian.
+    if (chapterId !== undefined && row.chapterId !== chapterId) return;
     const hit = { chapterId: row.chapterId, chunkIndex: row.chunkIndex, snippet: row.snippet, score: cosineSimilarity(queryEmbedding, row.embedding) };
     best.add(hit, hit.score);
   }, () => checkCancelled(reqId));
@@ -602,7 +605,7 @@ self.onmessage = async (e: MessageEvent) => {
     let result: ContextResults[ContextTaskType];
     switch (type) {
       case 'SEARCH_MANUSCRIPT':
-        result = await searchManuscript(payload.projectId, payload.query, payload.topK ?? 12, id);
+        result = await searchManuscript(payload.projectId, payload.query, payload.topK ?? 12, id, payload.chapterId);
         break;
       case 'GET_RELEVANT_CONTEXT':
         result = await getRelevantContext(payload.text, payload.allCodex, id);

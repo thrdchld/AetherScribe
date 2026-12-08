@@ -10,7 +10,7 @@ export interface SceneSearchHit { chapterId: number; chunkIndex: number; snippet
 export interface CodexMatch { start: number; end: number; codexId: number }
 export interface TokenEstimate { textTokens: number; codexTokens: number; rulesTokens: number }
 export interface ContextPayloads {
-  SEARCH_MANUSCRIPT: { projectId: number; query: string; topK?: number };
+  SEARCH_MANUSCRIPT: { projectId: number; query: string; topK?: number; chapterId?: number };
   GET_RELEVANT_CONTEXT: { text: string; allCodex: CodexEntry[] };
   GET_CODEX_MATCHES: { chunks: { pos: number; text: string }[]; allCodex: CodexEntry[]; includeTiedMatches?: boolean };
   GET_RELEVANT_BIBLE_RULES: { text: string; allRules: StoryBibleRule[]; maxChars: number };
@@ -67,7 +67,7 @@ export function isContextRequest(value: unknown): value is ContextWorkerMessage 
   if (!requestId(value.id)) return false;
   switch (value.type) {
     case 'COUNT_TOKENS': return text(p.text) && optional(p.model, text);
-    case 'SEARCH_MANUSCRIPT': return requestId(p.projectId) && text(p.query) && optional(p.topK, finite);
+    case 'SEARCH_MANUSCRIPT': return requestId(p.projectId) && text(p.query) && optional(p.topK, finite) && optional(p.chapterId, requestId);
     case 'GET_RELEVANT_CONTEXT': return text(p.text) && list(p.allCodex, codex);
     case 'GET_CODEX_MATCHES': return (p.includeTiedMatches === undefined || typeof p.includeTiedMatches === 'boolean') && list(p.allCodex, codex) && list(p.chunks, item => record(item) && finite(item.pos) && text(item.text));
     case 'GET_RELEVANT_BIBLE_RULES': return text(p.text) && list(p.allRules, rule) && finite(p.maxChars);

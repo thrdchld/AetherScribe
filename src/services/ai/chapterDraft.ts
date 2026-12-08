@@ -35,6 +35,7 @@ export async function processChapterDraft(params: ChapterDraftParams): Promise<{
         params.projectId,
         [params.draftOpening, params.previousDraft, params.point].filter(Boolean).join('\n\n').slice(-3000),
         40,
+        params.chapterId,
       );
       relatedDraftScenes = [...new Set(
         sceneHits
