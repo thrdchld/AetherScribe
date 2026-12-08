@@ -38,7 +38,8 @@ import { EditorHeader } from '@/src/features/editor/components/EditorHeader';
 import { NovelFooter } from '@/src/features/editor/components/NovelFooter';
 import { EditorLayout } from '@/src/features/editor/components/EditorLayout';
 import { EditorToolbar } from '@/src/features/editor/components/EditorToolbar';
-import { useChapterPlanPoints } from '@/src/hooks/useChapterQueries';
+import { useChapter, useChapterList, useChapterPlanPoints } from '@/src/hooks/useChapterQueries';
+import { readEarlierChapterSummaries } from '@/src/services/chapterQueries';
 import { ChapterPlan } from '@/src/features/chapters/components/ChapterPlan';
 import { ChapterDraftWriter } from '@/src/features/editor/components/ChapterDraftWriter';
 import { NovelPanels } from '@/src/features/editor/components/NovelPanels';
@@ -204,7 +205,12 @@ function NovelEditorInner({ chapterId, projectId, chapter, editor, bindings }: N
 
   const [eventDraft, setEventDraft] = useState<{ title: string; chapterId: number } | null>(null);
   const project = useLiveQuery(() => eventDraft ? db.projects.get(projectId) : undefined, [projectId, !!eventDraft]);
-  const allChapters = useProjectChapters(projectId, 'manuscript');
+  const allChapters = useProjectChapters(eventDraft ? projectId : undefined, 'manuscript');
+  const chapterList = useChapterList(projectId);
+  const previousChapterMeta = chapterList?.filter(item => item.order < chapter.order).at(-1);
+  const previousChapter = useChapter(previousChapterMeta?.id);
+  const earlierChapterSummaries = useLiveQuery(() => readEarlierChapterSummaries(projectId, chapter.order), [projectId, chapter.order]);
+  const draftContextReady = chapterList !== undefined && earlierChapterSummaries !== undefined && (!previousChapterMeta || previousChapter !== undefined);
 
   const {
     title,
@@ -440,7 +446,8 @@ function NovelEditorInner({ chapterId, projectId, chapter, editor, bindings }: N
       rail={<EditorActivityRail />}
     >
       <div className="relative w-full">
-        {!isFocusMode && <ChapterDraftWriter editor={editor} chapter={chapter} chapters={allChapters ?? []} points={planPoints ?? []}
+        {!isFocusMode && <ChapterDraftWriter editor={editor} chapter={chapter} previousChapter={previousChapter}
+          previousChapterSummaries={earlierChapterSummaries ?? []} contextReady={draftContextReady} points={planPoints ?? []}
           bibleRules={bibleRules || []} codexEntries={codexEntries || []} relationships={relationships || []} />}
         <AnimatePresence>
           {isSearchOpen && (
