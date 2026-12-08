@@ -27,6 +27,7 @@ it('builds a scene prompt with chapter-scoped canon context and the preceding dr
   const onFinish = vi.fn();
   await expect(processChapterDraft({ ...params, onChunk, onFinish })).resolves.toEqual({ text: 'Hasil adegan.', status: 'complete' });
   expect(resolveContext).toHaveBeenCalledWith(false, 'balanced', [], [], [], expect.stringContaining('Mira menutup pintu.'), { chapterId: 12 });
+  expect(execute.mock.calls[0][0].abortKey).toBe('chapter-draft');
   expect(prompts?.systemInstruction).toContain('Mira tinggal di Bandung.');
   expect(prompts?.userPrompt).toContain('Mira menemukan surat di laci.');
   expect(prompts?.userPrompt).toContain('Mira menutup pintu.');
