@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { BookOpenText, LoaderCircle, PenLine } from 'lucide-react';
 import type { Chapter, CodexEntry, Relationship, StoryBibleRule } from '@/src/types';
-import { processChapterDraft } from '@/src/services/ai';
+import { cancelAI, processChapterDraft } from '@/src/services/ai';
 import { createAutoSnapshot } from '@/src/services/snapshotService';
 
 interface ChapterDraftWriterProps {
@@ -33,6 +33,11 @@ export function ChapterDraftWriter({ editor, chapter, chapters, points, bibleRul
   const [progress, setProgress] = useState('');
   const [preview, setPreview] = useState('');
   const [error, setError] = useState('');
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; cancelAI('chapter-draft'); };
+  }, []);
   const previousChapters = useMemo(() => chapters.filter(item => item.id !== chapter.id && item.order < chapter.order).sort((a, b) => a.order - b.order), [chapters, chapter.id, chapter.order]);
 
   const buildChapterContext = () => {
@@ -45,7 +50,9 @@ export function ChapterDraftWriter({ editor, chapter, chapters, points, bibleRul
   const appendGenerated = (text: string) => {
     const html = toParagraphHtml(text);
     if (!html) throw new Error('AI tidak menghasilkan teks yang bisa dimasukkan.');
-    editor.chain().focus().setTextSelection(editor.state.doc.content.size - 1).insertContent(html).run();
+    if (editor.isDestroyed) throw new Error('Editor sudah ditutup. Draf tidak dimasukkan.');
+    const inserted = editor.chain().focus().setTextSelection(editor.state.doc.content.size - 1).insertContent(html).run();
+    if (!inserted) throw new Error('Editor menolak hasil draf. Periksa kembali naskah sebelum mencoba lagi.');
   };
 
   const writePoints = async (indices: number[]) => {
@@ -55,6 +62,7 @@ export function ChapterDraftWriter({ editor, chapter, chapters, points, bibleRul
       const existingText = editor.getText().trim();
       if (existingText) {
         const snapshotId = await createAutoSnapshot(chapter.id!, editor.getHTML(), 'Sebelum menulis draf AI');
+        if (!mounted.current || editor.isDestroyed) return;
         if (snapshotId == null) throw new Error('Snapshot pengaman gagal dibuat. Draf tidak diubah.');
       }
       let truncatedAt: number | null = null;
@@ -68,8 +76,9 @@ export function ChapterDraftWriter({ editor, chapter, chapters, points, bibleRul
         const result = await processChapterDraft({
           chapterId: chapter.id!, chapterTitle: chapter.title, point, chapterContext: buildChapterContext(),
           previousDraft: currentDraft.slice(-5000), bibleRules, codexEntries, relationships,
-          onChunk: chunk => setPreview(previous => previous + chunk),
+          onChunk: chunk => { if (mounted.current) setPreview(previous => previous + chunk); },
         });
+        if (!mounted.current || editor.isDestroyed) return;
         if (!result.text) throw new Error(`Poin ${index + 1} tidak menghasilkan teks.`);
         appendGenerated(result.text);
         if (result.status === 'length') {
@@ -79,14 +88,17 @@ export function ChapterDraftWriter({ editor, chapter, chapters, points, bibleRul
         }
         setSelectedPoint(Math.min(index + 1, points.length - 1));
       }
+      if (!mounted.current) return;
       setProgress(truncatedAt === null
         ? 'Selesai. Draf sudah ditambahkan ke editor.'
         : `Poin ${truncatedAt} mencapai batas keluaran AI. Bagian yang dihasilkan sudah ditambahkan; pilih Tulis Poin Ini untuk melanjutkan poin tersebut.`);
       setPreview('');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Penulisan draf gagal.');
-      setProgress('Proses berhenti. Bagian yang sudah berhasil ditulis tetap tersimpan di editor.');
-    } finally { setBusy(false); }
+      if (mounted.current) {
+        setError(cause instanceof Error ? cause.message : 'Penulisan draf gagal.');
+        setProgress('Proses berhenti. Bagian yang sudah berhasil ditulis tetap tersimpan di editor.');
+      }
+    } finally { if (mounted.current) setBusy(false); }
   };
 
   if (points.length === 0) return null;
