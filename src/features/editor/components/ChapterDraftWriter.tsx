@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { BookOpenText, LoaderCircle, PenLine } from 'lucide-react';
 import type { Chapter, CodexEntry, Relationship, StoryBibleRule } from '@/src/types';
@@ -30,6 +30,7 @@ function toParagraphHtml(value: string): string {
 }
 
 export function ChapterDraftWriter({ editor, chapter, previousChapter, previousChapterSummaries, contextReady, points, bibleRules, codexEntries, relationships }: ChapterDraftWriterProps) {
+  const abortKey = useId();
   const [selectedPoint, setSelectedPoint] = useState(0);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
@@ -38,8 +39,8 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; cancelAI('chapter-draft'); };
-  }, []);
+    return () => { mounted.current = false; cancelAI(abortKey); };
+  }, [abortKey]);
   const buildChapterContext = () => {
     const summaries = previousChapterSummaries.slice(-8).map(item => `${item.title}: ${item.summary.trim()}`).join('\n');
     const ending = previousChapter ? toPlainText(previousChapter.content || '').slice(-1400) : '';
@@ -74,7 +75,7 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
         const draftBeforeRequest = editor.getHTML();
         const currentDraft = editor.getText().trim();
         const result = await processChapterDraft({
-          chapterId: chapter.id!, chapterTitle: chapter.title, point, chapterContext: buildChapterContext(),
+          abortKey, chapterId: chapter.id!, chapterTitle: chapter.title, point, chapterContext: buildChapterContext(),
           previousDraft: currentDraft.slice(-5000), bibleRules, codexEntries, relationships,
           onChunk: chunk => { if (mounted.current) setPreview(previous => previous + chunk); },
         });
