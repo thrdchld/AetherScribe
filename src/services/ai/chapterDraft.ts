@@ -8,6 +8,8 @@ export interface ChapterDraftParams {
   chapterId: number;
   chapterTitle: string;
   point: string;
+  planPoints: string[];
+  activePointIndex: number;
   chapterContext: string;
   previousDraft: string;
   bibleRules: StoryBibleRule[];
@@ -22,7 +24,11 @@ export async function processChapterDraft(params: ChapterDraftParams): Promise<{
   // getRelevantContext memakai 500 karakter terakhir untuk pencarian semantik.
   // Letakkan poin aktif paling akhir agar lore yang relevan dengan adegan ini
   // tidak tertutup oleh ekor draf bab yang sudah panjang.
-  const ragText = [params.previousDraft, params.chapterContext, params.chapterTitle, params.point].filter(Boolean).join('\n\n');
+  const planContext = params.planPoints.map((point, index) => {
+    const marker = index === params.activePointIndex ? '[POIN AKTIF]' : index < params.activePointIndex ? '[POIN SEBELUMNYA]' : '[POIN BERIKUTNYA]';
+    return `${marker} ${index + 1}. ${point}`;
+  }).join('\\n');
+  const ragText = [params.previousDraft, params.chapterContext, planContext, params.chapterTitle, params.point].filter(Boolean).join('\\n\\n');
   const result = await executeAIAction({
     abortKey: params.abortKey ?? 'chapter-draft',
     actionType: 'other',
