@@ -59,3 +59,16 @@ it('returns a partial-output status so sequential writing can stop safely', asyn
   });
   expect(onFinish).toHaveBeenCalledWith('length');
 });
+
+it('uses the editor-specific abort key so parallel editors can cancel independently', async () => {
+  resolveContext.mockResolvedValue({});
+  execute.mockImplementation(async (config: { abortKey: string; buildPrompts: (context: { useCaching: boolean; settings: { contextDepth: string } }) => Promise<unknown> }) => {
+    await config.buildPrompts({ useCaching: false, settings: { contextDepth: 'balanced' } });
+    return 'Draf.';
+  });
+
+  await expect(processChapterDraft({ ...params, abortKey: 'editor-instance-42' })).resolves.toEqual({
+    text: 'Draf.', status: 'complete',
+  });
+  expect(execute.mock.calls[0][0].abortKey).toBe('editor-instance-42');
+});
