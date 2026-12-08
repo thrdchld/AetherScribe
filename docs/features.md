@@ -30,7 +30,7 @@ Pemulihan langsung dari kartu Riwayat Versi meminta persetujuan di dialog aplika
 - Konteks penulisan memakai penyusun konteks AI yang sama dengan fitur lain: Story Bible, Codex, relasi, serta pemilihan lore relevan. Pemanggil juga menyertakan ringkasan maksimal delapan bab terdahulu, akhir bab sebelumnya, dan cuplikan akhir draf bab aktif.
 - Hasil ditambahkan ke posisi akhir naskah, bukan mengganti isi bab. Sebelum penambahan pertama pada bab yang sudah berisi teks, aplikasi wajib membuat snapshot otomatis. Jika snapshot gagal, penulisan dibatalkan. Dalam mode semua poin, bagian yang sudah berhasil ditulis tetap dipertahankan jika permintaan berikutnya gagal.
 - Fitur ini tidak memperbarui Codex, Story Bible, relasi, atau kanon secara otomatis. Penulis tetap memutuskan apakah fakta baru perlu dicatat.
-- **File:** `src/features/editor/components/ChapterDraftWriter.tsx`, `src/services/ai/chapterDraft.ts`, integrasi di `src/features/editor/components/NovelEditor.tsx`.
+- **File:** `src/features/editor/components/ChapterDraftWriter.tsx`, `src/services/ai/chapterDraft.ts`, `src/services/ai/chapterDraft.test.ts`, integrasi di `src/features/editor/components/NovelEditor.tsx`.
 
 ## Kontrak editor dan analitik naskah
 
