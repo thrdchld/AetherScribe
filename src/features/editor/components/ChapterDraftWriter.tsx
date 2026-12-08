@@ -38,6 +38,9 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
   const [error, setError] = useState('');
   const mounted = useRef(true);
   useEffect(() => {
+    setSelectedPoint(current => Math.min(current, Math.max(0, points.length - 1)));
+  }, [points.length]);
+  useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; cancelAI(abortKey); };
   }, [abortKey]);
