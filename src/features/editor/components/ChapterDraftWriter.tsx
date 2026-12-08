@@ -38,12 +38,14 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
   const [error, setError] = useState('');
   const mounted = useRef(true);
   const activePlan = useRef<string[] | null>(null);
+  const planChanged = useRef(false);
   useEffect(() => {
     setSelectedPoint(current => Math.min(current, Math.max(0, points.length - 1)));
     if (activePlan.current && (
       activePlan.current.length !== points.length ||
       activePlan.current.some((point, index) => point !== points[index])
     )) {
+      planChanged.current = true;
       cancelAI(abortKey);
     }
   }, [points, abortKey]);
@@ -69,6 +71,7 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
     if (busy || !editor || editor.isDestroyed || indices.length === 0) return;
     setBusy(true); setError(''); setPreview('');
     activePlan.current = [...points];
+    planChanged.current = false;
     try {
       const existingText = editor.getText().trim();
       if (existingText) {
@@ -108,17 +111,14 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
       setPreview('');
     } catch (cause) {
       if (mounted.current) {
-        const planChanged = activePlan.current !== null && (
-          activePlan.current.length !== points.length ||
-          activePlan.current.some((point, index) => point !== points[index])
-        );
-        setError(planChanged
+        setError(planChanged.current
           ? 'Rencana bab berubah saat AI menulis. Proses dihentikan agar poin lama tidak masuk ke naskah.'
           : cause instanceof Error ? cause.message : 'Penulisan draf gagal.');
         setProgress('Proses berhenti. Bagian yang sudah berhasil ditulis tetap tersimpan di editor.');
       }
     } finally {
       activePlan.current = null;
+      planChanged.current = false;
       if (mounted.current) setBusy(false);
     }
   };
