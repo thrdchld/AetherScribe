@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { BookOpenText, LoaderCircle, PenLine } from 'lucide-react';
 import type { Chapter, CodexEntry, Relationship, StoryBibleRule } from '@/src/types';
-import { processChapterDraft } from '@/src/services/ai/chapterDraft';
+import { processChapterDraft } from '@/src/services/ai';
 import { createAutoSnapshot } from '@/src/services/snapshotService';
 
 interface ChapterDraftWriterProps {
