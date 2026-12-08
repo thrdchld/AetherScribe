@@ -40,6 +40,7 @@ import { EditorLayout } from '@/src/features/editor/components/EditorLayout';
 import { EditorToolbar } from '@/src/features/editor/components/EditorToolbar';
 import { useChapterPlanPoints } from '@/src/hooks/useChapterQueries';
 import { ChapterPlan } from '@/src/features/chapters/components/ChapterPlan';
+import { ChapterDraftWriter } from '@/src/features/editor/components/ChapterDraftWriter';
 import { NovelPanels } from '@/src/features/editor/components/NovelPanels';
 import { EditorActivityRail } from '@/src/features/editor/components/EditorActivityRail';
 import { OpenFailure } from '@/src/components/common/OpenFailure';
@@ -203,7 +204,7 @@ function NovelEditorInner({ chapterId, projectId, chapter, editor, bindings }: N
 
   const [eventDraft, setEventDraft] = useState<{ title: string; chapterId: number } | null>(null);
   const project = useLiveQuery(() => eventDraft ? db.projects.get(projectId) : undefined, [projectId, !!eventDraft]);
-  const allChapters = useProjectChapters(eventDraft ? projectId : undefined, 'manuscript');
+  const allChapters = useProjectChapters(projectId, 'manuscript');
 
   const {
     title,
@@ -407,7 +408,12 @@ function NovelEditorInner({ chapterId, projectId, chapter, editor, bindings }: N
       isFocusMode={isFocusMode}
       containerRef={containerRef}
       header={<EditorHeader title={title} onTitleChange={handleTitleChange} />}
-      plan={planPoints?.length ? <ChapterPlan key={chapterId} chapterId={chapterId} points={planPoints} inEditor /> : null}
+      plan={planPoints?.length ? <>
+        <ChapterPlan key={chapterId} chapterId={chapterId} points={planPoints} inEditor />
+        <ChapterDraftWriter editor={editor} chapter={chapter} chapters={allChapters ?? []} points={planPoints}
+          bibleRules={bibleRules || []} codexEntries={codexEntries || []} relationships={relationships || []} />
+      </> : <ChapterDraftWriter editor={editor} chapter={chapter} chapters={allChapters ?? []} points={[]}
+        bibleRules={bibleRules || []} codexEntries={codexEntries || []} relationships={relationships || []} />}
       toolbar={<EditorToolbar editor={editor} />}
       footer={
         <NovelFooter 
