@@ -2,6 +2,7 @@ import Dexie, { liveQuery } from 'dexie';
 import { db } from '@/src/db';
 import { CHAPTER_LIST_INDEX, chapterListRow, type ChapterListKey, type ChapterListMetadata } from '@/src/lib/chapterMetadata';
 import { chapterFromRecord } from '@/src/lib/chapterRecord';
+import { hasGeneratedChapterSummary } from '@/src/lib/chapterContracts';
 import { ChapterStorageError, type ChapterReader, type ChapterStorage, type ChapterTransactions } from '@/src/lib/chapterStorage';
 import { domainTables, removeChapterRelations } from '@/src/services/entityDeletion';
 
@@ -23,7 +24,9 @@ export function readEarlierChapterSummaries(projectId: number, beforeOrder: numb
     const excluded = new Set(excludeChapterIds);
     const summaries: { order: number; title: string; summary: string }[] = [];
     await db.chapters.where('projectId').equals(projectId).each(chapter => {
-      if (chapter.order < beforeOrder && !excluded.has(chapter.id!) && chapter.summary?.trim()) {
+      const generatedSummaryIsFresh = !hasGeneratedChapterSummary(chapter) ||
+        (chapter.summaryUpdatedAt !== undefined && chapter.summaryUpdatedAt >= chapter.lastModified);
+      if (chapter.order < beforeOrder && !excluded.has(chapter.id!) && chapter.summary?.trim() && generatedSummaryIsFresh) {
         summaries.push({ order: chapter.order, title: chapter.title, summary: chapter.summary });
       }
     });

@@ -4,7 +4,7 @@ import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import { db } from '@/src/db';
 import { BACKUP_FORMAT_VERSION } from '@/src/lib/backupFormat';
 import { dexieChapterStorage } from '@/src/adapters/dexieChapterStorage';
-import { observeChapterQuery, readChapterList, readLatestChapterModified } from './chapterQueries';
+import { observeChapterQuery, readChapterList, readEarlierChapterSummaries, readLatestChapterModified } from './chapterQueries';
 import { backupService } from './backupService';
 import * as utils from '@/src/lib/utils';
 
@@ -119,4 +119,19 @@ it('upgrades a real v33 database with a cursor migration and preserves source te
   expect(db.verno).toBe(40);
   expect((await readChapterList(1))[0]).toMatchObject({ id: 7, _computedWordCount: 2 });
   expect((await db.chapters.get(7))!.content).toBe('<p>one two</p>');
+});
+
+
+it('excludes stale generated summaries but keeps fresh and manually maintained summaries', async () => {
+  await db.chapters.bulkAdd([
+    { ...chapter('Fresh AI'), order: 0, summary: 'Ringkasan terbaru', summarySourceHash: 'a'.repeat(64), summaryUpdatedAt: 10, lastModified: 10 },
+    { ...chapter('Stale AI'), order: 1, summary: 'Ringkasan lama', summarySourceHash: 'b'.repeat(64), summaryUpdatedAt: 9, lastModified: 10 },
+    { ...chapter('Manual'), order: 2, summary: 'Ringkasan manual', summaryUpdatedAt: 2, lastModified: 10 },
+    { ...chapter('Legacy'), order: 3, summary: 'Ringkasan lama tanpa metadata AI', lastModified: 10 },
+  ]);
+
+  const summaries = await readEarlierChapterSummaries(1, 4);
+
+  expect(summaries.map(item => item.title)).toEqual(['Fresh AI', 'Manual', 'Legacy']);
+  expect(summaries.map(item => item.summary)).not.toContain('Ringkasan lama');
 });

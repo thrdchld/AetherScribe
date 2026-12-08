@@ -6,6 +6,8 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 
 ## 2026-12-08
 
+- **Konteks antar-bab** tidak lagi memakai ringkasan AI yang tertinggal dari revisi isi bab. Ringkasan manual tetap dipertahankan, dan prompt menegaskan bahwa ringkasan terdahulu adalah referensi padat, bukan sumber keadaan terkini.
+
 - **Tulis Bab dengan AI** menyeimbangkan query pencarian adegan dari pembuka draf (maks. 1.000 karakter), ekor draf (1.400 karakter), dan poin aktif (600 karakter). Detail awal tidak lagi terbuang hanya karena ekor draf panjang.
 
 - **Tulis Bab dengan AI** memperjelas prioritas kontinuitas: draf yang ada menjadi sumber utama, perubahan keadaan terbaru mengalahkan detail lama, cuplikan semantik tidak otomatis dianggap sebagai keadaan terkini, dan pengetahuan narator dibedakan dari pengetahuan tiap tokoh. Jika fakta penting tidak cukup didukung konteks, AI diarahkan untuk tidak mengarang detail spesifik.

@@ -37,6 +37,8 @@ it('builds a scene prompt with chapter-scoped canon context and the preceding dr
   expect(execute.mock.calls[0][0].abortKey).toBe('chapter-draft');
   expect(prompts?.systemInstruction).toContain('Mira tinggal di Bandung.');
   expect(prompts?.systemInstruction).toContain('ikuti perubahan paling akhir yang dinyatakan jelas');
+  expect(prompts?.systemInstruction).toContain('Ringkasan bab terdahulu adalah catatan padat yang mungkin menghilangkan detail');
+  expect(prompts?.userPrompt).toContain('REFERENSI RINGKAS, BUKAN CATATAN LENGKAP');
   expect(prompts?.systemInstruction).toContain('bukan keadaan terkini secara otomatis');
   expect(prompts?.systemInstruction).toContain('informasi yang benar-benar diketahui setiap tokoh');
   expect(prompts?.systemInstruction).toContain('jangan mengarang detail spesifik');

@@ -83,6 +83,7 @@ ATURAN WAJIB:
 - Kembangkan hanya kejadian pada poin rencana aktif. Jangan melompat ke poin berikutnya atau menyelesaikan konflik yang belum waktunya.
 - Jaga kesinambungan waktu, tempat, sudut pandang, suasana, posisi tokoh, serta keadaan benda penting dari draf sebelumnya.
 - Perlakukan draf yang sudah ada sebagai sumber utama keadaan cerita. Saat detail yang sama muncul beberapa kali, ikuti perubahan paling akhir yang dinyatakan jelas; jangan menghidupkan kembali keadaan lama.
+- Ringkasan bab terdahulu adalah catatan padat yang mungkin menghilangkan detail; gunakan sebagai petunjuk latar, bukan bukti lengkap atau keadaan terkini. Jangan biarkan ringkasan mengalahkan draf bab sebelumnya, keadaan terbaru dalam naskah, Story Bible, atau Codex.
 - Cuplikan adegan terkait adalah petunjuk lokasi informasi, bukan keadaan terkini secara otomatis. Periksa urutannya terhadap draf dan jangan menganggap benda, luka, lokasi, hubungan, atau pengetahuan tokoh masih sama setelah ada perubahan.
 - Bedakan informasi yang diketahui narator/pembaca dari informasi yang benar-benar diketahui setiap tokoh. Jangan membuat tokoh bertindak berdasarkan rahasia yang belum mereka ketahui.
 - Jika keadaan penting tidak dapat dipastikan dari konteks, jangan mengarang detail spesifik untuk menutup celah; tulis secara netral tanpa membuat fakta baru.
@@ -96,7 +97,7 @@ ${contextBlock ? `KONTEKS KANON CERITA:\n${contextBlock}` : ''}`.trim(),
 URUTAN RENCANA BAB (POIN SEBELUMNYA DAN BERIKUTNYA HANYA KONTEKS):\n${planContext || '(Tidak ada urutan rencana.)'}\n\nPOIN RENCANA YANG HARUS DITULIS SEKARANG:
 ${params.point}
 
-RINGKASAN BAB-BAB SEBELUMNYA DAN KONTEKS CERITA:
+RINGKASAN BAB-BAB SEBELUMNYA DAN KONTEKS CERITA (REFERENSI RINGKAS, BUKAN CATATAN LENGKAP):
 ${params.chapterContext || '(Belum ada ringkasan bab sebelumnya.)'}
 
 ADEGAN TERKAIT DARI BAGIAN LAIN BAB INI (REFERENSI TAMBAHAN, BUKAN TITIK SAMBUNG):\n${relatedScenesContext || '(Tidak ada indeks adegan terkait yang tersedia.)'}\n\nBAGIAN AWAL DRAF BAB (REFERENSI FAKTA DAN DETAIL YANG SUDAH DIPERKENALKAN):\n${params.draftOpening || '(Tidak ada cuplikan awal terpisah.)'}\n\nDRAF BAB YANG SUDAH ADA, AKHIRNYA ADALAH TITIK SAMBUNG:
