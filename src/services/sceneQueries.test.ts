@@ -17,6 +17,22 @@ it('pages exact candidates in stable key order and isolates projects', async () 
   expect(visited).toEqual(rows.slice(0, 599).map(row => row.id));
   expect(best.results()).toEqual(rows.slice(0, 599).sort((a, b) => b.embedding[0] - a.embedding[0]).slice(0, 5).map(row => row.id));
 });
+it('uses the compound chapter index to visit only the requested chapter', async () => {
+  const rows = [
+    { id: 'p1-c1-a', projectId: 1, chapterId: 1, chunkIndex: 0 },
+    { id: 'p1-c2-a', projectId: 1, chapterId: 2, chunkIndex: 0 },
+    { id: 'p1-c2-b', projectId: 1, chapterId: 2, chunkIndex: 1 },
+    { id: 'p1-c3-a', projectId: 1, chapterId: 3, chunkIndex: 0 },
+    { id: 'p2-c2-a', projectId: 2, chapterId: 2, chunkIndex: 0 },
+  ].map(row => ({ ...row, snippet: 'fixture', contentHash: '', lastUpdated: 1, embedding: new Float32Array([1, 0]) }));
+  await db.sceneEmbeddings.bulkAdd(rows);
+
+  const visited: string[] = [];
+  await visitSceneEmbeddings(1, row => { visited.push(row.id); }, undefined, 2);
+
+  expect(visited).toEqual(['p1-c2-a', 'p1-c2-b']);
+});
+
 it('cooperative cancellation interrupts scanning without damaging the connection', async () => {
   await db.sceneEmbeddings.bulkAdd(Array.from({ length: 600 }, (_, index) => ({ id: String(index), projectId: 1, chapterId: 1, chunkIndex: index, contentHash: '', snippet: '', embedding: new Float32Array([1]), lastUpdated: 1 })));
   let count = 0;

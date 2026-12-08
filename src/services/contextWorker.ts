@@ -566,12 +566,9 @@ async function searchManuscript(projectId: number, query: string, topK: number, 
 
   const best = new StableTopK<SceneSearchHit>(topK);
   await visitSceneEmbeddings(projectId, row => {
-    // Terapkan cakupan bab sebelum top-K agar adegan serupa dari bab lain
-    // tidak menggeser seluruh kandidat bab aktif keluar dari hasil pencarian.
-    if (chapterId !== undefined && row.chapterId !== chapterId) return;
     const hit = { chapterId: row.chapterId, chunkIndex: row.chunkIndex, snippet: row.snippet, score: cosineSimilarity(queryEmbedding, row.embedding) };
     best.add(hit, hit.score);
-  }, () => checkCancelled(reqId));
+  }, () => checkCancelled(reqId), chapterId);
   checkCancelled(reqId);
   return best.results();
 }

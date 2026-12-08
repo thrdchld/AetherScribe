@@ -28,7 +28,7 @@ Pemulihan langsung dari kartu Riwayat Versi meminta persetujuan di dialog aplika
 
 - **Tulis Poin Ini** menghasilkan satu bagian berdasarkan poin rencana yang dipilih. **Tulis Semua Poin** memproses seluruh poin secara berurutan; hasil poin sebelumnya langsung masuk ke draf dan menjadi sambungan untuk poin berikutnya. Panel penulisan tampil di area Editor pada desktop dan ponsel. Jika keluaran model terpotong karena batas token, bagian parsial tetap dimasukkan dan proses berurutan berhenti pada poin itu agar penulis dapat melanjutkannya secara terarah.
 - Konteks penulisan memakai penyusun konteks AI yang sama dengan fitur lain: Story Bible, Codex, relasi, serta pemilihan lore relevan. Pemanggil juga menyertakan ringkasan maksimal delapan bab terdahulu, akhir bab sebelumnya, cuplikan awal (1.800 karakter) dan akhir (5.000 karakter) draf aktif, serta urutan seluruh poin rencana bab.
-- Jika indeks semantik naskah sudah pernah dibangun, fitur mencari hingga 40 kandidat cuplikan adegan yang relevan **di dalam bab aktif sejak tahap pemeringkatan**, sehingga adegan serupa dari bab lain tidak menggeser kandidat bab ini keluar dari top-K (maksimal enam cuplikan dipakai). Pencarian tidak memulai unduhan model jika indeks belum ada; kegagalan pencarian tidak menghentikan penulisan. Indeks diperbarui otomatis setelah simpan jika fitur indeks semantik pernah diaktifkan. Cuplikan indeks yang tidak lagi muncul persis di teks bab aktif dibuang sebagai data usang; awal dan akhir draf tetap dikirim langsung.
+- Jika indeks semantik naskah sudah pernah dibangun, fitur mencari hingga 40 kandidat cuplikan adegan yang relevan **hanya dari bab aktif** melalui indeks database gabungan proyek+ bab, sehingga tidak perlu memindai vektor bab lain dan adegan serupa dari bab lain tidak menggeser kandidat bab ini keluar dari top-K (maksimal enam cuplikan dipakai). Pencarian tidak memulai unduhan model jika indeks belum ada; kegagalan pencarian tidak menghentikan penulisan. Indeks diperbarui otomatis setelah simpan jika fitur indeks semantik pernah diaktifkan. Cuplikan indeks yang tidak lagi muncul persis di teks bab aktif dibuang sebagai data usang; awal dan akhir draf tetap dikirim langsung.
 - Hasil ditambahkan ke posisi akhir naskah, bukan mengganti isi bab. Sebelum penambahan pertama pada bab yang sudah berisi teks, aplikasi wajib membuat snapshot otomatis. Jika snapshot gagal, penulisan dibatalkan. Dalam mode semua poin, bagian yang sudah berhasil ditulis tetap dipertahankan jika permintaan berikutnya gagal.
 - Fitur ini tidak memperbarui Codex, Story Bible, relasi, atau kanon secara otomatis. Penulis tetap memutuskan apakah fakta baru perlu dicatat.
 - **File:** `src/features/editor/components/ChapterDraftWriter.tsx`, `src/services/ai/chapterDraft.ts`, `src/services/ai/chapterDraft.test.ts`, integrasi di `src/features/editor/components/NovelEditor.tsx`.
@@ -1108,8 +1108,10 @@ setiap simpan. Metadata diperbarui otomatis dalam transaksi penulisan bab; impor
 restore, duplikasi, rollback dan penghapusan tetap konsisten. Auto-index membaca
 satu key waktu edit terbaru. Schema naik append-only ke v34, tanpa tabel baru.
 
-Pencarian adegan tetap menilai semua vektor proyek dengan skor exact dan urutan
+Pencarian adegan umum tetap menilai semua vektor proyek dengan skor exact dan urutan
 seri yang sama, tetapi membacanya per batch dan mempertahankan hanya top-k hit.
+Pencarian yang dibatasi ke satu bab, seperti konteks penulisan Draf Bab AI,
+memakai indeks gabungan proyek+ bab agar tidak memindai vektor bab lain.
 Memori dibatasi; latency pencarian tidak dijanjikan selalu turun. Analisis yang
 memerlukan isi bab tetap membaca teks. Metodologi/hasil: [F23](reports/benchmarks/f23.md).
 
