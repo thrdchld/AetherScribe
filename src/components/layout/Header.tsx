@@ -52,7 +52,7 @@ export function Header() {
       <div className="flex flex-1 items-center gap-1.5 md:gap-3 min-w-0">
         <button 
           onClick={() => setSidebarOpen(!sidebarOpen)}
-          className="p-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-md text-slate-400 dark:text-slate-500 hover:text-indigo-600 transition-colors flex-shrink-0"
+          className="p-1.5 min-w-10 min-h-10 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-md text-slate-400 dark:text-slate-500 hover:text-indigo-600 transition-colors flex-shrink-0"
           aria-label="Tampilkan/Sembunyikan Sidebar"
           title="Tampilkan/Sembunyikan Sidebar"
         >
@@ -76,7 +76,7 @@ export function Header() {
         
         <button
           onClick={() => setIsSearchOpen(true)}
-          className="p-1.5 flex items-center justify-center bg-transparent hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-md text-slate-400 dark:text-slate-500 hover:text-indigo-600 transition-colors flex-shrink-0"
+          className="p-1.5 min-w-10 min-h-10 flex items-center justify-center bg-transparent hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-md text-slate-400 dark:text-slate-500 hover:text-indigo-600 transition-colors flex-shrink-0"
           title="Pencarian Global (Ctrl+K)"
         >
           <Search size={16} />
@@ -85,7 +85,7 @@ export function Header() {
         <button
           type="button"
           onClick={() => setIsReplaceOpen(true)}
-          className="p-1.5 flex items-center justify-center bg-transparent hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-md text-slate-400 dark:text-slate-500 hover:text-indigo-600 transition-colors flex-shrink-0"
+          className="hidden sm:flex p-1.5 min-w-10 min-h-10 items-center justify-center bg-transparent hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-md text-slate-400 dark:text-slate-500 hover:text-indigo-600 transition-colors flex-shrink-0"
           title="Ganti di Seluruh Naskah"
         >
           <ReplaceAll size={16} />
@@ -93,7 +93,7 @@ export function Header() {
 
         <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 flex-shrink-0 mx-1 hidden sm:block" />
         
-        <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest truncate max-w-[80px] md:max-w-[120px] flex-shrink ml-1 min-w-0">
+        <span className="hidden sm:block text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest truncate max-w-[80px] md:max-w-[120px] flex-shrink ml-1 min-w-0">
           {viewMode === 'write' && activeChapter ? `${activeChapter.title}` : (VIEW_LABELS[viewMode] || viewMode)}
         </span>
       </div>
@@ -101,7 +101,7 @@ export function Header() {
       {/* Right: Actions Group */}
       <div className="flex items-center gap-2 md:gap-3 flex-shrink-0">
         {projectId && (
-          <div className="flex-shrink-0 flex items-center gap-2">
+          <div className="hidden md:flex flex-shrink-0 items-center gap-2">
             <ContextMeter projectId={projectId} chapter={activeChapter} />
             <WritingStats projectId={projectId} />
           </div>
@@ -113,7 +113,7 @@ export function Header() {
           <button 
             onClick={toggleTheme}
             aria-label="Toggle Theme"
-            className="p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-md"
+            className="p-1.5 min-w-10 min-h-10 flex items-center justify-center text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-md"
             title={theme === 'light' ? 'Mode Gelap' : 'Mode Terang'}
           >
             {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
@@ -121,7 +121,7 @@ export function Header() {
           
           <button 
             onClick={() => setIsExportOpen(true)} 
-            className="flex items-center justify-center p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-md"
+            className="flex items-center justify-center min-w-10 min-h-10 p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-md"
             title="Ekspor Proyek"
           >
             <Download size={16} />

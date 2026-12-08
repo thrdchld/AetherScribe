@@ -63,6 +63,37 @@ Workflow pengujian memakai Node 24.15.0.
 > Untuk Ollama, jalankan Ollama secara lokal; aplikasi memakai endpoint OpenAI-compatible
 > (`/v1/chat/completions`) di base URL yang dikonfigurasi pada Pengaturan.
 
+
+## Menjalankan di Android melalui Termux
+
+AetherScribe dapat dijalankan langsung di Termux dan dibuka melalui Chrome Android. Termux menjalankan server lokal, sedangkan antarmuka dan database IndexedDB berjalan di browser pada perangkat yang sama.
+
+**Prasyarat:** Termux dari sumber resmi, koneksi internet untuk instalasi dependency dan penggunaan provider AI, serta Node.js yang memenuhi versi di `engines` pada `package.json`.
+
+```bash
+pkg update && pkg upgrade
+pkg install git nodejs-lts
+git clone https://github.com/thrdchld/AetherScribe.git
+cd AetherScribe
+bash termux.sh install
+bash termux.sh dev
+```
+
+Buka **http://127.0.0.1:3000** di Chrome Android. Biarkan sesi Termux tetap berjalan selama aplikasi digunakan. Untuk menghentikan server, tekan `Ctrl+C`.
+
+Perintah yang tersedia:
+
+| Perintah | Fungsi |
+|----------|--------|
+| `bash termux.sh install` | Memasang dependency sesuai lockfile. |
+| `bash termux.sh dev` | Menjalankan server lokal untuk penggunaan harian. |
+| `bash termux.sh build` | Membuat build production. |
+| `bash termux.sh start` | Menjalankan build production yang sudah dibuat. |
+
+Port default adalah `3000`. Jika port tersebut dipakai aplikasi lain, jalankan dengan port alternatif, misalnya `PORT=4321 bash termux.sh dev`, lalu buka `http://127.0.0.1:4321`.
+
+Data novel tersimpan di penyimpanan browser Android, bukan di folder proyek Termux. Jangan menghapus data situs/browser sebelum membuat ekspor cadangan. Android dapat menghentikan proses Termux saat aplikasi berada di latar belakang; izinkan Termux berjalan tanpa optimasi baterai jika server sering terhenti.
+
 ## Menjalankan Build Production
 
 Dari root proyek, jalankan `npm ci`, `npm run build`, lalu `npm start`.

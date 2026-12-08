@@ -96,7 +96,7 @@ export default function App() {
 
   return (
     <div className={cn(
-      "h-screen bg-background text-foreground overflow-hidden font-sans transition-colors duration-700 flex flex-col",
+      "app-shell bg-background text-foreground overflow-hidden font-sans transition-colors duration-700 flex flex-col",
       isFocusMode && "bg-secondary"
     )}>
       <AIProviderIndicator />
