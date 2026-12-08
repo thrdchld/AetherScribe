@@ -17,7 +17,7 @@ interface ChapterDraftWriterProps {
 
 function toPlainText(value: string): string {
   const element = document.createElement('div');
-  element.innerHTML = value;
+  element.innerHTML = value.replace(/<\/(p|div|h[1-6]|li|blockquote)>/gi, '\n').replace(/<br\s*\/?\s*>/gi, '\n');
   return (element.textContent || '').replace(/\s+/g, ' ').trim();
 }
 
