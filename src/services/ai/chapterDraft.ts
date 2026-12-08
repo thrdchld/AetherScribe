@@ -4,6 +4,7 @@ import { executeAIAction } from '@/src/services/ai/execution';
 import { resolveContextBuilder } from '@/src/services/ai/context';
 
 export interface ChapterDraftParams {
+  abortKey?: string;
   chapterId: number;
   chapterTitle: string;
   point: string;
@@ -20,7 +21,7 @@ export async function processChapterDraft(params: ChapterDraftParams): Promise<{
   let status: StreamFinishStatus = 'complete';
   const ragText = [params.chapterTitle, params.point, params.chapterContext, params.previousDraft].filter(Boolean).join('\n\n');
   const result = await executeAIAction({
-    abortKey: 'chapter-draft',
+    abortKey: params.abortKey ?? 'chapter-draft',
     actionType: 'other',
     buildPrompts: async ({ useCaching, settings }) => {
       const { cachedContext, contextBlock } = await resolveContextBuilder(useCaching, settings.contextDepth, params.bibleRules, params.codexEntries, params.relationships, ragText, { chapterId: params.chapterId });
