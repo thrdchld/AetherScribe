@@ -2,18 +2,19 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { processChapterDraft } from './chapterDraft';
 import type { ChapterDraftParams } from './chapterDraft';
 
-const { execute, resolveContext } = vi.hoisted(() => ({ execute: vi.fn(), resolveContext: vi.fn() }));
+const { execute, resolveContext, countScenes, searchScenes } = vi.hoisted(() => ({ execute: vi.fn(), resolveContext: vi.fn(), countScenes: vi.fn(), searchScenes: vi.fn() }));
 vi.mock('./execution', () => ({ executeAIAction: execute }));
 vi.mock('./context', () => ({ resolveContextBuilder: resolveContext }));
+vi.mock('@/src/services/contextEngine', () => ({ countIndexedScenes: countScenes, searchManuscript: searchScenes }));
 
 const params: ChapterDraftParams = {
-  chapterId: 12, chapterTitle: 'Bab Dua', point: 'Mira menemukan surat di laci.',
+  chapterId: 12, projectId: 3, chapterTitle: 'Bab Dua', point: 'Mira menemukan surat di laci.',
   planPoints: ['Mira pulang.', 'Mira menemukan surat di laci.', 'Mira membaca surat itu.'], activePointIndex: 1,
   chapterContext: 'Bab sebelumnya berakhir di rumah Mira.', previousDraft: 'Mira menutup pintu.',
   bibleRules: [], codexEntries: [], relationships: [],
 };
 
-beforeEach(() => { execute.mockReset(); resolveContext.mockReset(); });
+beforeEach(() => { execute.mockReset(); resolveContext.mockReset(); countScenes.mockReset().mockResolvedValue(0); searchScenes.mockReset().mockResolvedValue([]); });
 
 it('builds a scene prompt with chapter-scoped canon context and the preceding draft', async () => {
   resolveContext.mockResolvedValue({ contextBlock: 'Mira tinggal di Bandung.' });
@@ -43,6 +44,40 @@ it('builds a scene prompt with chapter-scoped canon context and the preceding dr
   expect(prompts?.userPrompt).toContain('Mira menutup pintu.');
   expect(onChunk).toHaveBeenCalledWith('Paragraf baru.');
   expect(onFinish).toHaveBeenCalledWith('complete');
+});
+
+
+it('uses related indexed scenes from the same chapter as continuity references', async () => {
+  countScenes.mockResolvedValue(25);
+  searchScenes.mockResolvedValue([
+    { chapterId: 12, chunkIndex: 2, snippet: 'Mira menyimpan kunci kuningan di saku mantel.', score: 0.91 },
+    { chapterId: 13, chunkIndex: 1, snippet: 'Adegan dari bab lain yang tidak boleh masuk.', score: 0.89 },
+  ]);
+  resolveContext.mockResolvedValue({});
+  let userPrompt = '';
+  execute.mockImplementation(async (config: { buildPrompts: (context: { useCaching: boolean; settings: { contextDepth: string } }) => Promise<{ userPrompt: string }> }) => {
+    userPrompt = (await config.buildPrompts({ useCaching: false, settings: { contextDepth: 'balanced' } })).userPrompt;
+    return 'Draf lanjutan.';
+  });
+
+  await processChapterDraft({ ...params, draftOpening: 'Mira pulang ke rumah.' });
+
+  expect(searchScenes).toHaveBeenCalledWith(3, expect.stringContaining(params.point), 16);
+  expect(userPrompt).toContain('Mira menyimpan kunci kuningan di saku mantel.');
+  expect(userPrompt).not.toContain('Adegan dari bab lain yang tidak boleh masuk.');
+});
+
+it('does not search or trigger semantic retrieval when no manuscript index exists', async () => {
+  countScenes.mockResolvedValue(0);
+  resolveContext.mockResolvedValue({});
+  execute.mockImplementation(async (config: { buildPrompts: (context: { useCaching: boolean; settings: { contextDepth: string } }) => Promise<unknown> }) => {
+    await config.buildPrompts({ useCaching: false, settings: { contextDepth: 'balanced' } });
+    return 'Draf.';
+  });
+
+  await processChapterDraft(params);
+
+  expect(searchScenes).not.toHaveBeenCalled();
 });
 
 it('keeps cached canon context separate from the system instruction', async () => {
