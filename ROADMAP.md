@@ -6,6 +6,8 @@ Belum ada paket implementasi berikutnya yang dijadwalkan.
 
 ## Pekerjaan selesai
 
+- **Penulisan Draf Bab dengan AI (tahap inti).** Editor mendukung Tulis Poin Ini dan Tulis Semua Poin secara berurutan, memakai konteks kanon, ringkasan bab terdahulu, akhir bab sebelumnya, serta draf aktif. Snapshot otomatis dibuat sebelum menambahkan teks ke bab yang sudah berisi naskah. Implementasi awal tercatat di changelog 8 Desember 2026; verifikasi lint dan tes otomatis masih perlu dijalankan.
+
 - [Pasangan anggota dalam hubungan faksi](docs/reports/audits/2026-12-07-pasangan-hubungan-faksi.md) selesai pada 7 Desember 2026.
 - [Detail Codex langsung di panel Faksi](docs/reports/audits/2026-12-07-detail-codex-di-faksi.md) selesai pada 7 Desember 2026.
 - [Pencarian, filter hubungan, dan gambar faksi](docs/reports/audits/2026-12-07-navigasi-faksi.md) selesai pada 7 Desember 2026.
