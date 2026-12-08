@@ -26,7 +26,7 @@ export interface ChapterDraftParams {
 export async function processChapterDraft(params: ChapterDraftParams): Promise<{ text: string; status: StreamFinishStatus }> {
   let status: StreamFinishStatus = 'complete';
   let relatedDraftScenes: string[] = [];
-  const normalizedDraft = (params.draftTextForMatching || '').replace(/\\s+/g, ' ').trim();
+  const normalizedDraft = (params.draftTextForMatching || '').replace(/\s+/g, ' ').trim();
   try {
     // Hanya gunakan pencarian semantik bila indeks naskah memang sudah dibuat.
     // Ini mencegah penulisan AI memicu unduhan model embedding tanpa persetujuan.
@@ -40,7 +40,7 @@ export async function processChapterDraft(params: ChapterDraftParams): Promise<{
         sceneHits
           .filter(hit => hit.chapterId === params.chapterId)
           .map(hit => hit.snippet.trim())
-          .filter(snippet => snippet.length >= 40 && normalizedDraft.includes(snippet.replace(/\\s+/g, ' ').trim())),
+          .filter(snippet => snippet.length >= 40 && normalizedDraft.includes(snippet.replace(/\s+/g, ' ').trim())),
       )].slice(0, 6);
     }
   } catch (error) {
