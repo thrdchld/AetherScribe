@@ -17,7 +17,6 @@ export interface ChapterDraftParams {
 }
 
 export async function processChapterDraft(params: ChapterDraftParams): Promise<string> {
-  let status: StreamFinishStatus = 'complete';
   const ragText = [params.chapterTitle, params.point, params.chapterContext, params.previousDraft].filter(Boolean).join('\n\n');
   const result = await executeAIAction({
     abortKey: 'chapter-draft',
@@ -55,6 +54,5 @@ Tulis bagian untuk poin rencana aktif. Jika draf sudah memiliki isi, lanjutkan l
     },
     callOptions: { temperature: 0.8, maxTokens: 6000, stream: true, onChunk: params.onChunk, onFinish: value => { status = value; } },
   });
-  params.onFinish?.(status);
   return result.trim();
 }
