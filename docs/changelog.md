@@ -7,6 +7,7 @@ Catatan riwayat perubahan arsitektur, fitur, perbaikan bug, dan dokumentasi di r
 ## 2026-12-08
 
 - **Tulis Bab dengan AI** menambahkan penulisan berdasarkan poin rencana bab, baik satu poin maupun seluruh poin secara berurutan. Panel tersedia di area Editor pada desktop dan ponsel. Setiap permintaan memakai Story Bible, Codex dan relasi melalui mesin konteks AI, ringkasan hingga delapan bab terdahulu, akhir bab sebelumnya, serta draf bab aktif sebagai sambungan. Sebelum draf yang sudah berisi teks diubah, aplikasi membuat snapshot otomatis; jika snapshot gagal, penulisan dibatalkan. Hasil tiap poin langsung ditambahkan ke Editor sehingga bagian yang sudah selesai tetap ada jika proses berikutnya gagal. Jika model mencapai batas keluaran, bagian parsial tetap dimasukkan dan urutan otomatis dihentikan agar penulis dapat melanjutkan poin itu tanpa melompat ke poin berikutnya.
+- Konteks bab terdahulu kini dimuat lewat metadata daftar bab, ringkasan bab sebelumnya, dan isi lengkap hanya untuk bab tepat sebelumnya. Permintaan AI dibatalkan saat penulis meninggalkan Editor; jika naskah diedit selama AI bekerja, hasil yang sudah dibuat tidak dimasukkan agar perubahan bersamaan tidak tertimpa.
 - **File baru:** `src/services/ai/chapterDraft.ts`, `src/features/editor/components/ChapterDraftWriter.tsx`.
 - **File diperbarui:** `src/features/editor/components/NovelEditor.tsx`, `docs/features.md`, `ROADMAP.md`, `docs/changelog.md`.
 
