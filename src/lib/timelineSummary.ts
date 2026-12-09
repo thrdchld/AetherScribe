@@ -12,8 +12,9 @@ export const TIMELINE_ATTACHMENT = '@linimasa';
 
 /**
  * Membangun ringkasan kronologis timeline (urut tanggal, lalu urutan manual) sebagai teks
- * untuk disuntikkan ke konteks pengecek konsistensi. Menautkan judul bab & nama
- * karakter agar AI bisa mendeteksi pelanggaran urutan waktu.
+ * untuk disuntikkan ke konteks pengecek konsistensi. Menautkan judul bab, nama
+ * karakter, perubahan kondisi, dan pengetahuan karakter agar AI bisa mendeteksi
+ * kontradiksi yang tidak terlihat dari deskripsi peristiwa saja.
  */
 export function buildTimelineSummary(
   events: TimelineEvent[],
@@ -41,6 +42,14 @@ export function buildTimelineSummary(
       .filter((n): n is string => !!n);
     const who = chars.length ? ` [Entitas Codex terkait: ${chars.join(', ')}]` : '';
     const desc = e.description ? ` — ${e.description}` : '';
-    return `${i + 1}. ${date}${e.title}${chap}${who}${desc}`;
-  }).join('\n').slice(0, MAX_SUMMARY_CHARS);
+    const state = (e.stateChanges ?? []).map(change =>
+      `[Perubahan kondisi: ${change.subject}${change.before ? ` (${change.before})` : ''} → ${change.after}]`
+    );
+    const knowledge = (e.knowledgeChanges ?? []).map(change =>
+      `[Pengetahuan ${codexName.get(change.characterId) ?? `karakter #${change.characterId}`}: ${change.status} tentang ${change.subject} — ${change.detail}]`
+    );
+    const evidence = e.sourceExcerpt?.trim() ? `[Bukti naskah: “${e.sourceExcerpt.trim()}”]` : '';
+    return [`${i + 1}. ${date}${e.title}${chap}${who}${desc}`, ...state, ...knowledge, evidence]
+      .filter(Boolean).join(' ');
+  }).join('\\n').slice(0, MAX_SUMMARY_CHARS);
 }
