@@ -179,6 +179,12 @@ export function remapProjectDependents(
         .map((cid) => codexIdMap.get(cid))
         .filter((cid): cid is number => cid !== undefined);
     }
+    if (t.knowledgeChanges) {
+      remapped.knowledgeChanges = t.knowledgeChanges.flatMap(change => {
+        const characterId = codexIdMap.get(change.characterId);
+        return characterId === undefined ? [] : [{ ...change, characterId }];
+      });
+    }
     return remapped as TimelineEvent;
   });
 

@@ -14,7 +14,7 @@ import { motion } from 'motion/react';
 import { CalendarPlus, X, Check, Loader2 } from 'lucide-react';
 import { addTimelineEvent, updateTimelineEvent } from '@/src/services/timelineOperations';
 import { useToast } from '@/src/hooks/useToast';
-import { TimelineEvent, TimelineEventType, WorldCalendar, WorldDate, CodexEntry } from '@/src/types';
+import { TimelineEvent, TimelineEventType, WorldCalendar, WorldDate, CodexEntry, NarrativeStateChange, CharacterKnowledgeChange } from '@/src/types';
 import { compareDate, daysInMonth, formatDate, calculateCharacterAge } from '@/src/lib/worldCalendar';
 import { cn } from '@/src/lib/utils';
 
@@ -42,6 +42,28 @@ export interface CalendarEventSeed {
 const inputCls = 'w-full bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700/80 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-indigo-400';
 const labelCls = 'text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider';
 
+function formatStateChanges(changes: NarrativeStateChange[] = []): string {
+  return changes.map(change => [change.subject, change.before ?? '', change.after].join(' | ')).join('\n');
+}
+function formatKnowledgeChanges(changes: CharacterKnowledgeChange[] = [], codex: CodexEntry[] = []): string {
+  return changes.map(change => [codex.find(entry => entry.id === change.characterId)?.name ?? `#${change.characterId}`, change.status === 'knows' ? 'tahu' : change.status === 'suspects' ? 'curiga' : 'belum-tahu', change.detail].join(' | ')).join('\n');
+}
+function parseStateChanges(value: string): NarrativeStateChange[] {
+  return value.split('\n').map(line => line.trim()).filter(Boolean).map(line => {
+    const [subject, before, after] = line.split('|').map(part => part.trim());
+    if (!subject || !after) throw new Error('Perubahan kondisi: Subjek | Sebelum | Sesudah.');
+    return { subject, ...(before && before !== '-' ? { before } : {}), after };
+  });
+}
+function parseKnowledgeChanges(value: string, codex: CodexEntry[]): CharacterKnowledgeChange[] {
+  return value.split('\n').map(line => line.trim()).filter(Boolean).map(line => {
+    const [name, status, detail] = line.split('|').map(part => part.trim());
+    const character = codex.find(entry => entry.category === 'character' && entry.name.toLocaleLowerCase() === name?.toLocaleLowerCase());
+    if (!character?.id) throw new Error(`Karakter "${name || '?'}" tidak ditemukan di Codex.`);
+    if (!['tahu', 'curiga', 'belum-tahu'].includes(status || '') || !detail) throw new Error('Pengetahuan: Nama karakter | tahu/curiga/belum-tahu | Informasi.');
+    return { characterId: character.id, subject: detail, status: ({ tahu: 'knows', curiga: 'suspects', 'belum-tahu': 'unaware' } as const)[status as 'tahu' | 'curiga' | 'belum-tahu'], detail };
+  });
+}
 /** Batasi hari ke [1, panjang bulan] agar tak keluar rentang setelah ganti bulan. */
 function clampDay(cal: WorldCalendar, month: number, day: number): number {
   const max = daysInMonth(cal, month) || 1;
@@ -67,6 +89,9 @@ export function CalendarEventModal({
   const [type, setType] = useState<TimelineEventType>(ev?.type ?? 'plot');
   const [chapterId, setChapterId] = useState<number | null>(ev?.chapterId ?? seed.chapterId ?? null);
   const [characterIds, setCharacterIds] = useState<number[]>(ev?.characterIds ?? []);
+  const [stateChangesText, setStateChangesText] = useState(() => formatStateChanges(ev?.stateChanges));
+  const [knowledgeChangesText, setKnowledgeChangesText] = useState(() => formatKnowledgeChanges(ev?.knowledgeChanges, codex));
+  const [sourceExcerpt, setSourceExcerpt] = useState(ev?.sourceExcerpt ?? '');
 
   const start = ev?.startDate;
   const [era, setEra] = useState(start?.era ?? seed.era ?? 0);
@@ -103,7 +128,12 @@ export function CalendarEventModal({
   const rangeInvalid = calendar && dated && isRange && compareDate(endDate, startDate) < 0;
   const validYears = !dated || (Number.isSafeInteger(year) && year >= 1 &&
     (!isRange || (Number.isSafeInteger(endYear) && endYear >= 1)));
-  const canSave = title.trim().length > 0 && validYears && !rangeInvalid;
+  let parsedStateChanges: NarrativeStateChange[] = [];
+  let parsedKnowledgeChanges: CharacterKnowledgeChange[] = [];
+  let memoryError = '';
+  try { parsedStateChanges = parseStateChanges(stateChangesText); } catch (error) { memoryError = error instanceof Error ? error.message : String(error); }
+  try { parsedKnowledgeChanges = parseKnowledgeChanges(knowledgeChangesText, sortedCodex); } catch (error) { memoryError ||= error instanceof Error ? error.message : String(error); }
+  const canSave = title.trim().length > 0 && validYears && !rangeInvalid && !memoryError;
 
   const toggleCharacter = (id: number) => {
     setCharacterIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
@@ -118,7 +148,11 @@ export function CalendarEventModal({
         description: description.trim(),
         type,
         chapterId: chapterId ?? undefined,
-        characterIds: characterIds.length ? characterIds : undefined,
+        characterIds: [...new Set([...characterIds, ...parsedKnowledgeChanges.map(change => change.characterId)])].length
+          ? [...new Set([...characterIds, ...parsedKnowledgeChanges.map(change => change.characterId)])] : undefined,
+        stateChanges: parsedStateChanges.length ? parsedStateChanges : undefined,
+        knowledgeChanges: parsedKnowledgeChanges.length ? parsedKnowledgeChanges : undefined,
+        sourceExcerpt: sourceExcerpt.trim() || undefined,
         startDate: calendar ? (dated ? startDate : undefined) : ev?.startDate,
         endDate: calendar ? (dated && isRange ? endDate : undefined) : ev?.endDate,
       };
@@ -223,6 +257,27 @@ export function CalendarEventModal({
           </div>
 
           </>}
+          <div className="space-y-1.5">
+            <span className={labelCls}>Perubahan kondisi (opsional)</span>
+            <textarea value={stateChangesText} onChange={e => setStateChangesText(e.target.value)} rows={3}
+              placeholder={'Satu perubahan per baris: Subjek | Sebelum | Sesudah\nContoh: Surat | Di laci | Di tas Maya'}
+              className={cn(inputCls, 'resize-y')} />
+            <p className="text-[11px] text-slate-500">Catat perubahan lokasi benda, kondisi fisik, kepemilikan, atau keadaan penting. Gunakan - jika belum ada kondisi sebelumnya.</p>
+          </div>
+          <div className="space-y-1.5">
+            <span className={labelCls}>Pengetahuan karakter (opsional)</span>
+            <textarea value={knowledgeChangesText} onChange={e => setKnowledgeChangesText(e.target.value)} rows={3}
+              placeholder={'Satu perubahan per baris: Nama karakter | tahu/curiga/belum-tahu | Informasi\nContoh: Maya | tahu | Surat berada di tas Sarah'}
+              className={cn(inputCls, 'resize-y')} />
+            <p className="text-[11px] text-slate-500">Nama karakter harus sama dengan entri kategori Karakter di Codex. Status: tahu, curiga, atau belum-tahu.</p>
+          </div>
+          <label className="block space-y-1.5">
+            <span className={labelCls}>Kutipan bukti dari naskah (opsional)</span>
+            <textarea value={sourceExcerpt} onChange={e => setSourceExcerpt(e.target.value)} rows={2}
+              placeholder="Tempel kalimat pendek dari bab yang membuktikan peristiwa atau perubahan ini."
+              className={cn(inputCls, 'resize-y')} />
+          </label>
+          {memoryError && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{memoryError}</p>}
           <div className="grid grid-cols-2 gap-3">
             <label className="block space-y-1.5">
               <span className={labelCls}>Kategori</span>

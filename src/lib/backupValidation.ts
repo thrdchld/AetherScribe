@@ -127,6 +127,9 @@ const backupSchemas = {
   snapshots: object({ id, chapterId: id, content: text, label: text, timestamp: nonnegative }, { auto: bool, orphaned: choice(true) }),
   timeline: object({ id, projectId: id, title: text, description: text, type: choice('plot', 'character', 'world', 'subplot', 'reveal', 'other'), order: nonnegative }, {
     chapterId: id, eventDate: text, characterIds: array(id), startDate: date, endDate: date,
+    sourceExcerpt: text,
+    stateChanges: array(object({ subject: nonblank, after: nonblank }, { before: text })),
+    knowledgeChanges: array(object({ characterId: id, subject: nonblank, status: choice('knows', 'suspects', 'unaware'), detail: nonblank })),
   }),
   relationships: object({ id, projectId: id, sourceId: id, targetId: id, type: text }, { description: text }),
   chatSessions: object({ id, projectId: id, title: text, messages: array(object({ role: choice('user', 'model'), content: text, timestamp: nonnegative }, {

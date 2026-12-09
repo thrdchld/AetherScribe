@@ -24,6 +24,9 @@ export interface Snapshot {
 }
 
 export type TimelineEventType = 'plot' | 'character' | 'world' | 'subplot' | 'reveal' | 'other';
+export type CharacterKnowledgeStatus = 'knows' | 'suspects' | 'unaware';
+export interface NarrativeStateChange { subject: string; before?: string; after: string; }
+export interface CharacterKnowledgeChange { characterId: number; subject: string; status: CharacterKnowledgeStatus; detail: string; }
 
 /**
  * Satu peristiwa pada timeline cerita (tabel `timeline`). Dipakai untuk menyusun
@@ -41,6 +44,9 @@ export interface TimelineEvent {
   type: TimelineEventType;
   /** ID entri Codex (karakter/entitas) yang terlibat di peristiwa ini. */
   characterIds?: number[];
+  stateChanges?: NarrativeStateChange[];
+  knowledgeChanges?: CharacterKnowledgeChange[];
+  sourceExcerpt?: string;
   /**
    * Tanggal terstruktur di kalender dunia (#4). Opsional & inert: event tanpa
    * `startDate` tetap muncul di daftar Timeline tapi tak diletakkan di grid kalender.

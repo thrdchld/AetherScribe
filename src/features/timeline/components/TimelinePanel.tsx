@@ -141,6 +141,9 @@ export function TimelinePanel({ projectId }: { projectId: number }) {
         {(e.eventDate || e.startDate && calendar) && <p>{calendar && e.startDate ? formatDateRange(calendar, e.startDate, e.endDate) : e.eventDate}</p>}
         {e.description && <p className="whitespace-pre-wrap break-words">{e.description}</p>}
         {!!e.characterIds?.length && <p>Entitas Codex terkait · {codexEntries.filter(c => c.id != null && e.characterIds?.includes(c.id)).map(c => c.name).join(', ')}</p>}
+        {!!e.stateChanges?.length && <div><p className="font-semibold">Perubahan kondisi</p>{e.stateChanges.map((change, i) => <p key={i}>• {change.subject}: {change.before ? `${change.before} → ` : ''}{change.after}</p>)}</div>}
+        {!!e.knowledgeChanges?.length && <div><p className="font-semibold">Pengetahuan karakter</p>{e.knowledgeChanges.map((change, i) => <p key={i}>• {codexEntries.find(c => c.id === change.characterId)?.name ?? 'Karakter tidak ditemukan'} · {change.status === 'knows' ? 'tahu' : change.status === 'suspects' ? 'curiga' : 'belum tahu'}: {change.detail}</p>)}</div>}
+        {e.sourceExcerpt && <blockquote className="border-l-2 border-indigo-300 pl-3 text-slate-500">Bukti naskah: {e.sourceExcerpt}</blockquote>}
         <div className="flex flex-wrap gap-2">
           <button className={control} onClick={() => setSeed({ event: e })}>Edit peristiwa</button>
           <button className={control} onClick={() => {

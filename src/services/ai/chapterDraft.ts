@@ -3,6 +3,7 @@ import type { StreamFinishStatus } from '@/src/services/ai/types';
 import { executeAIAction } from '@/src/services/ai/execution';
 import { resolveContextBuilder } from '@/src/services/ai/context';
 import { countIndexedScenes, searchManuscript } from '@/src/services/contextEngine';
+import { loadNarrativeMemoryContext } from '@/src/services/narrativeMemory';
 
 export interface ChapterDraftParams {
   abortKey?: string;
@@ -27,6 +28,11 @@ export async function processChapterDraft(params: ChapterDraftParams): Promise<{
   let status: StreamFinishStatus = 'complete';
   let relatedDraftScenes: string[] = [];
   const normalizedDraft = (params.draftTextForMatching || '').replace(/\s+/g, ' ').trim();
+  let narrativeMemoryContext = '';
+  try {
+    narrativeMemoryContext = await loadNarrativeMemoryContext(params.projectId, params.chapterId, params.codexEntries,
+      [params.chapterTitle, params.point, params.chapterContext, params.draftOpening, params.previousDraft].filter(Boolean).join('\n'));
+  } catch (error) { console.warn('[ChapterDraft] Memori naratif tidak dapat dimuat:', error); }
   try {
     // Hanya gunakan pencarian semantik bila indeks naskah memang sudah dibuat.
     // Ini mencegah penulisan AI memicu unduhan model embedding tanpa persetujuan.
@@ -66,7 +72,7 @@ export async function processChapterDraft(params: ChapterDraftParams): Promise<{
     const marker = index === params.activePointIndex ? '[POIN AKTIF]' : index < params.activePointIndex ? '[POIN SEBELUMNYA]' : '[POIN BERIKUTNYA]';
     return `${marker} ${index + 1}. ${point}`;
   }).join('\n');
-  const ragText = [relatedScenesContext, params.draftOpening, params.previousDraft, params.chapterContext, planContext, params.chapterTitle, params.point].filter(Boolean).join('\n\n');
+  const ragText = [narrativeMemoryContext, relatedScenesContext, params.draftOpening, params.previousDraft, params.chapterContext, planContext, params.chapterTitle, params.point].filter(Boolean).join('\n\n');
   const result = await executeAIAction({
     abortKey: params.abortKey ?? 'chapter-draft',
     actionType: 'other',
@@ -86,6 +92,8 @@ ATURAN WAJIB:
 - Ringkasan bab terdahulu adalah catatan padat yang mungkin menghilangkan detail; gunakan sebagai petunjuk latar, bukan bukti lengkap atau keadaan terkini. Jangan biarkan ringkasan mengalahkan draf bab sebelumnya, keadaan terbaru dalam naskah, Story Bible, atau Codex.
 - Cuplikan adegan terkait adalah petunjuk lokasi informasi, bukan keadaan terkini secara otomatis. Periksa urutannya terhadap draf dan jangan menganggap benda, luka, lokasi, hubungan, atau pengetahuan tokoh masih sama setelah ada perubahan.
 - Bedakan informasi yang diketahui narator/pembaca dari informasi yang benar-benar diketahui setiap tokoh. Jangan membuat tokoh bertindak berdasarkan rahasia yang belum mereka ketahui.
+- Catatan Memori Naratif berisi peristiwa, perubahan kondisi, dan perubahan pengetahuan yang dicatat penulis. Ikuti urutan babnya; status pengetahuan berlaku sejak peristiwa tercatat dan tidak otomatis berlaku sebelum itu.
+- Kutipan bukti hanya mendukung catatan yang tertulis; jangan memperluasnya menjadi fakta lain. Jika catatan memori bertentangan dengan naskah sumber yang lebih baru, jangan diam-diam memilih salah satu, hindari detail yang diperselisihkan.
 - Jika keadaan penting tidak dapat dipastikan dari konteks, jangan mengarang detail spesifik untuk menutup celah; tulis secara netral tanpa membuat fakta baru.
 - Jangan mengulang paragraf terakhir draf sebelumnya. Mulai dari kelanjutan yang wajar.
 - Gunakan dialog dan tindakan konkret. Hindari menjelaskan rencana cerita kepada pembaca.
@@ -100,7 +108,7 @@ ${params.point}
 RINGKASAN BAB-BAB SEBELUMNYA DAN KONTEKS CERITA (REFERENSI RINGKAS, BUKAN CATATAN LENGKAP):
 ${params.chapterContext || '(Belum ada ringkasan bab sebelumnya.)'}
 
-ADEGAN TERKAIT DARI BAGIAN LAIN BAB INI (REFERENSI TAMBAHAN, BUKAN TITIK SAMBUNG):\n${relatedScenesContext || '(Tidak ada indeks adegan terkait yang tersedia.)'}\n\nBAGIAN AWAL DRAF BAB (REFERENSI FAKTA DAN DETAIL YANG SUDAH DIPERKENALKAN):\n${params.draftOpening || '(Tidak ada cuplikan awal terpisah.)'}\n\nDRAF BAB YANG SUDAH ADA, AKHIRNYA ADALAH TITIK SAMBUNG:
+MEMORI NARATIF TERSTRUKTUR (PERISTIWA, KONDISI, DAN PENGETAHUAN KARAKTER):\n${narrativeMemoryContext || '(Belum ada catatan memori naratif yang relevan. Gunakan naskah dan Codex sebagai sumber utama.)'}\n\nADEGAN TERKAIT DARI BAGIAN LAIN BAB INI (REFERENSI TAMBAHAN, BUKAN TITIK SAMBUNG):\n${relatedScenesContext || '(Tidak ada indeks adegan terkait yang tersedia.)'}\n\nBAGIAN AWAL DRAF BAB (REFERENSI FAKTA DAN DETAIL YANG SUDAH DIPERKENALKAN):\n${params.draftOpening || '(Tidak ada cuplikan awal terpisah.)'}\n\nDRAF BAB YANG SUDAH ADA, AKHIRNYA ADALAH TITIK SAMBUNG:
 ${params.previousDraft || '(Bab masih kosong.)'}
 
 Tulis bagian untuk poin rencana aktif. Jika draf sudah memiliki isi, lanjutkan langsung dari kalimat/paragraf terakhir tanpa mengulangnya. Buat bagian ini terasa sebagai kelanjutan dari satu bab utuh.`.trim(),
