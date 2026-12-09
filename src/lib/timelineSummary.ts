@@ -51,5 +51,5 @@ export function buildTimelineSummary(
     const evidence = e.sourceExcerpt?.trim() ? `[Bukti naskah: “${e.sourceExcerpt.trim()}”]` : '';
     return [`${i + 1}. ${date}${e.title}${chap}${who}${desc}`, ...state, ...knowledge, evidence]
       .filter(Boolean).join(' ');
-  }).join('\\n').slice(0, MAX_SUMMARY_CHARS);
+  }).join('\n').slice(0, MAX_SUMMARY_CHARS);
 }

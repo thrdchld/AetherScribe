@@ -17,7 +17,7 @@ describe('buildTimelineSummary', () => {
       ev({ id: 1, title: 'Pertama', order: 0 })
     ];
     const out = buildTimelineSummary(events, [], []);
-    expect(out).toBe('1. Pertama\\n2. Kedua');
+    expect(out).toBe('1. Pertama\n2. Kedua');
   });
 
   it('includes date label, chapter title, characters, and description', () => {
@@ -53,7 +53,7 @@ describe('buildTimelineSummary', () => {
       ev({ id: 2, title: 'Mati', order: 1, eventDate: 'Lama' })
     ];
     const out = buildTimelineSummary(events, [], [], cal);
-    expect(out).toBe('1. [5 Bulan 1 10 E1] Lahir\\n2. [Lama] Mati');
+    expect(out).toBe('1. [5 Bulan 1 10 E1] Lahir\n2. [Lama] Mati');
   });
 
   it('skips unknown chapter/character ids gracefully', () => {

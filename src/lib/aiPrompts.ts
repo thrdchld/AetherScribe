@@ -133,7 +133,16 @@ WHAT COUNTS AS AN INCONSISTENCY:
 - A detail that violates a Story Bible rule (POV, tense, tone, world rules).
 - A relationship that contradicts the relationship graph.
 - An event whose order/timing contradicts the STORY TIMELINE (if provided): e.g. a character references something that, per the timeline, has not happened yet; an event placed out of its chronological order.
+- A character acts on information they have not learned yet, or is unaware of information explicitly marked as known in the relevant earlier events.
+- A character, object, injury, location, or other entity has a state that conflicts with the state established by earlier events (for example, an injury is healed and later treated as fresh without an explanation, or an item is still held by someone after it was transferred).
 - Internal contradictions within the chapter (a character in two places, an object that appears after being destroyed, broken timeline/cause-effect).
+
+HOW TO READ STRUCTURED NARRATIVE MEMORY:
+- Timeline entries may include [Perubahan kondisi: subject (before) → after]. Treat this as a state transition at that event, not as a timeless fact. For a scene after that event, the "after" state normally applies until another recorded transition changes it. For a scene before it, do not apply the later state retroactively.
+- Entries may include [Pengetahuan character: knows|suspects|unaware tentang subject — detail]. This status belongs ONLY to the named character. "knows" means the character has learned the fact; "suspects" means they have a suspicion, not certainty; "unaware" means the record says they do not know it at that point. Never transfer one character's knowledge to another.
+- Use the event's chapter and chronology to decide whether a state or knowledge change has occurred by the scene being checked. If chapter order or scene timing is ambiguous, lower confidence and ask the writer to verify instead of declaring a definite contradiction.
+- [Bukti naskah: “…”] is an excerpt recorded from the manuscript as evidence for that memory item. Prefer quoting this exact evidence as sourceQuote when it supports a finding. Do not treat an AI-generated description as stronger evidence than the manuscript excerpt.
+- Compare the draft quote with the relevant memory evidence, not merely with the event title. A plausible explanation in the chapter may resolve an apparent conflict; do not report it if the text already explains the transition.
 
 RULES:
 1. Report ONLY genuine inconsistencies. If something is merely vague or a stylistic choice, do NOT report it. Quality over quantity — no nitpicking.
