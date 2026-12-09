@@ -1,9 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
-import { BookOpenText, LoaderCircle, PenLine } from 'lucide-react';
+import { BookOpenText, LoaderCircle, PenLine, BrainCircuit, Check, X } from 'lucide-react';
 import type { Chapter, CodexEntry, Relationship, StoryBibleRule } from '@/src/types';
 import { cancelAI, processChapterDraft } from '@/src/services/ai';
 import { createAutoSnapshot } from '@/src/services/snapshotService';
+import { extractChapterNarrativeMemory, saveNarrativeMemoryProposal, type NarrativeMemoryProposal } from '@/src/services/narrativeMemoryExtraction';
 
 interface ChapterDraftWriterProps {
   editor: Editor;
@@ -36,6 +37,10 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
   const [progress, setProgress] = useState('');
   const [preview, setPreview] = useState('');
   const [error, setError] = useState('');
+  const [memoryBusy, setMemoryBusy] = useState(false);
+  const [memoryProposals, setMemoryProposals] = useState<NarrativeMemoryProposal[]>([]);
+  const [memoryMessage, setMemoryMessage] = useState('');
+  const [savingProposal, setSavingProposal] = useState<number | null>(null);
   const mounted = useRef(true);
   const activePlan = useRef<string[] | null>(null);
   const latestPlan = useRef(points);
@@ -119,6 +124,7 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
         }
         setSelectedPoint(Math.min(index + 1, points.length - 1));
       }
+      if (truncatedAt === null && indices.length === points.length && indices[0] === 0) await extractMemory(true);
       if (!mounted.current) return;
       setProgress(truncatedAt === null
         ? 'Selesai. Draf sudah ditambahkan ke editor.'
@@ -138,25 +144,84 @@ export function ChapterDraftWriter({ editor, chapter, previousChapter, previousC
     }
   };
 
-  if (points.length === 0) return null;
+  const extractMemory = async (afterFullDraft = false) => {
+    if (memoryBusy || (busy && !afterFullDraft) || editor.isDestroyed) return;
+    const chapterText = editor.getText().trim();
+    if (chapterText.length < 300) { setMemoryMessage('Naskah minimal 300 karakter untuk dianalisis.'); return; }
+    setMemoryBusy(true); setMemoryMessage(''); setMemoryProposals([]);
+    try {
+      const result = await extractChapterNarrativeMemory({
+        projectId: chapter.projectId, chapterId: chapter.id!, chapterTitle: chapter.title,
+        chapterText, bibleRules, codexEntries, relationships,
+      });
+      if (!mounted.current || editor.isDestroyed) return;
+      if (editor.getText().trim() !== chapterText) throw new Error('Naskah berubah selama analisis. Jalankan ekstraksi ulang agar kutipan tetap akurat.');
+      setMemoryProposals(result.proposals);
+      setMemoryMessage(result.proposals.length
+        ? `${result.proposals.length} usulan ditemukan. Periksa bukti sebelum menyimpan.${result.rejectedCount ? ` ${result.rejectedCount} usulan tanpa bukti valid diabaikan.` : ''}`
+        : 'Tidak ditemukan peristiwa yang cukup kuat dengan kutipan bukti valid.');
+    } catch (cause) {
+      if (mounted.current) setMemoryMessage(cause instanceof Error ? cause.message : 'Ekstraksi memori gagal.');
+    } finally { if (mounted.current) setMemoryBusy(false); }
+  };
+  const saveProposal = async (proposal: NarrativeMemoryProposal, index: number) => {
+    if (savingProposal !== null || editor.isDestroyed) return;
+    const currentText = editor.getText();
+    const normalize = (value:string) => value.toLocaleLowerCase().replace(new RegExp(String.fromCharCode(92) + 's+', 'g'), ' ').trim();
+    if (!normalize(currentText).includes(normalize(proposal.sourceExcerpt))) {
+      setMemoryMessage('Kutipan bukti tidak lagi ditemukan di naskah. Ekstrak ulang setelah memeriksa perubahan bab.');
+      return;
+    }
+    setSavingProposal(index);
+    try {
+      const result = await saveNarrativeMemoryProposal(chapter.projectId, chapter.id!, proposal);
+      setMemoryProposals(current => current.filter((_, itemIndex) => itemIndex !== index));
+      setMemoryMessage(result === 'saved' ? 'Memori disimpan ke Timeline.' : 'Usulan ini sudah pernah disimpan, duplikat diabaikan.');
+    } catch (cause) {
+      setMemoryMessage(cause instanceof Error ? cause.message : 'Gagal menyimpan memori.');
+    } finally { setSavingProposal(null); }
+  };
+  if (points.length === 0 && editor.getText().trim().length === 0) return null;
   return (
     <section className="mx-3 my-2 rounded-lg border border-indigo-200 bg-indigo-50/60 p-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/20" aria-label="Penulisan Draf dengan AI">
       <div className="mb-2 flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100"><BookOpenText size={16} /> Tulis Bab dengan AI</div>
       {!contextReady && <p role="status" className="mb-2 text-xs text-slate-500">Menyiapkan konteks bab sebelumnya…</p>}
-      <label className="mb-2 block text-xs text-slate-600 dark:text-slate-300">Poin rencana
+      {points.length > 0 && <label className="mb-2 block text-xs text-slate-600 dark:text-slate-300">Poin rencana
         <select value={selectedPoint} disabled={busy || !contextReady} onChange={event => setSelectedPoint(Number(event.target.value))} className="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm dark:border-slate-700 dark:bg-slate-900">
           {points.map((point, index) => <option key={`${index}-${point}`} value={index}>{index + 1}. {point}</option>)}
         </select>
-      </label>
-      <div className="flex flex-wrap gap-2">
+      </label>}
+      {points.length > 0 && <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy || !contextReady} onClick={() => void writePoints([selectedPoint])} className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-2 text-white disabled:opacity-50"><PenLine size={14} /> Tulis Poin Ini</button>
         <button type="button" disabled={busy || !contextReady} onClick={() => void writePoints(points.slice(selectedPoint).map((_, offset) => selectedPoint + offset))} className="rounded-md border border-indigo-300 px-3 py-2 text-indigo-700 disabled:opacity-50 dark:border-indigo-800 dark:text-indigo-300">Tulis Semua Poin</button>
-      </div>
+      </div>}
       <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Tulis Semua Poin dimulai dari poin yang dipilih hingga poin terakhir.</p>
       {busy && <p role="status" className="mt-2 flex items-center gap-2 text-xs text-indigo-700 dark:text-indigo-300"><LoaderCircle size={14} className="animate-spin" /> {progress}</p>}
       {!busy && progress && <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{progress}</p>}
       {busy && preview && <p className="mt-2 max-h-28 overflow-y-auto whitespace-pre-wrap rounded bg-white/70 p-2 text-xs text-slate-600 dark:bg-slate-900/70 dark:text-slate-300">{preview.slice(-1200)}</p>}
       {error && <p role="alert" className="mt-2 text-xs text-rose-600">{error}</p>}
+      <div className="mt-3 border-t border-indigo-200 pt-3 dark:border-indigo-900">
+        <button type="button" disabled={busy || memoryBusy} onClick={() => void extractMemory()}
+          className="inline-flex items-center gap-1.5 rounded-md border border-indigo-300 px-3 py-2 text-indigo-700 disabled:opacity-50 dark:border-indigo-800 dark:text-indigo-300">
+          {memoryBusy ? <LoaderCircle size={14} className="animate-spin" /> : <BrainCircuit size={14} />}
+          {memoryBusy ? 'Menganalisis naskah…' : 'Ekstrak Memori Bab'}
+        </button>
+        <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Setelah Tulis Semua Poin menyelesaikan seluruh bab, AI akan menyiapkan usulan otomatis. Kamu tetap harus memeriksa dan menyetujuinya sebelum disimpan.</p>
+        {memoryMessage && <p role="status" className="mt-2 text-xs text-slate-600 dark:text-slate-300">{memoryMessage}</p>}
+        {memoryProposals.length > 0 && <div className="mt-2 space-y-2">
+          {memoryProposals.map((proposal, index) => <article key={`${proposal.sourceExcerpt}-${index}`} className="rounded-md border border-indigo-200 bg-white p-3 dark:border-indigo-900 dark:bg-slate-900">
+            <div className="font-semibold text-slate-800 dark:text-slate-100">{proposal.title}</div>
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{proposal.description}</p>
+            {!!proposal.stateChanges.length && <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Perubahan: {proposal.stateChanges.map(change => `${change.subject}: ${change.before ? `${change.before} → ` : ''}${change.after}`).join('; ')}</p>}
+            {!!proposal.knowledgeChanges.length && <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Pengetahuan: {proposal.knowledgeChanges.map(change => `${codexEntries.find(entry => entry.id === change.characterId)?.name ?? 'Tokoh'} · ${change.status} · ${change.detail}`).join('; ')}</p>}
+            <blockquote className="mt-2 border-l-2 border-indigo-300 pl-2 text-[11px] italic text-slate-500">“{proposal.sourceExcerpt}”</blockquote>
+            <div className="mt-2 flex gap-2">
+              <button type="button" disabled={savingProposal !== null} onClick={() => void saveProposal(proposal,index)} className="inline-flex items-center gap-1 rounded bg-indigo-600 px-2.5 py-1.5 text-xs text-white disabled:opacity-50"><Check size={13}/>{savingProposal === index ? 'Menyimpan…' : 'Setujui & Simpan'}</button>
+              <button type="button" disabled={savingProposal !== null} onClick={() => setMemoryProposals(current => current.filter((_, itemIndex) => itemIndex !== index))} className="inline-flex items-center gap-1 rounded border border-slate-300 px-2.5 py-1.5 text-xs text-slate-600 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300"><X size={13}/>Abaikan</button>
+            </div>
+          </article>)}
+        </div>}
+      </div>
     </section>
   );
 }
